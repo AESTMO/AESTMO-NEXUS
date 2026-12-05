@@ -53,7 +53,7 @@
       where: function (f, op, v) { return query(col, F.concat([[f, op, v]]), O, L); },
       orderBy: function (f, d) { return query(col, F, [f, d || 'asc'], L); },
       limit: function (n) { return query(col, F, O, n); },
-      get: function () { return Promise.resolve(run()); },
+      get: function () { var g = GATE && GATE[col]; return g ? g.then(function () { return run(); }) : Promise.resolve(run()); },
       add: function (v) { var id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); writeDoc(col + '/' + id, v); return Promise.resolve(docRef(col + '/' + id)); },
       doc: function (id) { return docRef(col + '/' + id); },
       onSnapshot: function (cb, err) { var s = { col: col, fire: function () { try { cb(run()); } catch (e) { if (err) try { err(e); } catch (x) {} } } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
@@ -62,7 +62,7 @@
   var DB = { doc: function (p) { return docRef(String(p).replace(/^\/+|\/+$/g, '')); }, collection: function (c) { return query(String(c).replace(/^\/+|\/+$/g, ''), [], null, 0); } };
 
   // ---- cloud sync (Firebase Firestore): every PC shares one live copy; works offline and catches up later ----
-  var CL = { db: null, ready: false, q: {}, status: 'off' };
+  var CL = { db: null, ready: false, q: {}, status: 'off' }, GATE = null;
   function pk(p) { return p.split('/').map(encodeURIComponent).join('~'); }
   function setStatus(st, msg) { CL.status = st; var b = document.getElementById('nxCloud'); if (!b) return; var m = { on: ['#16a34a', '☁ Synced'], wait: ['#d97706', '☁ Connecting…'], off: ['#dc2626', '☁ Offline'], none: ['#6b7280', '☁ Local only'] }[st] || ['#6b7280', st]; b.style.borderColor = m[0]; b.textContent = m[1] + (msg ? ' · ' + msg : ''); }
   // presence (heartbeat every minute) and locks stay on this PC only: syncing them would use up the free daily quota
@@ -127,15 +127,56 @@
         }
         hideOv(); if (WEB && !CL.gotData) showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin-top:8px;color:#9ca3af;font:500 13px Inter,system-ui">First time on this device can take a minute.</div>', true);
         if (CL.listening) return; CL.listening = true;
+        var applySnap = function (snap) { snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (x.p) cloudApply(x.p, x.d, ch.type === 'removed'); }); };
+        var seedCheck = function (have) {
+          if (CL.migrated) return; CL.migrated = true; var done = false; try { done = localStorage.getItem('nxCloudSeeded') === '1'; } catch (e) {}
+          if (!done) { Object.keys(DOCS).forEach(function (p) { if (!have[p]) cloudPush(p, DOCS[p]); }); try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {} }
+        };
+        var onErr = function (e) { setStatus('off', (e && e.code) || 'error'); };
+        var openReady = function () { CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); };
+        if (F.query && F.where) {
+          // Fast start: load the working data first, then the big history/log collections in the background.
+          var DEF = ['activity', 'ledger', 'printhist', 'saleslog', 'workreports'];
+          var R = [[null, 'activity/']]; for (var k = 0; k < DEF.length; k++) R.push([DEF[k] + '0', k + 1 < DEF.length ? DEF[k + 1] + '/' : null]);
+          var D = DEF.map(function (c) { return [c + '/', c + '0']; });
+          var have = {}, sizes = {}, total = 0, coreDone = 0, coreOk = {}, defDone = 0, defOk = {}, finished = false;
+          var bar = function () { if (!WEB || CL.gotData) return; var pc = Math.round(coreDone * 100 / R.length); showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin:14px 0 8px;height:8px;border-radius:6px;background:#243049;overflow:hidden"><div style="height:100%;width:' + Math.max(6, pc) + '%;background:linear-gradient(90deg,#ff8a1f,#ff5e0e);transition:width .4s"></div></div><div style="color:#9ca3af;font:500 13px Inter,system-ui">' + pc + '% · first time on this device can take a minute</div>', true); };
+          var sumSizes = function () { total = 0; for (var z in sizes) total += sizes[z]; };
+          var maybeFinish = function () { if (finished || coreDone < R.length || defDone < D.length) return; finished = true; setStatus('on', total + ' docs'); seedCheck(have); };
+          var gates = {}; if (WEB) DEF.forEach(function (c) { gates[c] = new Promise(function (r) { gates[c + '_r'] = r; }); setTimeout(function () { if (gates[c + '_r']) gates[c + '_r'](); }, 90000); });
+          GATE = gates;
+          var startDef = function () {
+            if (CL.defStarted) return; CL.defStarted = true; setStatus('wait', 'loading history');
+            D.forEach(function (r, ix) {
+              F.onSnapshot(F.query(F.collection(CL.db, F.col), F.where('p', '>=', r[0]), F.where('p', '<', r[1])), function (snap) {
+                applySnap(snap);
+                if (!snap.metadata.fromCache || snap.size > 0) {
+                  if (!defOk[ix]) { defOk[ix] = 1; defDone++; }
+                  if (gates[DEF[ix] + '_r']) { gates[DEF[ix] + '_r'](); gates[DEF[ix] + '_r'] = null; }
+                }
+                if (!snap.metadata.fromCache) { sizes['d' + ix] = snap.size; sumSizes(); snap.forEach(function (d) { var x = d.data(); if (x && x.p) have[x.p] = 1; }); }
+                maybeFinish();
+              }, function (e) { if (!defOk[ix]) { defOk[ix] = 1; defDone++; } if (gates[DEF[ix] + '_r']) { gates[DEF[ix] + '_r'](); gates[DEF[ix] + '_r'] = null; } onErr(e); });
+            });
+          };
+          bar();
+          R.forEach(function (r, ix) {
+            var q = F.collection(CL.db, F.col), qq = r[0] === null ? F.query(q, F.where('p', '<', r[1])) : r[1] === null ? F.query(q, F.where('p', '>=', r[0])) : F.query(q, F.where('p', '>=', r[0]), F.where('p', '<', r[1]));
+            F.onSnapshot(qq, function (snap) {
+              applySnap(snap);
+              if (!snap.metadata.fromCache || snap.size > 0) { if (!coreOk[ix]) { coreOk[ix] = 1; coreDone++; bar(); } if (coreDone >= R.length) { openReady(); startDef(); } }
+              if (!snap.metadata.fromCache) { sizes['c' + ix] = snap.size; sumSizes(); snap.forEach(function (d) { var x = d.data(); if (x && x.p) have[x.p] = 1; }); }
+              maybeFinish();
+            }, onErr);
+          });
+          setTimeout(function () { if (!CL.gotData && !navigator.onLine) { coreDone = R.length; openReady(); startDef(); } }, 8000);
+        } else {
         F.onSnapshot(F.collection(CL.db, F.col), function (snap) {
-          snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (x.p) cloudApply(x.p, x.d, ch.type === 'removed'); });
-          if (!snap.metadata.fromCache || snap.size > 0) { CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); }
-          if (!snap.metadata.fromCache) {
-            setStatus('on', snap.size + ' docs');
-            if (!CL.migrated) { CL.migrated = true; var done = false; try { done = localStorage.getItem('nxCloudSeeded') === '1'; } catch (e) {}
-              if (!done) { var have = {}; snap.forEach(function (d) { var x = d.data(); if (x && x.p) have[x.p] = 1; }); Object.keys(DOCS).forEach(function (p) { if (!have[p]) cloudPush(p, DOCS[p]); }); try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {} } }
-          }
-        }, function (e) { setStatus('off', (e && e.code) || 'error'); });
+          applySnap(snap);
+          if (!snap.metadata.fromCache || snap.size > 0) openReady();
+          if (!snap.metadata.fromCache) { setStatus('on', snap.size + ' docs'); var have2 = {}; snap.forEach(function (d) { var x = d.data(); if (x && x.p) have2[x.p] = 1; }); seedCheck(have2); }
+        }, onErr);
+        }
         CL.ready = true; cloudFlush();
       });
       window.addEventListener('online', function () { cloudFlush(); }); window.addEventListener('offline', function () { setStatus('off', 'no internet'); });
