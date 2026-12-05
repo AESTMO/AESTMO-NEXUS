@@ -12,7 +12,7 @@
       setTimeout(function () { URL.revokeObjectURL(u); }, 20000); return Promise.resolve(name);
     }
   };
-  var CLOUD_EMAIL = 'staff@aestmo-nexus.app';   // the one shared cloud account (its password is typed once per device)
+  var CLOUD_EMAIL = (function () { try { return localStorage.getItem('nxCloudEmail') || ''; } catch (e) { return ''; } })();   // the shared cloud account's email (typed once per device)
   var DOCS = {}, IDX = {}, LEASE = {}, subs = [], timer = 0, dirty = false;
   try { DOCS = JSON.parse(N.dbLoad() || '{}') || {}; } catch (e) { DOCS = {}; }
   function colOf(p) { return p.slice(0, p.lastIndexOf('/')); }
@@ -90,16 +90,18 @@
   function hideOv() { if (OV) OV.style.display = 'none'; }
   function showLogin(F, auth) {
     var ds = !WEB ? '<button id="nxSkip" type="button" style="margin-top:10px;background:transparent;color:#9ca3af;border:0;font:700 13px Inter,system-ui;cursor:pointer">Skip — work on this PC only</button>' : '';
-    showOv('<div style="font:800 20px Inter,system-ui;margin-bottom:4px">Aestmo Nexus</div><div style="color:#9ca3af;font:500 13px Inter,system-ui;margin-bottom:14px">Enter the cloud password (only needed once on this device)</div>'
+    showOv('<div style="font:800 20px Inter,system-ui;margin-bottom:4px">Aestmo Nexus</div><div style="color:#9ca3af;font:500 13px Inter,system-ui;margin-bottom:14px">Enter the cloud email and password (only needed once on this device)</div>'
+      + '<input id="nxEm" type="email" autocomplete="username" placeholder="Cloud email" value="' + esc(CLOUD_EMAIL) + '" style="width:100%;padding:12px;margin-bottom:8px;border-radius:10px;border:1px solid #34405a;background:#0b1220;color:#fff;font:600 15px Inter,system-ui;box-sizing:border-box">'
       + '<input id="nxPw" type="password" autocomplete="current-password" placeholder="Cloud password" style="width:100%;padding:12px;border-radius:10px;border:1px solid #34405a;background:#0b1220;color:#fff;font:600 15px Inter,system-ui;box-sizing:border-box">'
       + '<div id="nxPwErr" style="color:#f87171;font:600 12.5px Inter,system-ui;min-height:18px;margin-top:8px"></div>'
       + '<button id="nxPwGo" type="button" style="width:100%;margin-top:6px;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#ff8a1f,#ff5e0e);color:#1a0d00;font:800 15px Inter,system-ui;cursor:pointer">Sign in</button>' + ds);
     var pw = document.getElementById('nxPw'), er = document.getElementById('nxPwErr'), go = document.getElementById('nxPwGo');
     function submit() {
-      if (!pw.value) return; go.disabled = true; er.textContent = '';
-      F.signInWithEmailAndPassword(auth, CLOUD_EMAIL, pw.value).catch(function (e) {
+      var em = document.getElementById('nxEm'), email = (em.value || '').trim(); if (!email || !pw.value) return; go.disabled = true; er.textContent = '';
+      CLOUD_EMAIL = email; try { localStorage.setItem('nxCloudEmail', email); } catch (x) {}
+      F.signInWithEmailAndPassword(auth, email, pw.value).catch(function (e) {
         go.disabled = false; var c = (e && e.code) || '';
-        er.textContent = /invalid|wrong|credential|user-not-found/.test(c) ? 'Wrong password' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Cloud login is not switched on yet' : 'Could not sign in (' + c + ')';
+        er.textContent = /invalid|wrong|credential|user-not-found/.test(c) ? 'Wrong email or password' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Cloud login is not switched on yet' : 'Could not sign in (' + c + ')';
       });
     }
     go.onclick = submit; pw.onkeydown = function (e) { if (e.key === 'Enter') submit(); }; setTimeout(function () { pw.focus(); }, 50);
