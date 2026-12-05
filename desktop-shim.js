@@ -200,19 +200,34 @@
   window.nxDesktopFlush = flushSync;
 })();
 
-// ---- auto-update banner: shown when a new version has been downloaded; it is only applied on click or the next start ----
+// ---- auto-update banner: a new version is downloaded; the person picks "update now" or "after 5 minutes" ----
 (function () {
   var N = window.nxNative; if (!N || !N.onUpdateReady) return;
-  function show(st) {
-    if (document.getElementById('nxUpd')) return;
-    var b = document.createElement('button'); b.id = 'nxUpd'; b.type = 'button';
-    b.textContent = '🔄 New update ready — click to restart';
-    b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483000;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:800 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)';
-    b.title = 'Finish what you are doing first (download / save), then click. It also updates by itself next time the app is opened.';
-    b.onclick = function () { if (confirm('Restart now to install the update?\n\nAnything not downloaded/saved yet will be lost.')) N.updRestart(); };
-    document.body.appendChild(b);
+  var timer = null, left = 0, bar = null;
+  function css(el, t) { el.style.cssText = t; return el; }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function label() { if (!bar) return; bar.textContent = timer ? ('🔄 Updating in ' + Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) + ' — click to change') : '🔄 New update ready — click'; }
+  function later() {
+    stop(); left = 300;
+    timer = setInterval(function () { left--; label(); if (left <= 0) { stop(); N.updRestart(); } }, 1000); label();
+  }
+  function ask() {
+    var ov = css(document.createElement('div'), 'position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif');
+    var bx = css(document.createElement('div'), 'background:#fff;color:#111;border-radius:16px;padding:22px;max-width:380px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.4)');
+    bx.innerHTML = '<div style="font:800 17px Inter,system-ui">🔄 New update is ready</div><div style="margin:8px 0 14px;font:500 13px/1.45 Inter,system-ui;color:#444">The app will restart to install it. Anything not downloaded / saved yet will be lost, so finish your work first.</div>';
+    function mk(t, bg, fg, fn) { var b = css(document.createElement('button'), 'display:block;width:100%;margin-top:8px;border:0;border-radius:10px;padding:11px;font:800 14px Inter,system-ui;cursor:pointer;background:' + bg + ';color:' + fg); b.type = 'button'; b.textContent = t; b.onclick = function () { ov.remove(); fn(); }; bx.appendChild(b); }
+    mk('Update now', '#16a34a', '#fff', function () { stop(); N.updRestart(); });
+    mk(timer ? 'Restart the 5 minute timer' : 'Update after 5 minutes', '#f97316', '#fff', later);
+    if (timer) mk('Cancel the timer', '#e5e7eb', '#111', function () { stop(); label(); });
+    else mk('Not now (update on next start)', '#e5e7eb', '#111', function () {});
+    ov.appendChild(bx); document.body.appendChild(ov);
+  }
+  function show() {
+    if (bar) return;
+    bar = css(document.createElement('button'), 'position:fixed;right:14px;bottom:14px;z-index:2147483000;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:800 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)');
+    bar.id = 'nxUpd'; bar.type = 'button'; bar.onclick = ask; document.body.appendChild(bar); label();
   }
   N.onUpdateReady(show);
-  var go = function () { N.updState().then(function (s) { if (s && s.ready) show(s); }); };
+  var go = function () { N.updState().then(function (s) { if (s && s.ready) show(); }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
