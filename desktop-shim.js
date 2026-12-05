@@ -2,7 +2,17 @@
    (shared database, downloads, user identity). Everything is stored on this PC. */
 (function () {
   'use strict';
-  var N = window.nxNative; if (!N) return;
+  var WEB = !window.nxNative;               // true when opened in a normal browser (the web version), false inside the Windows app
+  var N = window.nxNative || {
+    dbLoad: function () { return '{}'; }, dbSave: function () { return Promise.resolve(); }, dbSaveSync: function () {},
+    getFolder: function () { return Promise.resolve('your Downloads folder'); }, pickFolder: function () { return Promise.resolve(''); }, openFolder: function () { return Promise.resolve(); },
+    list: function () { return Promise.resolve([]); }, read: function () { return Promise.resolve(null); }, onSaved: function () {},
+    write: function (name, bytes) {
+      var a = document.createElement('a'), u = URL.createObjectURL(new Blob([bytes])); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 20000); return Promise.resolve(name);
+    }
+  };
+  var CLOUD_EMAIL = 'staff@aestmo-nexus.app';   // the one shared cloud account (its password is typed once per device)
   var DOCS = {}, IDX = {}, LEASE = {}, subs = [], timer = 0, dirty = false;
   try { DOCS = JSON.parse(N.dbLoad() || '{}') || {}; } catch (e) { DOCS = {}; }
   function colOf(p) { return p.slice(0, p.lastIndexOf('/')); }
@@ -70,6 +80,31 @@
     var v; try { v = JSON.parse(d); } catch (e) { return; }
     if (JSON.stringify(DOCS[p]) === d) return; writeDoc(p, v, true);
   }
+  // ---- full-screen message / sign-in box ----
+  var OV = null;
+  function showOv(html, plain) {
+    if (!document.body) { document.addEventListener('DOMContentLoaded', function () { showOv(html, plain); }); return; }
+    if (!OV) { OV = document.createElement('div'); OV.id = 'nxOv'; OV.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#0b1220;color:#fff;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif'; document.body.appendChild(OV); }
+    OV.innerHTML = '<div style="background:#111a2e;border:1px solid #243049;border-radius:18px;padding:26px;max-width:380px;width:92%;text-align:center">' + html + '</div>'; OV.style.display = 'flex';
+  }
+  function hideOv() { if (OV) OV.style.display = 'none'; }
+  function showLogin(F, auth) {
+    var ds = !WEB ? '<button id="nxSkip" type="button" style="margin-top:10px;background:transparent;color:#9ca3af;border:0;font:700 13px Inter,system-ui;cursor:pointer">Skip — work on this PC only</button>' : '';
+    showOv('<div style="font:800 20px Inter,system-ui;margin-bottom:4px">Aestmo Nexus</div><div style="color:#9ca3af;font:500 13px Inter,system-ui;margin-bottom:14px">Enter the cloud password (only needed once on this device)</div>'
+      + '<input id="nxPw" type="password" autocomplete="current-password" placeholder="Cloud password" style="width:100%;padding:12px;border-radius:10px;border:1px solid #34405a;background:#0b1220;color:#fff;font:600 15px Inter,system-ui;box-sizing:border-box">'
+      + '<div id="nxPwErr" style="color:#f87171;font:600 12.5px Inter,system-ui;min-height:18px;margin-top:8px"></div>'
+      + '<button id="nxPwGo" type="button" style="width:100%;margin-top:6px;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#ff8a1f,#ff5e0e);color:#1a0d00;font:800 15px Inter,system-ui;cursor:pointer">Sign in</button>' + ds);
+    var pw = document.getElementById('nxPw'), er = document.getElementById('nxPwErr'), go = document.getElementById('nxPwGo');
+    function submit() {
+      if (!pw.value) return; go.disabled = true; er.textContent = '';
+      F.signInWithEmailAndPassword(auth, CLOUD_EMAIL, pw.value).catch(function (e) {
+        go.disabled = false; var c = (e && e.code) || '';
+        er.textContent = /invalid|wrong|credential|user-not-found/.test(c) ? 'Wrong password' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Cloud login is not switched on yet' : 'Could not sign in (' + c + ')';
+      });
+    }
+    go.onclick = submit; pw.onkeydown = function (e) { if (e.key === 'Enter') submit(); }; setTimeout(function () { pw.focus(); }, 50);
+    var sk = document.getElementById('nxSkip'); if (sk) sk.onclick = function () { hideOv(); setStatus('off', 'not signed in'); };
+  }
   function cloudStart() {
     var F = window.nxFirebase; if (!F) { setStatus('none'); return; }
     try {
@@ -78,10 +113,13 @@
       CL.db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentSingleTabManager() }) });
       var auth = F.getAuth(app);
       F.onAuthStateChanged(auth, function (u) {
-        if (!u) { F.signInAnonymously(auth).catch(function () { setStatus('off', 'login failed'); }); return; }
+        if (u && u.isAnonymous) { try { F.signOut(auth); } catch (e) {} return; }
+        if (!u) { CL.listening = false; setStatus('wait', 'sign in'); showLogin(F, auth); return; }
+        hideOv(); if (WEB && !CL.gotData) showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin-top:8px;color:#9ca3af;font:500 13px Inter,system-ui">First time on this device can take a minute.</div>', true);
         if (CL.listening) return; CL.listening = true;
         F.onSnapshot(F.collection(CL.db, F.col), function (snap) {
           snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (x.p) cloudApply(x.p, x.d, ch.type === 'removed'); });
+          if (!snap.metadata.fromCache || snap.size > 0) { CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); }
           if (!snap.metadata.fromCache) {
             setStatus('on', snap.size + ' docs');
             if (!CL.migrated) { CL.migrated = true; var done = false; try { done = localStorage.getItem('nxCloudSeeded') === '1'; } catch (e) {}
@@ -106,7 +144,7 @@
     var b = tEl.querySelector('[data-open]'); if (b) b.onclick = function () { N.openFolder(); };
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function savedMsg(p) { toast('<span>Saved to <b>' + esc(p) + '</b></span><button data-open style="background:#f97316;color:#fff;border:0;border-radius:8px;padding:6px 10px;font:700 12px Inter,system-ui;cursor:pointer">Open folder</button>'); }
+  function savedMsg(p) { if (WEB) { toast('<span>Downloaded <b>' + esc(p) + '</b></span>'); return; } toast('<span>Saved to <b>' + esc(p) + '</b></span><button data-open style="background:#f97316;color:#fff;border:0;border-radius:8px;padding:6px 10px;font:700 12px Inter,system-ui;cursor:pointer">Open folder</button>'); }
   async function toBytes(d) {
     if (d == null) return new Uint8Array(0);
     if (typeof d === 'string') return new TextEncoder().encode(d);
@@ -120,7 +158,8 @@
   N.onSaved(savedMsg);
 
   window.claude = window.claude || {};
-  window.claude.use = function (name) { return Promise.resolve(name === 'db' ? DB : name === 'user' ? USER : name === 'downloads' ? DL : null); };
+  var READY = WEB ? new Promise(function (r) { CL.resolveReady = r; }) : Promise.resolve();
+  window.claude.use = function (name) { return name === 'db' ? READY.then(function () { return DB; }) : Promise.resolve(name === 'user' ? USER : name === 'downloads' ? DL : null); };
   // ---- import a "Full backup" file taken in the online Nexus ----
   async function importBackup(file) {
     var buf = await file.arrayBuffer(), txt;
@@ -164,7 +203,7 @@
     b.textContent = '📁 Save folder';
     var box = document.createElement('div'); box.id = 'nxFolderBox'; box.style.cssText = 'position:fixed;left:10px;bottom:48px;z-index:2147482001;background:#fff;color:#111;border-radius:14px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:500 13px Inter,system-ui,sans-serif;width:min(440px,92vw);display:none';
     box.innerHTML = '<div style="font-weight:800;margin-bottom:6px">Files are saved here</div><div id="nxFP" style="word-break:break-all;background:#f3f4f6;border-radius:8px;padding:8px;margin-bottom:10px"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="nxFC" type="button" style="background:#f97316;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:700 13px Inter,system-ui;cursor:pointer">Change folder</button><button id="nxFO" type="button" style="background:#e5e7eb;color:#111;border:0;border-radius:8px;padding:8px 12px;font:700 13px Inter,system-ui;cursor:pointer">Open folder</button><button id="nxFX" type="button" style="background:transparent;color:#555;border:0;padding:8px;font:700 13px Inter,system-ui;cursor:pointer">Close</button></div>';
-    document.body.appendChild(b); document.body.appendChild(box);
+    if (!WEB) { document.body.appendChild(b); document.body.appendChild(box); }
     var cb = document.createElement('div'); cb.id = 'nxCloud'; cb.style.cssText = 'position:fixed;left:112px;bottom:10px;z-index:2147482000;background:#111827;color:#fff;border:2px solid #6b7280;border-radius:10px;padding:6px 10px;font:700 12px Inter,system-ui,sans-serif;opacity:.9'; document.body.appendChild(cb); setStatus(CL.status);
     b.onclick = async function () { box.querySelector('#nxFP').textContent = await N.getFolder(); box.style.display = box.style.display === 'none' ? 'block' : 'none'; };
     box.querySelector('#nxFC').onclick = async function () { var p = await N.pickFolder(); if (p) box.querySelector('#nxFP').textContent = p; };
