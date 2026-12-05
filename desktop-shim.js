@@ -53,7 +53,8 @@
   var CL = { db: null, ready: false, q: {}, status: 'off' };
   function pk(p) { return p.split('/').map(encodeURIComponent).join('~'); }
   function setStatus(st, msg) { CL.status = st; var b = document.getElementById('nxCloud'); if (!b) return; var m = { on: ['#16a34a', '☁ Synced'], wait: ['#d97706', '☁ Connecting…'], off: ['#dc2626', '☁ Offline'], none: ['#6b7280', '☁ Local only'] }[st] || ['#6b7280', st]; b.style.borderColor = m[0]; b.textContent = m[1] + (msg ? ' · ' + msg : ''); }
-  function cloudPush(p, v) { CL.q[p] = { v: v }; cloudFlush(); }
+  // presence (heartbeat every minute) and locks stay on this PC only: syncing them would use up the free daily quota
+  function cloudPush(p, v) { if (/^(presence|locks)\//.test(p)) return; CL.q[p] = { v: v }; cloudFlush(); }
   function cloudFlush() {
     if (!CL.db || !CL.ready) return; var F = window.nxFirebase, all = Object.keys(CL.q), keys = all.slice(0, 250);
     if (all.length > 250) setTimeout(cloudFlush, 400);
