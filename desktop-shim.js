@@ -12,6 +12,8 @@
       setTimeout(function () { URL.revokeObjectURL(u); }, 20000); return Promise.resolve(name);
     }
   };
+  // app account: lets every staff device open straight to the Nexus login (no cloud screen). It only opens this app's own cloud data.
+  var AUTO = { email: 'app@aestmo-nexus.app', password: 'K8YePAyGt4xmGLKZMJwebaUu' };
   var CLOUD_EMAIL = (function () { try { return localStorage.getItem('nxCloudEmail') || ''; } catch (e) { return ''; } })();   // the shared cloud account's email (typed once per device)
   var DOCS = {}, IDX = {}, LEASE = {}, subs = [], timer = 0, dirty = false;
   try { DOCS = JSON.parse(N.dbLoad() || '{}') || {}; } catch (e) { DOCS = {}; }
@@ -81,13 +83,14 @@
     if (JSON.stringify(DOCS[p]) === d) return; writeDoc(p, v, true);
   }
   // ---- full-screen message / sign-in box ----
-  var OV = null;
+  var OV = null, OVWANT = null;
   function showOv(html, plain) {
-    if (!document.body) { document.addEventListener('DOMContentLoaded', function () { showOv(html, plain); }); return; }
+    OVWANT = html;
+    if (!document.body) { document.addEventListener('DOMContentLoaded', function () { if (OVWANT === html) showOv(html, plain); }); return; }
     if (!OV) { OV = document.createElement('div'); OV.id = 'nxOv'; OV.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#0b1220;color:#fff;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif'; document.body.appendChild(OV); }
     OV.innerHTML = '<div style="background:#111a2e;border:1px solid #243049;border-radius:18px;padding:26px;max-width:380px;width:92%;text-align:center">' + html + '</div>'; OV.style.display = 'flex';
   }
-  function hideOv() { if (OV) OV.style.display = 'none'; }
+  function hideOv() { OVWANT = null; if (OV) OV.style.display = 'none'; }
   function showLogin(F, auth) {
     var ds = !WEB ? '<button id="nxSkip" type="button" style="margin-top:10px;background:transparent;color:#9ca3af;border:0;font:700 13px Inter,system-ui;cursor:pointer">Skip — work on this PC only</button>' : '';
     showOv('<div style="font:800 20px Inter,system-ui;margin-bottom:4px">Aestmo Nexus</div><div style="color:#9ca3af;font:500 13px Inter,system-ui;margin-bottom:14px">Enter the cloud email and password (only needed once on this device)</div>'
@@ -116,7 +119,12 @@
       var auth = F.getAuth(app);
       F.onAuthStateChanged(auth, function (u) {
         if (u && u.isAnonymous) { try { F.signOut(auth); } catch (e) {} return; }
-        if (!u) { CL.listening = false; setStatus('wait', 'sign in'); showLogin(F, auth); return; }
+        if (!u) {
+          CL.listening = false; setStatus('wait', 'sign in');
+          if (!CL.autoTried) { CL.autoTried = true; if (WEB) showOv('<div style="font:800 17px Inter,system-ui">Aestmo Nexus</div><div style="margin-top:8px;color:#9ca3af;font:500 13px Inter,system-ui">Loading…</div>');
+            F.signInWithEmailAndPassword(auth, AUTO.email, AUTO.password).catch(function () { showLogin(F, auth); }); return; }
+          showLogin(F, auth); return;
+        }
         hideOv(); if (WEB && !CL.gotData) showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin-top:8px;color:#9ca3af;font:500 13px Inter,system-ui">First time on this device can take a minute.</div>', true);
         if (CL.listening) return; CL.listening = true;
         F.onSnapshot(F.collection(CL.db, F.col), function (snap) {
