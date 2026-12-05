@@ -1,0 +1,218 @@
+/* Aestmo Nexus desktop: local replacements for the things that only exist inside Claude
+   (shared database, downloads, user identity). Everything is stored on this PC. */
+(function () {
+  'use strict';
+  var N = window.nxNative; if (!N) return;
+  var DOCS = {}, IDX = {}, LEASE = {}, subs = [], timer = 0, dirty = false;
+  try { DOCS = JSON.parse(N.dbLoad() || '{}') || {}; } catch (e) { DOCS = {}; }
+  function colOf(p) { return p.slice(0, p.lastIndexOf('/')); }
+  function idOf(p) { return p.slice(p.lastIndexOf('/') + 1); }
+  Object.keys(DOCS).forEach(function (p) { var c = colOf(p); (IDX[c] = IDX[c] || {})[idOf(p)] = 1; });
+  function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  function flush() { clearTimeout(timer); if (!dirty) return; dirty = false; try { N.dbSave(JSON.stringify(DOCS)); } catch (e) {} }
+  function flushSync() { clearTimeout(timer); if (!dirty) return; dirty = false; try { N.dbSaveSync(JSON.stringify(DOCS)); } catch (e) {} }
+  function sched() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 300); }
+  var nt = 0, touched = {};
+  function notify(col) { touched[col] = 1; if (nt) return; nt = setTimeout(function () { nt = 0; var t = touched; touched = {}; subs.slice().forEach(function (s) { if (t[s.col] || (s.path && t[colOf(s.path)])) s.fire(); }); }, 15); }
+  function getField(o, f) { return String(f).split('.').reduce(function (a, k) { return a == null ? undefined : a[k]; }, o); }
+  function setField(o, f, v) { var k = String(f).split('.'), c = o; for (var i = 0; i < k.length - 1; i++) { if (typeof c[k[i]] !== 'object' || c[k[i]] === null) c[k[i]] = {}; c = c[k[i]]; } c[k[k.length - 1]] = v; }
+  function snap(p) { var v = DOCS[p]; return { id: idOf(p), exists: v !== undefined, ref: docRef(p), data: function () { return clone(v); } }; }
+  function writeDoc(p, v, remote) { DOCS[p] = clone(v); var c = colOf(p); (IDX[c] = IDX[c] || {})[idOf(p)] = 1; notify(c); sched(); if (!remote) cloudPush(p, DOCS[p]); }
+  function docRef(p) {
+    return {
+      id: idOf(p), path: p,
+      get: function () { return Promise.resolve(snap(p)); },
+      set: function (v) { writeDoc(p, v); return Promise.resolve(); },
+      update: function (patch) { var cur = clone(DOCS[p]) || {}; Object.keys(patch || {}).forEach(function (k) { setField(cur, k, clone(patch[k])); }); writeDoc(p, cur); return Promise.resolve(); },
+      delete: function () { if (DOCS[p] !== undefined) { delete DOCS[p]; var c = colOf(p); if (IDX[c]) delete IDX[c][idOf(p)]; notify(c); sched(); cloudPush(p, undefined); } return Promise.resolve(); },
+      acquire: function (o) { o = o || {}; var L = LEASE[p], now = Date.now(); if (L && L.exp > now && L.holder !== o.holder) return Promise.resolve({ acquired: false }); LEASE[p] = { holder: o.holder, exp: now + (o.ttlMs || 10000) }; return Promise.resolve({ acquired: true, release: function () { delete LEASE[p]; return Promise.resolve(); } }); },
+      onSnapshot: function (cb, err) { var s = { col: colOf(p), path: p, fire: function () { try { cb(snap(p)); } catch (e) {} } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
+    };
+  }
+  function query(col, F, O, L) {
+    function run() {
+      var ids = Object.keys(IDX[col] || {}), out = ids.map(function (id) { return snap(col + '/' + id); });
+      F.forEach(function (f) { out = out.filter(function (s) { var a = getField(s.data(), f[0]), b = f[2]; switch (f[1]) { case '<': return a < b; case '<=': return a <= b; case '>': return a > b; case '>=': return a >= b; case '!=': return a !== b; case 'in': return Array.isArray(b) && b.indexOf(a) >= 0; default: return a === b; } }); });
+      if (O) out.sort(function (x, y) { var a = getField(x.data(), O[0]), b = getField(y.data(), O[0]); var r = a < b ? -1 : a > b ? 1 : 0; return O[1] === 'desc' ? -r : r; });
+      if (L) out = out.slice(0, L);
+      return { docs: out, empty: !out.length, size: out.length, forEach: function (fn) { out.forEach(fn); } };
+    }
+    return {
+      where: function (f, op, v) { return query(col, F.concat([[f, op, v]]), O, L); },
+      orderBy: function (f, d) { return query(col, F, [f, d || 'asc'], L); },
+      limit: function (n) { return query(col, F, O, n); },
+      get: function () { return Promise.resolve(run()); },
+      add: function (v) { var id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); writeDoc(col + '/' + id, v); return Promise.resolve(docRef(col + '/' + id)); },
+      doc: function (id) { return docRef(col + '/' + id); },
+      onSnapshot: function (cb, err) { var s = { col: col, fire: function () { try { cb(run()); } catch (e) { if (err) try { err(e); } catch (x) {} } } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
+    };
+  }
+  var DB = { doc: function (p) { return docRef(String(p).replace(/^\/+|\/+$/g, '')); }, collection: function (c) { return query(String(c).replace(/^\/+|\/+$/g, ''), [], null, 0); } };
+
+  // ---- cloud sync (Firebase Firestore): every PC shares one live copy; works offline and catches up later ----
+  var CL = { db: null, ready: false, q: {}, status: 'off' };
+  function pk(p) { return p.split('/').map(encodeURIComponent).join('~'); }
+  function setStatus(st, msg) { CL.status = st; var b = document.getElementById('nxCloud'); if (!b) return; var m = { on: ['#16a34a', '☁ Synced'], wait: ['#d97706', '☁ Connecting…'], off: ['#dc2626', '☁ Offline'], none: ['#6b7280', '☁ Local only'] }[st] || ['#6b7280', st]; b.style.borderColor = m[0]; b.textContent = m[1] + (msg ? ' · ' + msg : ''); }
+  function cloudPush(p, v) { CL.q[p] = { v: v }; cloudFlush(); }
+  function cloudFlush() {
+    if (!CL.db || !CL.ready) return; var F = window.nxFirebase, all = Object.keys(CL.q), keys = all.slice(0, 250);
+    if (all.length > 250) setTimeout(cloudFlush, 400);
+    keys.forEach(function (p) {
+      var item = CL.q[p]; delete CL.q[p];
+      var ref = F.doc(CL.db, F.col, pk(p)), pr;
+      try { pr = item.v === undefined ? F.deleteDoc(ref) : F.setDoc(ref, { p: p, d: JSON.stringify(item.v), t: Date.now() }); } catch (e) { CL.q[p] = item; return; }
+      pr.catch(function (e) { if (!CL.q[p]) CL.q[p] = item; setStatus('off', 'will retry'); setTimeout(cloudFlush, 15000); });
+    });
+  }
+  function cloudApply(p, d, removed) {
+    if (removed) { if (DOCS[p] !== undefined) { delete DOCS[p]; var c = colOf(p); if (IDX[c]) delete IDX[c][idOf(p)]; notify(c); sched(); } return; }
+    var v; try { v = JSON.parse(d); } catch (e) { return; }
+    if (JSON.stringify(DOCS[p]) === d) return; writeDoc(p, v, true);
+  }
+  function cloudStart() {
+    var F = window.nxFirebase; if (!F) { setStatus('none'); return; }
+    try {
+      setStatus('wait');
+      var app = F.initializeApp(F.cfg);
+      CL.db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentSingleTabManager() }) });
+      var auth = F.getAuth(app);
+      F.onAuthStateChanged(auth, function (u) {
+        if (!u) { F.signInAnonymously(auth).catch(function () { setStatus('off', 'login failed'); }); return; }
+        if (CL.listening) return; CL.listening = true;
+        F.onSnapshot(F.collection(CL.db, F.col), function (snap) {
+          snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (x.p) cloudApply(x.p, x.d, ch.type === 'removed'); });
+          if (!snap.metadata.fromCache) {
+            setStatus('on', snap.size + ' docs');
+            if (!CL.migrated) { CL.migrated = true; var done = false; try { done = localStorage.getItem('nxCloudSeeded') === '1'; } catch (e) {}
+              if (!done) { var have = {}; snap.forEach(function (d) { var x = d.data(); if (x && x.p) have[x.p] = 1; }); Object.keys(DOCS).forEach(function (p) { if (!have[p]) cloudPush(p, DOCS[p]); }); try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {} } }
+          }
+        }, function (e) { setStatus('off', (e && e.code) || 'error'); });
+        CL.ready = true; cloudFlush();
+      });
+      window.addEventListener('online', function () { cloudFlush(); }); window.addEventListener('offline', function () { setStatus('off', 'no internet'); });
+    } catch (e) { console.error('cloud sync failed', e); setStatus('off', 'error'); }
+  }
+  window.nxCloud = { status: function () { return CL.status; }, push: cloudPush, pending: function () { return Object.keys(CL.q).length; } };
+
+  var OWNER = (function () { try { var k = localStorage.getItem('nxPcId'); if (!k) { k = 'pc-' + Math.random().toString(36).slice(2, 8); localStorage.setItem('nxPcId', k); } return k; } catch (e) { return 'desktop-owner'; } })();
+  var USER = { id: function () { return Promise.resolve(OWNER); }, me: function () { return { id: OWNER, name: 'Owner' }; }, isOwner: function () { return true; }, canEdit: function () { return true; }, can: function () { return true; }, profiles: function () { return Promise.resolve({}); } };
+
+  // ---- saving files straight to disk ----
+  var tEl, tTm;
+  function toast(html) {
+    if (!document.body) return; if (!tEl) { tEl = document.createElement('div'); tEl.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 16px;border-radius:12px;font:600 13px Inter,system-ui,sans-serif;z-index:2147483000;box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:90vw;display:none;align-items:center;gap:12px'; document.body.appendChild(tEl); }
+    tEl.innerHTML = html; tEl.style.display = 'flex'; clearTimeout(tTm); tTm = setTimeout(function () { tEl.style.display = 'none'; }, 6000);
+    var b = tEl.querySelector('[data-open]'); if (b) b.onclick = function () { N.openFolder(); };
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function savedMsg(p) { toast('<span>Saved to <b>' + esc(p) + '</b></span><button data-open style="background:#f97316;color:#fff;border:0;border-radius:8px;padding:6px 10px;font:700 12px Inter,system-ui;cursor:pointer">Open folder</button>'); }
+  async function toBytes(d) {
+    if (d == null) return new Uint8Array(0);
+    if (typeof d === 'string') return new TextEncoder().encode(d);
+    if (d instanceof Uint8Array) return d;
+    if (d instanceof ArrayBuffer) return new Uint8Array(d);
+    if (ArrayBuffer.isView(d)) return new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+    if (typeof d.arrayBuffer === 'function') return new Uint8Array(await d.arrayBuffer());
+    return new TextEncoder().encode(JSON.stringify(d));
+  }
+  var DL = { save: async function (o) { var b = await toBytes(o.data); var p = await N.write(o.filename || 'file', b); savedMsg(p); return { path: p }; } };
+  N.onSaved(savedMsg);
+
+  window.claude = window.claude || {};
+  window.claude.use = function (name) { return Promise.resolve(name === 'db' ? DB : name === 'user' ? USER : name === 'downloads' ? DL : null); };
+  // ---- import a "Full backup" file taken in the online Nexus ----
+  async function importBackup(file) {
+    var buf = await file.arrayBuffer(), txt;
+    if (/\.gz$/i.test(file.name) || (new Uint8Array(buf)[0] === 0x1f && new Uint8Array(buf)[1] === 0x8b)) {
+      txt = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    } else txt = new TextDecoder().decode(buf);
+    var lines = txt.split('\n').filter(Boolean), n = 0, man = null, skip = /^(presence|locks)\//;
+    for (var i = 0; i < lines.length; i++) {
+      var o; try { o = JSON.parse(lines[i]); } catch (e) { continue; }
+      if (o.manifest) { man = o; continue; }
+      if (!o.p || skip.test(o.p) || o.d === undefined) continue;
+      DOCS[o.p] = o.d; var c = colOf(o.p); (IDX[c] = IDX[c] || {})[idOf(o.p)] = 1; touched[c] = 1; cloudPush(o.p, o.d); n++;
+      if (n % 200 === 0) { toast('Importing… ' + n + ' / ' + lines.length); await new Promise(function (r) { setTimeout(r, 0); }); }
+    }
+    notify('__all'); Object.keys(touched).forEach(function (c) { notify(c); }); flush();
+    return { n: n, man: man };
+  }
+  function importUi() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.gz,.json,.nxbak'; inp.style.display = 'none'; document.body.appendChild(inp);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'nxImportBtn'; b.textContent = '📥 Import backup'; b.title = 'Bring in the Full backup file from the online Nexus';
+    b.style.cssText = 'position:fixed;left:112px;bottom:46px;z-index:2147482000;background:#111827;color:#fff;border:2px solid #f97316;border-radius:10px;padding:6px 10px;font:700 12px Inter,system-ui,sans-serif;cursor:pointer;opacity:.9';
+    document.body.appendChild(b);
+    b.onclick = function () { inp.value = ''; inp.click(); };
+    inp.onchange = async function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      if (!confirm('Import "' + f.name + '"?\n\nThis fills this app (and the cloud) with the backup data. Records with the same name are replaced.')) return;
+      try { var r = await importBackup(f); try { localStorage.setItem('nxCloudSeeded', '0'); } catch (e) {}
+        for (var w = 0; w < 240 && window.nxCloud.pending() > 0 && CL.ready; w++) { toast('Uploading to cloud… ' + window.nxCloud.pending() + ' left'); await new Promise(function (r2) { setTimeout(r2, 500); }); }
+        toast('<span>Imported <b>' + r.n.toLocaleString() + '</b> records' + (r.man ? ' (backup had ' + r.man.total.toLocaleString() + ')' : '') + (CL.ready ? '. Reloading…' : '. Will upload when online. Reloading…') + '</span>'); setTimeout(function () { location.reload(); }, 2500); }
+      catch (e) { toast('Import failed: ' + esc(e && e.message || e)); }
+    };
+  }
+  window.nxImportBackup = importBackup;
+
+  window.nxDesktop = { folder: N.getFolder, pickFolder: N.pickFolder, openFolder: N.openFolder, list: N.list, read: N.read, write: N.write };
+
+  // ---- small "Save folder" button (change / open the folder where files are saved) ----
+  function folderUi() {
+    var b = document.createElement('button'); b.id = 'nxFolderBtn'; b.type = 'button'; b.title = 'Where files are saved';
+    b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:2147482000;background:#111827;color:#fff;border:2px solid #f97316;border-radius:10px;padding:6px 10px;font:700 12px Inter,system-ui,sans-serif;cursor:pointer;opacity:.9';
+    b.textContent = '📁 Save folder';
+    var box = document.createElement('div'); box.id = 'nxFolderBox'; box.style.cssText = 'position:fixed;left:10px;bottom:48px;z-index:2147482001;background:#fff;color:#111;border-radius:14px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:500 13px Inter,system-ui,sans-serif;width:min(440px,92vw);display:none';
+    box.innerHTML = '<div style="font-weight:800;margin-bottom:6px">Files are saved here</div><div id="nxFP" style="word-break:break-all;background:#f3f4f6;border-radius:8px;padding:8px;margin-bottom:10px"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="nxFC" type="button" style="background:#f97316;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:700 13px Inter,system-ui;cursor:pointer">Change folder</button><button id="nxFO" type="button" style="background:#e5e7eb;color:#111;border:0;border-radius:8px;padding:8px 12px;font:700 13px Inter,system-ui;cursor:pointer">Open folder</button><button id="nxFX" type="button" style="background:transparent;color:#555;border:0;padding:8px;font:700 13px Inter,system-ui;cursor:pointer">Close</button></div>';
+    document.body.appendChild(b); document.body.appendChild(box);
+    var cb = document.createElement('div'); cb.id = 'nxCloud'; cb.style.cssText = 'position:fixed;left:112px;bottom:10px;z-index:2147482000;background:#111827;color:#fff;border:2px solid #6b7280;border-radius:10px;padding:6px 10px;font:700 12px Inter,system-ui,sans-serif;opacity:.9'; document.body.appendChild(cb); setStatus(CL.status);
+    b.onclick = async function () { box.querySelector('#nxFP').textContent = await N.getFolder(); box.style.display = box.style.display === 'none' ? 'block' : 'none'; };
+    box.querySelector('#nxFC').onclick = async function () { var p = await N.pickFolder(); if (p) box.querySelector('#nxFP').textContent = p; };
+    box.querySelector('#nxFO').onclick = function () { N.openFolder(); };
+    box.querySelector('#nxFX').onclick = function () { box.style.display = 'none'; };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', folderUi); else folderUi();
+  cloudStart();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', importUi); else importUi();
+  // ---- the 3 helper buttons are hidden for staff; they show only while the Admin panel is open (or Ctrl+Shift+D as a fallback) ----
+  (function () {
+    var force = false, ids = ['nxFolderBtn', 'nxCloud', 'nxImportBtn'];
+    function tick() {
+      var m = document.getElementById('admModal'), open = !!(m && m.style.display === 'flex');
+      var show = open || force;
+      ids.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = show ? '' : 'none'; });
+      if (!show) { var bx = document.getElementById('nxFolderBox'); if (bx) bx.style.display = 'none'; }
+    }
+    document.addEventListener('keydown', function (e) { if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { force = !force; tick(); } });
+    setInterval(tick, 300); tick();
+  })();
+
+  // ---- ask "Close anyway?" only if scanned entries / loaded packet files could be lost ----
+  function atRisk() {
+    try {
+      if (document.querySelector('#scList [data-x]')) return true;
+      var f = document.getElementById('cpFileI'); if (f && /packets/i.test(f.textContent) && !/restored/i.test(f.textContent)) return true;
+    } catch (e) {}
+    return false;
+  }
+  window.addEventListener('beforeunload', function (e) { flushSync(); if (atRisk()) { e.preventDefault(); e.returnValue = ''; return ''; } });
+  window.addEventListener('pagehide', flushSync);
+  setInterval(flush, 5000);
+  window.nxDesktopFlush = flushSync;
+})();
+
+// ---- auto-update banner: shown when a new version has been downloaded; it is only applied on click or the next start ----
+(function () {
+  var N = window.nxNative; if (!N || !N.onUpdateReady) return;
+  function show(st) {
+    if (document.getElementById('nxUpd')) return;
+    var b = document.createElement('button'); b.id = 'nxUpd'; b.type = 'button';
+    b.textContent = '🔄 New update ready — click to restart';
+    b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:2147483000;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:800 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)';
+    b.title = 'Finish what you are doing first (download / save), then click. It also updates by itself next time the app is opened.';
+    b.onclick = function () { if (confirm('Restart now to install the update?\n\nAnything not downloaded/saved yet will be lost.')) N.updRestart(); };
+    document.body.appendChild(b);
+  }
+  N.onUpdateReady(show);
+  var go = function () { N.updState().then(function (s) { if (s && s.ready) show(s); }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
