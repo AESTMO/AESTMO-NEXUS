@@ -4321,6 +4321,7 @@ async function startCam(){
     const n=e&&e.name, st=document.getElementById('scanStatus');
     if(n==='NotFoundError') st.textContent='No camera found. Use “Scan from photo” or type the SKU below.';
     else st.textContent='Live camera is blocked in this view. Tap “Scan from photo” below (opens your phone camera), or type the SKU.';
+    try{ if(window.matchMedia('(max-width:1023px)').matches) toast('Camera could not start'+(n?' ('+n+')':'')+'. Allow the camera for Aestmo Nexus in the phone settings, then press Start camera.','error'); }catch(x){}
     const pb=document.getElementById('photoBtn'); if(pb){ pb.classList.remove('ghost'); }
   }
 }
@@ -9658,8 +9659,9 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
    var now=Date.now(); if(code.data===PC.last&&now-PC.lastAt<1500){ PC.lastAt=now; return; } PC.last=code.data; PC.lastAt=now;
    var inp=document.getElementById('scIn'), go=document.getElementById('scGo'); if(!inp||!go) return; inp.value=code.data; go.click(); try{ inp.blur(); }catch(e){}
    var fr=document.getElementById('mPcsFr'); if(fr){ fr.classList.add('hit'); setTimeout(function(){ fr.classList.remove('hit'); },450); } try{ if(navigator.vibrate) navigator.vibrate(40); }catch(e){} }catch(e){} }
- function pcsStart(){ if(PC.stream) return; if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ say('This phone cannot open the camera here. Type the SKU instead.','error'); return; }
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){ PC.stream=st; var v=document.getElementById('mPcsVid'); v.srcObject=st; var pl=v.play(); if(pl&&pl.catch) pl.catch(function(){}); document.getElementById('mPcsBtn').textContent='Stop camera'; PC.timer=setInterval(pcsTick,180); },function(){ say('Camera could not start. Allow the camera, or type the SKU.','error'); }); }
+ function appCam(){ try{ if(window.AestmoApp&&AestmoApp.camera&&!AestmoApp.camera()){ say('Allow the camera in the box that just opened, then press Start camera.'); return false; } }catch(e){} return true; }
+ function pcsStart(){ if(PC.stream) return; if(!appCam()) return; if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ say('This phone cannot open the camera here. Type the SKU instead.','error'); return; }
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){ PC.stream=st; var v=document.getElementById('mPcsVid'); v.srcObject=st; var pl=v.play(); if(pl&&pl.catch) pl.catch(function(){}); document.getElementById('mPcsBtn').textContent='Stop camera'; PC.timer=setInterval(pcsTick,180); },function(e){ say('Camera could not start'+(e&&e.name?' ('+e.name+')':'')+'. Allow the camera for Aestmo Nexus in the phone settings, then press Start camera.','error'); }); }
  function pcsUi(){ var sec=document.getElementById('scanpcs'), inp=document.getElementById('scIn'); if(!sec||!inp||document.getElementById('mPcsCam')) return; var row=inp.closest('.sx-row')||inp.parentNode;
   var cam=document.createElement('div'); cam.className='mscam'; cam.id='mPcsCam'; cam.setAttribute('role','img'); cam.setAttribute('aria-label','Camera'); cam.innerHTML='<video id="mPcsVid" autoplay muted playsinline></video><div class="fr" id="mPcsFr"></div><button type="button" class="tc" aria-label="Torch"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>';
   var btn=document.createElement('button'); btn.type='button'; btn.id='mPcsBtn'; btn.textContent='Start camera';
@@ -9669,7 +9671,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  document.querySelectorAll('nav button[data-tab]').forEach(function(nb){ nb.addEventListener('click',function(){ if(nb.dataset.tab!=='scanpcs'){ pcsStop(); return; } if(!window.matchMedia('(max-width:1023px)').matches) return; pcsUi(); setTimeout(pcsStart,250); }); });
  window.addEventListener('pagehide',pcsStop);
  // opening the Scan screen on a phone builds it and starts the camera
- (function(){ var nb=document.querySelector('nav button[data-tab="scan"]'); if(nb) nb.addEventListener('click',function(){ if(!window.matchMedia('(max-width:1023px)').matches) return; scanUi(); setTimeout(function(){ try{ if(!camStream) startCam(); }catch(e){} },250); }); })();
+ (function(){ var nb=document.querySelector('nav button[data-tab="scan"]'); if(nb) nb.addEventListener('click',function(){ if(!window.matchMedia('(max-width:1023px)').matches) return; scanUi(); setTimeout(function(){ try{ if(!camStream&&appCam()) startCam(); }catch(e){} },250); }); })();
  // phone More page: header with live cloud pill, profile card with sign out, settings rows
  function morePage(){ var nav=document.querySelector('nav'); if(!nav) return; var h=document.getElementById('mMoreHead');
   if(!h){ h=document.createElement('div'); h.id='mMoreHead'; h.innerHTML='<div class="mh"><div><h2>More</h2><p>Every Nexus option</p></div><span class="mpill"><i></i><span id="mPillT">Synced</span></span></div><div class="mprof"><div class="av" id="mAv">A</div><div class="tx"><b id="mNm">Aestmo Nexus</b><small id="mJb"></small></div><button type="button" id="mOut" aria-label="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div>'; nav.insertBefore(h,nav.firstChild);

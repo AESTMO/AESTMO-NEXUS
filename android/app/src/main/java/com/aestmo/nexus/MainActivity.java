@@ -137,9 +137,14 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
-        s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);
-        s.setUserAgentString(s.getUserAgentString() + " AestmoNexusApp/2");
+        s.setUseWideViewPort(true);          // honour the page's own phone layout (viewport tag)
+        s.setLoadWithOverviewMode(false);    // never shrink the whole page to fit a wide table: that made everything look small
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
+        s.setUserAgentString(s.getUserAgentString() + " AestmoNexusApp/4");
+        w.setInitialScale(0);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.addJavascriptInterface(new Bridge(w), "AestmoApp");
@@ -174,8 +179,9 @@ public class MainActivity extends Activity {
                         for (String res : request.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) cam = true;
                         if (!cam) { request.deny(); return; }
                         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                            try { request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); } catch (Exception e) { /* request already answered */ }
                         } else {
+                            if (pendingPerm != null) { try { pendingPerm.deny(); } catch (Exception e) { /* ignore */ } }
                             pendingPerm = request;
                             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
                         }
@@ -278,6 +284,20 @@ public class MainActivity extends Activity {
         Bridge(WebView v) { view = v; }
 
         @JavascriptInterface
+        public int version() { return 4; }
+
+        /** true when the phone has given this app the camera (asks for it when it has not). */
+        @JavascriptInterface
+        public boolean camera() {
+            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return true;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM + 1); }
+            });
+            return false;
+        }
+
+        @JavascriptInterface
         public void ready() {
             runOnUiThread(new Runnable() {
                 @Override
@@ -364,11 +384,14 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != REQ_CAM || pendingPerm == null) return;
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-        } else {
-            pendingPerm.deny();
-        }
+        try {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            } else {
+                pendingPerm.deny();
+                Toast.makeText(this, "Camera is off for Aestmo Nexus. Allow it in the phone's app settings to scan.", Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception e) { /* request no longer valid */ }
         pendingPerm = null;
     }
 
