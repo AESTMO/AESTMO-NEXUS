@@ -10534,7 +10534,7 @@ try{ if(typeof PAGE_META!=='undefined') PAGE_META.audit=['Shelf Audit','Check wh
   function fmt(t){ var d=new Date(t); function p(n){ return (n<10?'0':'')+n; } return p(d.getDate())+'-'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes()); }
   function bar(key){ var id='nxs_'+key, el=$(id); if(el) return el; var host=handlers[key]&&handlers[key].host&&handlers[key].host(); if(!host) return null; el=document.createElement('div'); el.id=id; el.className='note'; el.style.cssText='margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;'; host.appendChild(el); return el; }
   function draw(key){ var el=bar(key); if(!el) return; var c=cur[key], H=handlers[key], d=dbx();
-    if(!d){ el.innerHTML='<span>&#9729; Sync to other devices needs the shared database (not available in solo mode).</span>'; return; }
+    if(!d){ el.innerHTML=''; el.style.display='none'; return; } el.style.display='flex';
     if(!c){ el.innerHTML='<span>&#9729; Upload once here &mdash; it will also appear on your phone / other devices. (Only a small compressed copy of the rows is kept, not the file.)</span>'; return; }
     el.innerHTML='<span style="font-weight:700;">&#9729; Synced: '+String(c.name).replace(/[<>&]/g,'')+' &middot; '+fmt(c.at)+' &middot; '+(c.n||0)+' lines</span><button class="btn ghost" data-nl="'+key+'" type="button">Load on this device</button><button class="btn ghost" data-nd="'+key+'" type="button">Remove from cloud</button>'; }
   async function onDoc(key,v){ if(!v||!v.d){ cur[key]=null; draw(key); return; }
