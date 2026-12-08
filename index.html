@@ -9849,7 +9849,9 @@ html.nxapp #loginOv #lgGo{min-height:56px;border-radius:16px;font-size:17px;back
 }
 @media (max-width:1023px) and (prefers-reduced-motion:reduce){ #loginOv .lgcard,#loginOv .lgcard > *,#loginOv #lgGo{animation:none !important}
 }
-@media (min-width:1024px){ .mqa{display:none !important} }
+@media (min-width:1024px){ .mqa,#mMoreHead,#mMoreFoot,#scan .mseg,#scan .mres,#scan .mman,#scan .mstat{display:none !important} }
+/* Low inventory panel removed from the dashboard on request (PC, web and phone) */
+#dash .dash-grid > .panel:has(#lowThreshEdit){display:none !important}
 @media (max-width:1023px) and (prefers-reduced-motion:reduce){ #invBody tr,.mqa button,#mTab *,nav button,section.on > *,.cards > *,#syncDot{animation:none !important;transition:none !important} }
 </style>
 <style id="festcss">
