@@ -7030,6 +7030,17 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
   let memLogin=null; const lgGet=()=>{ try{ return localStorage.getItem('aestmo_login')||memLogin; }catch(e){ return memLogin; } }, lgSet=v=>{ memLogin=v; try{ if(v) localStorage.setItem('aestmo_login',v); else localStorage.removeItem('aestmo_login'); }catch(e){} };
   const effId=()=>lgGet()||null;
   window.nxWhoId=()=>effId();
+  // ---- stay signed in while the app is being used; sign out by itself after 30 minutes without any use ----
+  const IDLE_MS=30*60*1000, ACT_KEY='aestmo_last_act'; let actMem=Date.now(), actSaved=0;
+  const actGet=()=>{ try{ return Math.max(actMem, +(localStorage.getItem(ACT_KEY)||0)); }catch(e){ return actMem; } };
+  const actTouch=force=>{ actMem=Date.now(); if(force||actMem-actSaved>15000){ actSaved=actMem; try{ localStorage.setItem(ACT_KEY,String(actMem)); }catch(e){} } };
+  { let last=0; try{ last=+(localStorage.getItem(ACT_KEY)||0); }catch(e){}
+    if(lgGet()&&last&&Date.now()-last>IDLE_MS){ lgSet(null); try{ sessionStorage.removeItem('aestmo_keep_v1'); }catch(e){} }   // came back after more than 30 minutes
+    actTouch(true); }
+  ['mousedown','mousemove','keydown','touchstart','wheel','scroll'].forEach(ev=>window.addEventListener(ev,()=>actTouch(false),{passive:true,capture:true}));
+  setInterval(()=>{ try{ if(!effId()||admin) return; if(Date.now()-actGet()<=IDLE_MS) return;
+      window.nxLogImpl('Signed out','Automatic: 30 minutes without use'); lgSet(null); try{ myId=null; }catch(e){} apply();
+      if(typeof toast==='function') toast('Signed out after 30 minutes without use. Sign in again to continue — your screen is kept.','info'); }catch(e){} },20000);
   async function hashPw(salt,pw){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
   const OTP_GAS={url:'https://script.google.com/macros/s/AKfycbylkXqGMYsT-h1VOKuhUzaPTFll07LuXeelDcdfeeIw3K7NQ0nEgop8z_zTD7QDhSc9/exec',k:'nx-otp-7f3a91'};   // Gmail (Apps Script) sender; EmailJS below is the backup
   const OTP_CFG={service:'service_k4a2d51',template:'template_ike2hib',key:'yR_4twZYgwp7v_k0u',to:'themehra123@gmail.com'};   // EmailJS ids (filled when the EmailJS account is ready). Empty = no email code.
@@ -7056,7 +7067,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     const go=async()=>{ const m=$('lgMsg'); m.textContent=''; const id=$('lgId').value.trim().toLowerCase(), pw=$('lgPw').value; const fl=fget(); if(fl.until&&Date.now()<fl.until){ bad('Too many wrong attempts. Try again in '+Math.ceil((fl.until-Date.now())/1000)+' seconds.'); return; } $('lgGo').classList.add('busy'); await new Promise(r=>setTimeout(r,350)); const u=Object.values(users).find(x=>x.loginId===id); if(!u||!u.hash||(await hashPw(u.salt,pw))!==u.hash){ const n=((fget().n)||0)+1; if(n>=5){ const lv=Math.min(5,Math.floor(n/5)); fset({n,until:Date.now()+30000*Math.pow(2,lv-1)}); bad('Too many wrong attempts. Sign-in is locked for a short time.'); } else { fset({n}); bad('Wrong ID or password. '+(5-n)+' attempt'+(5-n===1?'':'s')+' left.'); } return; } fset({}); if(u.blocked){ bad('Access paused. Contact the owner.'); return; }
       if(OTP_CFG.key&&OTP_CFG.service&&OTP_CFG.template){ const okc=await otpGate(u); if(!okc){ bad('Sign-in cancelled.'); return; } }
       $('lgHi').textContent='Welcome, '+((u.label||u.loginId).split(' ')[0]); $('lgBar').style.width='100%'; card.classList.add('done'); await new Promise(r=>setTimeout(r,1300)); ov.classList.add('leave'); await new Promise(r=>setTimeout(r,450));
-      lgSet(u.id); if(window.nxFresh) window.nxFresh(); try{ myId=u.id; }catch(e){} window.nxLogImpl('Signed in',''); apply(); };
+      lgSet(u.id); actTouch(true); if(window.nxFresh) window.nxFresh(); try{ myId=u.id; }catch(e){} window.nxLogImpl('Signed in',''); apply(); };
     $('lgOwner').onclick=ev=>{ ev.preventDefault(); $('openAdmin').click(); };
     $('lgGo').onclick=go; $('lgPw').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); }); }
   window.nxGuideOk=()=>{ if(admin) return true; const id=effId(); const u=id&&users[id]; if(u){ return !u.blocked&&!u.noGuide; } return true; };
