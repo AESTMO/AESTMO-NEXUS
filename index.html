@@ -7031,14 +7031,18 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
   const effId=()=>lgGet()||null;
   window.nxWhoId=()=>effId();
   // ---- stay signed in while the app is being used; sign out by itself after 30 minutes without any use ----
+  const NX_APP=/AestmoNexusApp/.test(navigator.userAgent), WEEK_MS=7*24*60*60*1000, OTP_KEY='aestmo_otp_at'; window.__nxApp=NX_APP;
+  const otpAge=()=>{ try{ const t=+(localStorage.getItem(OTP_KEY)||0); return t?Date.now()-t:Infinity; }catch(e){ return 0; } };
   const IDLE_MS=30*60*1000, ACT_KEY='aestmo_last_act'; let actMem=Date.now(), actSaved=0;
   const actGet=()=>{ try{ return Math.max(actMem, +(localStorage.getItem(ACT_KEY)||0)); }catch(e){ return actMem; } };
   const actTouch=force=>{ actMem=Date.now(); if(force||actMem-actSaved>15000){ actSaved=actMem; try{ localStorage.setItem(ACT_KEY,String(actMem)); }catch(e){} } };
   { let last=0; try{ last=+(localStorage.getItem(ACT_KEY)||0); }catch(e){}
-    if(lgGet()&&last&&Date.now()-last>IDLE_MS){ lgSet(null); try{ sessionStorage.removeItem('aestmo_keep_v1'); }catch(e){} }   // came back after more than 30 minutes
+    if(lgGet()&&(NX_APP?otpAge()>WEEK_MS:(last&&Date.now()-last>IDLE_MS))){ lgSet(null); try{ sessionStorage.removeItem('aestmo_keep_v1'); }catch(e){} }   // came back after more than 30 minutes
     actTouch(true); }
   ['mousedown','mousemove','keydown','touchstart','wheel','scroll'].forEach(ev=>window.addEventListener(ev,()=>actTouch(false),{passive:true,capture:true}));
-  setInterval(()=>{ try{ if(!effId()||admin) return; if(Date.now()-actGet()<=IDLE_MS) return;
+  setInterval(()=>{ try{ if(!effId()||admin) return;
+      if(NX_APP){ if(otpAge()<=WEEK_MS) return; window.nxLogImpl('Signed out','Automatic: weekly sign-in on the phone app'); lgSet(null); try{ myId=null; }catch(e){} apply(); if(typeof toast==='function') toast('A week has passed. Sign in again with a new code.','info'); return; }
+      if(Date.now()-actGet()<=IDLE_MS) return;
       window.nxLogImpl('Signed out','Automatic: 30 minutes without use'); lgSet(null); try{ myId=null; }catch(e){} apply();
       if(typeof toast==='function') toast('Signed out after 30 minutes without use. Sign in again to continue — your screen is kept.','info'); }catch(e){} },20000);
   async function hashPw(salt,pw){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
@@ -7067,7 +7071,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     const go=async()=>{ const m=$('lgMsg'); m.textContent=''; const id=$('lgId').value.trim().toLowerCase(), pw=$('lgPw').value; const fl=fget(); if(fl.until&&Date.now()<fl.until){ bad('Too many wrong attempts. Try again in '+Math.ceil((fl.until-Date.now())/1000)+' seconds.'); return; } $('lgGo').classList.add('busy'); await new Promise(r=>setTimeout(r,350)); const u=Object.values(users).find(x=>x.loginId===id); if(!u||!u.hash||(await hashPw(u.salt,pw))!==u.hash){ const n=((fget().n)||0)+1; if(n>=5){ const lv=Math.min(5,Math.floor(n/5)); fset({n,until:Date.now()+30000*Math.pow(2,lv-1)}); bad('Too many wrong attempts. Sign-in is locked for a short time.'); } else { fset({n}); bad('Wrong ID or password. '+(5-n)+' attempt'+(5-n===1?'':'s')+' left.'); } return; } fset({}); if(u.blocked){ bad('Access paused. Contact the owner.'); return; }
       if(OTP_CFG.key&&OTP_CFG.service&&OTP_CFG.template){ const okc=await otpGate(u); if(!okc){ bad('Sign-in cancelled.'); return; } }
       $('lgHi').textContent='Welcome, '+((u.label||u.loginId).split(' ')[0]); $('lgBar').style.width='100%'; card.classList.add('done'); await new Promise(r=>setTimeout(r,1300)); ov.classList.add('leave'); await new Promise(r=>setTimeout(r,450));
-      lgSet(u.id); actTouch(true); if(window.nxFresh) window.nxFresh(); try{ myId=u.id; }catch(e){} window.nxLogImpl('Signed in',''); apply(); };
+      lgSet(u.id); actTouch(true); try{ localStorage.setItem(OTP_KEY,String(Date.now())); }catch(e){} if(window.nxFresh) window.nxFresh(); try{ myId=u.id; }catch(e){} window.nxLogImpl('Signed in',''); apply(); };
     $('lgOwner').onclick=ev=>{ ev.preventDefault(); $('openAdmin').click(); };
     $('lgGo').onclick=go; $('lgPw').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); }); }
   window.nxGuideOk=()=>{ if(admin) return true; const id=effId(); const u=id&&users[id]; if(u){ return !u.blocked&&!u.noGuide; } return true; };
@@ -7145,7 +7149,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     const rdLast=()=>{ try{ return +localStorage.getItem('aestmo_last')||lastAct; }catch(e){ return lastAct; } };
     const touch=()=>{ const n=Date.now(); if(n-lastAct<15000) return; lastAct=n; try{ localStorage.setItem('aestmo_last',String(n)); }catch(e){} };
     ['click','keydown','input','touchstart','scroll','pointerdown'].forEach(ev=>document.addEventListener(ev,touch,{capture:true,passive:true}));
-    const check=()=>{ if(!effId()||admin) return; const last=Math.max(lastAct,rdLast()); if(Date.now()-last>IDLE){ window.nxLogImpl('Signed out','Automatically after 2 hours of no activity'); try{ sessionStorage.removeItem('aestmo_keep_v1'); }catch(e){} lgSet(null); try{ myId=null; }catch(e){} apply(); } };
+    const check=()=>{ if(!effId()||admin||window.__nxApp) return; const last=Math.max(lastAct,rdLast()); if(Date.now()-last>IDLE){ window.nxLogImpl('Signed out','Automatically after 2 hours of no activity'); try{ sessionStorage.removeItem('aestmo_keep_v1'); }catch(e){} lgSet(null); try{ myId=null; }catch(e){} apply(); } };
     setInterval(check,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
     window.nxIdleCheck=check; window.nxFresh=()=>{ lastAct=Date.now(); try{ localStorage.setItem('aestmo_last',String(lastAct)); }catch(e){} }; setTimeout(check,4000); }
   // ---- enterprise extras: change own password, idle warning, history CSV ----
@@ -9603,13 +9607,80 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 @media (min-width:1024px){#mTab{display:none}}
 </style>
 <script id="mtabjs">(function(){
- var items=[['dash','Home','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],['inv','Stock','<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>'],['audit','Audit','<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/>'],['returns','Returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['more','More','<path d="M4 7h16M4 12h16M4 17h16"/>']];
+ var items=[['dash','Home','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],['inv','Stock','<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>'],['scan','Scan','<path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/>'],['returns','Returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['more','More','<path d="M4 7h16M4 12h16M4 17h16"/>']];
  var bar=document.createElement('div'); bar.id='mTab';
- items.forEach(function(it){ var b=document.createElement('button'); b.type='button'; b.dataset.m=it[0]; b.innerHTML='<svg viewBox="0 0 24 24">'+it[2]+'</svg><span>'+it[1]+'</span>'; b.addEventListener('click',function(){ if(it[0]==='more'){ var t=document.getElementById('menuToggle'); if(t) t.click(); return; } var n=document.querySelector('nav button[data-tab="'+it[0]+'"]'); if(n) n.click(); setTimeout(sync,150); }); bar.appendChild(b); });
+ items.forEach(function(it){ var b=document.createElement('button'); b.type='button'; b.dataset.m=it[0]; if(it[0]==='scan') b.className='fab'; b.innerHTML=(it[0]==='scan'?'<i class="fabc"><svg viewBox="0 0 24 24">'+it[2]+'</svg></i>':'<svg viewBox="0 0 24 24">'+it[2]+'</svg>')+'<span>'+it[1]+'</span>'; b.addEventListener('click',function(){ if(it[0]==='more'){ var t=document.getElementById('menuToggle'); if(t) t.click(); return; } var n=document.querySelector('nav button[data-tab="'+tabOf(it[0])+'"]'); if(n) n.click(); setTimeout(sync,150); }); bar.appendChild(b); });
+ function usable(t){ var n=document.querySelector('nav button[data-tab="'+t+'"]'); return !!n&&!n.classList.contains('feat-off')&&!n.classList.contains('feat-soon'); }
+ function tabOf(m){ return m==='scan'?(usable('scanpcs')?'scanpcs':'inv'):m; }
  document.body.appendChild(bar);
- function sync(){ var on=document.querySelector('nav button.on[data-tab]'); var t=on&&on.dataset.tab; bar.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on',b.dataset.m===t); }); }
+ function sync(){ var on=document.querySelector('nav button.on[data-tab]'); var t=on&&on.dataset.tab; bar.querySelectorAll('button').forEach(function(b){ var m=b.dataset.m; b.classList.toggle('on',m===t||(m==='scan'&&t==='scanpcs')); if(m!=='more'&&m!=='scan') b.style.display=usable(m)?'':'none'; }); }
+ // live cloud state for the phone header dot: synced (green, breathing), syncing (amber), offline (red)
+ setInterval(function(){ try{ var st=window.nxCloud&&window.nxCloud.status?window.nxCloud.status():''; var pend=window.nxCloud&&window.nxCloud.pending?window.nxCloud.pending():0; document.body.dataset.cloud=!st?'':(st==='on'?(pend>0?'wait':'on'):st==='wait'?'wait':'off'); }catch(e){} },1500);
  new MutationObserver(sync).observe(document.querySelector('nav'),{subtree:true,attributes:true,attributeFilter:['class']}); sync();
 })();</script>
+<style id="mobapp">
+/* ---- phone app look: follows the app theme (card, ink, line, accent), animated ---- */
+@keyframes mRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes mPop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes mPill{from{opacity:0;transform:translateX(-50%) scaleX(.4)}to{opacity:1;transform:translateX(-50%) scaleX(1)}}
+@keyframes mRing{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.55);opacity:0}}
+@keyframes mBreathe{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}
+@keyframes mBlink{0%,100%{opacity:1}50%{opacity:.35}}
+@media (max-width:1023px){
+ #mTab{align-items:flex-end;gap:2px;background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:saturate(1.5) blur(18px);backdrop-filter:saturate(1.5) blur(18px);border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(16,24,40,.10);padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+ #mTab button{position:relative;color:var(--sub);font-weight:700;background:transparent;transition:color .2s,transform .15s}
+ #mTab button:active{transform:scale(.9)}
+ #mTab button svg{position:relative;z-index:1;transition:transform .25s}
+ #mTab button span{position:relative;z-index:1}
+ #mTab button.on{color:var(--ac);background:transparent}
+ #mTab button.on:not(.fab)::before{content:"";position:absolute;top:3px;left:50%;width:48px;height:30px;border-radius:12px;background:color-mix(in srgb,var(--ac) 14%,transparent);transform:translateX(-50%);animation:mPill .3s cubic-bezier(.2,.9,.3,1.3)}
+ #mTab button.on:not(.fab) svg{animation:mPop .38s cubic-bezier(.2,.9,.3,1.4)}
+ #mTab button.fab{flex:0 0 72px;color:var(--ink)}
+ #mTab .fabc{position:relative;display:flex;align-items:center;justify-content:center;width:58px;height:58px;margin-top:-30px;border-radius:50%;font-style:normal;color:#fff;background:linear-gradient(140deg,color-mix(in srgb,var(--ac) 82%,#fff),var(--ac) 55%,color-mix(in srgb,var(--ac) 72%,#000));border:4px solid var(--bg);box-shadow:0 10px 22px color-mix(in srgb,var(--ac) 42%,transparent)}
+ #mTab .fabc::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--ac);animation:mRing 2.4s ease-out infinite;pointer-events:none}
+ #mTab .fabc svg{width:27px;height:27px;stroke-width:2}
+ #mTab button.fab.on .fabc{animation:mPop .4s cubic-bezier(.2,.9,.3,1.4)}
+ #mTab button.fab.on{color:var(--ac)}
+ /* the More sheet in the app theme */
+ nav{z-index:72 !important;background:var(--card) !important;color:var(--ink);border:0;border-top:1px solid var(--line);box-shadow:0 -22px 60px rgba(16,24,40,.28)}
+ nav::before{content:"";grid-column:1/-1;justify-self:center;width:42px;height:5px;border-radius:99px;background:var(--line)}
+ nav .navtop{border-bottom-color:var(--line)}
+ nav .navtop .tx b{color:var(--ink)}
+ nav .navcap{color:var(--sub)}
+ nav button{background:color-mix(in srgb,var(--ac) 6%,var(--card)) !important;color:var(--ink) !important;border:1px solid var(--line);transition:transform .15s,background .2s}
+ nav button:active{transform:scale(.94)}
+ nav button.on{background:color-mix(in srgb,var(--ac) 14%,var(--card)) !important;color:var(--ac) !important;border-color:var(--ac) !important}
+ nav .navfoot{color:var(--sub);border-top-color:var(--line)}
+ /* content: screens and cards rise in, buttons answer the finger */
+ section.on > *{animation:mRise .42s cubic-bezier(.2,.8,.2,1) both}
+ section.on > *:nth-child(2){animation-delay:.05s} section.on > *:nth-child(3){animation-delay:.1s} section.on > *:nth-child(4){animation-delay:.15s} section.on > *:nth-child(n+5){animation-delay:.2s}
+ .cards > *{animation:mRise .45s cubic-bezier(.2,.8,.2,1) both}
+ .cards > *:nth-child(2){animation-delay:.06s} .cards > *:nth-child(3){animation-delay:.12s} .cards > *:nth-child(4){animation-delay:.18s} .cards > *:nth-child(5){animation-delay:.24s} .cards > *:nth-child(6){animation-delay:.3s}
+ .btn,.dqa button,.cards > *{transition:transform .14s ease}
+ .btn:active,.dqa button:active{transform:scale(.96)}
+ .cards > *:active{transform:scale(.985)}
+ /* live cloud dot in the header */
+ body[data-cloud="on"] #syncDot{background:#22c55e;animation:mBreathe 2.2s ease-in-out infinite}
+ body[data-cloud="wait"] #syncDot{background:#f59e0b;box-shadow:none;animation:mBlink 1s ease-in-out infinite}
+ body[data-cloud="off"] #syncDot{background:#ef4444;box-shadow:none;animation:none}
+}
+ @keyframes lgUp{from{opacity:0;transform:translateY(46px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes lgIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes lgLogo{0%{opacity:0;transform:scale(.4) rotate(-25deg)}60%{opacity:1;transform:scale(1.12) rotate(4deg)}100%{transform:none}}
+@keyframes lgGlow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ac) 45%,transparent)}50%{box-shadow:0 0 0 14px transparent}}
+@media (max-width:1023px){
+ #loginOv .lgcard{animation:lgUp .6s cubic-bezier(.2,.9,.25,1.15) both;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+ #loginOv .lgcard > *{animation:lgIn .45s ease-out both}
+ #loginOv .lgcard > *:nth-child(2){animation:lgLogo .7s cubic-bezier(.2,.9,.3,1.3) .15s both}
+ #loginOv .lgcard > *:nth-child(3){animation-delay:.3s} #loginOv .lgcard > *:nth-child(4){animation-delay:.38s} #loginOv .lgcard > *:nth-child(5){animation-delay:.46s} #loginOv .lgcard > *:nth-child(n+6){animation-delay:.54s}
+ #loginOv #lgGo{animation:lgGlow 2.2s ease-in-out 1.2s infinite;transition:transform .14s}
+ #loginOv #lgGo:active{transform:scale(.96)}
+ #loginOv input:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 22%,transparent);border-color:var(--ac) !important;transition:box-shadow .2s}
+}
+@media (max-width:1023px) and (prefers-reduced-motion:reduce){ #loginOv .lgcard,#loginOv .lgcard > *,#loginOv #lgGo{animation:none !important}
+}
+@media (max-width:1023px) and (prefers-reduced-motion:reduce){ #mTab *,nav button,section.on > *,.cards > *,#syncDot{animation:none !important;transition:none !important} }
+</style>
 <style id="festcss">
 #festBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 16px 0;padding:10px 14px;border-radius:14px;color:#fff;background:linear-gradient(110deg,var(--fc,#d97706),color-mix(in srgb,var(--fc,#d97706) 55%,#000));box-shadow:0 6px 18px color-mix(in srgb,var(--fc,#d97706) 35%,transparent);font:600 14px/1.4 var(--disp,system-ui);position:relative;overflow:hidden}
 #festBar.soon{background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--fc,#d97706);box-shadow:none}
