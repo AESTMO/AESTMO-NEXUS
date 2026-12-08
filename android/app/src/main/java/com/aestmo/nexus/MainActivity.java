@@ -73,6 +73,10 @@ public class MainActivity extends Activity {
         setContentView(root);
         setup(web, null);
         if (saved != null) web.restoreState(saved); else web.loadUrl(HOME);
+        // ask for the camera right when the app starts, so scanning works the first time
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM + 1);
+        }
         ui.postDelayed(new Runnable() {
             @Override
             public void run() { hideSplash(); }
@@ -143,7 +147,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " AestmoNexusApp/4");
+        s.setUserAgentString(s.getUserAgentString() + " AestmoNexusApp/5");
         w.setInitialScale(0);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
@@ -284,7 +288,7 @@ public class MainActivity extends Activity {
         Bridge(WebView v) { view = v; }
 
         @JavascriptInterface
-        public int version() { return 4; }
+        public int version() { return 5; }
 
         /** true when the phone has given this app the camera (asks for it when it has not). */
         @JavascriptInterface

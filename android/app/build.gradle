@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.aestmo.nexus'
     compileSdk 34
-    defaultConfig { applicationId 'com.aestmo.nexus'; minSdk 24; targetSdk 34; versionCode 4; versionName '2.2' }
+    defaultConfig { applicationId 'com.aestmo.nexus'; minSdk 24; targetSdk 34; versionCode 5; versionName '2.3' }
     signingConfigs { release { storeFile file('nexus.keystore'); storePassword 'aestmonexus'; keyAlias 'nexus'; keyPassword 'aestmonexus' } }
     buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
