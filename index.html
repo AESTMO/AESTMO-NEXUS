@@ -9797,8 +9797,8 @@ html.nxapp #loginOv #lgGo{min-height:56px;border-radius:16px;font-size:17px;back
  #scan.mready > label,#scan.mready > #manualSku,#scan.mready > #scanStatus{display:none !important}
  #scan.mready > #camToggle,#scan.mready > #photoBtn{background:var(--card) !important;color:var(--ink) !important;border:1px solid var(--line) !important;box-shadow:none !important}
  #mPcsBtn{display:block;width:100%;min-height:48px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:800 15px var(--disp,system-ui);cursor:pointer}
- /* options this person may not open stay visible as locked tiles */
- nav button.feat-off[data-tab]:not([data-tab="scan"]),.mqa button.lock{display:flex !important;opacity:.45;filter:grayscale(1)}
+ /* phone: only what this person may open is shown; no locked, hidden or coming-soon tiles */
+ nav button.feat-off,nav button.feat-soon,nav .feat-off,nav .feat-soon,.mqa button.lock{display:none !important}
  /* content: screens and cards rise in, buttons answer the finger */
  section.on > *{animation:mRise .42s cubic-bezier(.2,.8,.2,1) both}
  section.on > *:nth-child(2){animation-delay:.05s} section.on > *:nth-child(3){animation-delay:.1s} section.on > *:nth-child(4){animation-delay:.15s} section.on > *:nth-child(n+5){animation-delay:.2s}
