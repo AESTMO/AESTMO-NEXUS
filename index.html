@@ -9614,6 +9614,12 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  function tabOf(m){ return m==='scan'?(usable('scanpcs')?'scanpcs':'inv'):m; }
  document.body.appendChild(bar);
  function sync(){ var on=document.querySelector('nav button.on[data-tab]'); var t=on&&on.dataset.tab; bar.querySelectorAll('button').forEach(function(b){ var m=b.dataset.m; b.classList.toggle('on',m===t||(m==='scan'&&t==='scanpcs')); if(m!=='more'&&m!=='scan') b.style.display=usable(m)?'':'none'; }); }
+ // phone Home: big Scan button + action tiles, shown only for what this person may open
+ var QA=[['scan','Scan QR','Stock in, stock out, single pcs','<path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/>'],['inv','Find SKU','Search stock and bin','<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'],['finder','Cover finder','Which cover fits','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],['returns','Returns','Customer returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['cancelpk','Cancelled','Packet check','<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6"/><path d="M15 9l-6 6"/>']];
+ function tiles(){ var g=document.querySelector('#dash .dgreet'); if(!g) return; var m=document.getElementById('mQa');
+  if(!m){ m=document.createElement('div'); m.id='mQa'; m.className='mqa'; QA.forEach(function(q,i){ var b=document.createElement('button'); b.type='button'; b.dataset.q=q[0]; if(i===0) b.className='big'; b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+q[3]+'</svg><span><b>'+q[1]+'</b><small>'+q[2]+'</small></span>'; b.addEventListener('click',function(){ var t=tabOf(q[0]); var n=document.querySelector('nav button[data-tab="'+t+'"]'); if(n) n.click(); if(q[0]==='inv') setTimeout(function(){ var s=document.getElementById('q'); if(s){ try{ s.focus(); }catch(e){} } },450); }); m.appendChild(b); }); g.parentNode.insertBefore(m,g.nextSibling); }
+  m.querySelectorAll('button').forEach(function(b){ var q=b.dataset.q; b.style.display=(q==='scan'||usable(q))?'':'none'; }); }
+ setInterval(tiles,2000); setTimeout(tiles,600);
  // live cloud state for the phone header dot: synced (green, breathing), syncing (amber), offline (red)
  setInterval(function(){ try{ var st=window.nxCloud&&window.nxCloud.status?window.nxCloud.status():''; var pend=window.nxCloud&&window.nxCloud.pending?window.nxCloud.pending():0; document.body.dataset.cloud=!st?'':(st==='on'?(pend>0?'wait':'on'):st==='wait'?'wait':'off'); }catch(e){} },1500);
  new MutationObserver(sync).observe(document.querySelector('nav'),{subtree:true,attributes:true,attributeFilter:['class']}); sync();
@@ -9659,6 +9665,48 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  .btn,.dqa button,.cards > *{transition:transform .14s ease}
  .btn:active,.dqa button:active{transform:scale(.96)}
  .cards > *:active{transform:scale(.985)}
+ /* ---- Inventory on the phone: one compact card per SKU ---- */
+ #invBody tr{display:grid !important;grid-template-columns:26px minmax(0,1fr) auto;grid-template-areas:"chk name avail" "chk sku avail" "shelf shelf stock" "meta meta meta" "label label label";gap:8px 10px;align-items:center;padding:14px !important;margin:0 0 12px !important;border:1px solid var(--line) !important;border-radius:18px !important;background:var(--card) !important;box-shadow:0 4px 14px rgba(16,24,40,.05);animation:mRise .4s cubic-bezier(.2,.8,.2,1) both}
+ #invBody tr:nth-child(2){animation-delay:.05s} #invBody tr:nth-child(3){animation-delay:.1s} #invBody tr:nth-child(4){animation-delay:.15s} #invBody tr:nth-child(n+5){animation-delay:.2s}
+ #invBody td{display:block !important;padding:0 !important;border:0 !important;width:auto !important;min-height:0 !important;text-align:left !important;background:none !important}
+ #invBody td::before{display:none !important}
+ #invBody td:first-child{grid-area:chk;align-self:start;padding-top:2px !important}
+ #invBody td.k2{grid-area:name;font:800 16px/1.25 var(--disp,system-ui);color:var(--ink);overflow-wrap:anywhere}
+ #invBody td.k1{grid-area:sku;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+ #invBody td[data-label="Available Stock"]{grid-area:avail;align-self:start;text-align:right !important}
+ #invBody td[data-label="Available Stock"] b{display:block;font:800 28px/1 var(--disp,system-ui);color:var(--ac)}
+ #invBody td[data-label="Available Stock"]::after{content:"available";display:block;margin-top:3px;font:700 10.5px var(--disp,system-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--sub)}
+ #invBody td[data-label="Shelf"]{grid-area:shelf;display:flex !important;align-items:center;gap:8px}
+ #invBody td[data-label="Shelf"]::before{content:"Bin";display:inline-flex !important;align-items:center;height:30px;padding:0 10px;border-radius:9px;background:color-mix(in srgb,var(--ac) 10%,var(--card));color:var(--ac);font:800 12px var(--disp,system-ui)}
+ #invBody td[data-label="Shelf"] input{width:92px !important;min-height:40px;border-radius:10px}
+ #invBody td.rowbtns{grid-area:stock;display:flex !important;flex-direction:column;align-items:flex-end;gap:4px}
+ #invBody td.rowbtns .stk{display:flex;align-items:center;gap:6px}
+ #invBody td.rowbtns .stk button.mini{width:44px;height:44px;min-height:44px;border-radius:13px;font-size:20px;font-weight:800;transition:transform .12s}
+ #invBody td.rowbtns .stk button.mini:active{transform:scale(.9)}
+ #invBody td.rowbtns .stk button.mini:last-of-type{background:var(--ac);border-color:var(--ac);color:#fff;box-shadow:0 6px 14px color-mix(in srgb,var(--ac) 35%,transparent)}
+ #invBody td.rowbtns .stk input{width:56px !important;height:44px;border-radius:13px;text-align:center;font-weight:800}
+ #invBody td.rowbtns .blockedmini{font-size:11px;gap:6px}
+ #invBody td.rowbtns .blockedmini input{width:48px !important;min-height:30px;height:30px;font-size:13px !important}
+ #invBody td[data-label="Article"]{display:none !important}
+ #invBody td[data-label="Status"]{grid-area:meta}
+ #invBody td[data-label="Label"]{grid-area:label;border-top:1px solid var(--line) !important;padding-top:10px !important}
+ #invBody td[data-label="Label"] > div{flex-direction:row !important;flex-wrap:wrap;align-items:center !important;gap:6px !important}
+ #invBody td[data-label="Label"] > div > div{display:contents !important}
+ #invBody td[data-label="Label"] .linkbtn{min-height:40px;padding:0 12px !important;border:1px solid var(--line);border-radius:11px;background:var(--card);font-weight:700;transition:transform .12s}
+ #invBody td[data-label="Label"] .linkbtn:active{transform:scale(.95)}
+ /* ---- Home on the phone: one big Scan button and four action tiles ---- */
+ #dash .dqa{display:none !important}
+ .mqa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 16px}
+ .mqa button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:92px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);text-align:left;font:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(16,24,40,.05);transition:transform .14s;animation:mRise .45s cubic-bezier(.2,.8,.2,1) both}
+ .mqa button:nth-child(2){animation-delay:.06s} .mqa button:nth-child(3){animation-delay:.12s} .mqa button:nth-child(4){animation-delay:.18s} .mqa button:nth-child(5){animation-delay:.24s}
+ .mqa button:active{transform:scale(.96)}
+ .mqa button svg{width:24px;height:24px;fill:none;stroke:var(--ac);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+ .mqa button b{display:block;font:800 15px var(--disp,system-ui)}
+ .mqa button small{display:block;margin-top:2px;font:600 12px var(--disp,system-ui);color:var(--sub)}
+ .mqa button.big{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px;min-height:74px;border:0;color:#fff;background:linear-gradient(120deg,color-mix(in srgb,var(--ac) 80%,#fff),var(--ac) 45%,color-mix(in srgb,var(--ac) 72%,#000));box-shadow:0 12px 26px color-mix(in srgb,var(--ac) 38%,transparent)}
+ .mqa button.big svg{width:30px;height:30px;stroke:#fff}
+ .mqa button.big b{font-size:18px} .mqa button.big small{color:rgba(255,255,255,.88)}
+ .mqa button.big span{flex:1}
  /* live cloud dot in the header */
  body[data-cloud="on"] #syncDot{background:#22c55e;animation:mBreathe 2.2s ease-in-out infinite}
  body[data-cloud="wait"] #syncDot{background:#f59e0b;box-shadow:none;animation:mBlink 1s ease-in-out infinite}
@@ -9679,7 +9727,8 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 }
 @media (max-width:1023px) and (prefers-reduced-motion:reduce){ #loginOv .lgcard,#loginOv .lgcard > *,#loginOv #lgGo{animation:none !important}
 }
-@media (max-width:1023px) and (prefers-reduced-motion:reduce){ #mTab *,nav button,section.on > *,.cards > *,#syncDot{animation:none !important;transition:none !important} }
+@media (min-width:1024px){ .mqa{display:none !important} }
+@media (max-width:1023px) and (prefers-reduced-motion:reduce){ #invBody tr,.mqa button,#mTab *,nav button,section.on > *,.cards > *,#syncDot{animation:none !important;transition:none !important} }
 </style>
 <style id="festcss">
 #festBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 16px 0;padding:10px 14px;border-radius:14px;color:#fff;background:linear-gradient(110deg,var(--fc,#d97706),color-mix(in srgb,var(--fc,#d97706) 55%,#000));box-shadow:0 6px 18px color-mix(in srgb,var(--fc,#d97706) 35%,transparent);font:600 14px/1.4 var(--disp,system-ui);position:relative;overflow:hidden}
