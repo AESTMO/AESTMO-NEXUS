@@ -15,6 +15,8 @@
   // app account: lets every staff device open straight to the Nexus login (no cloud screen). It only opens this app's own cloud data.
   var AUTO = { email: 'app@aestmo-nexus.app', password: 'K8YePAyGt4xmGLKZMJwebaUu' };
   var CLOUD_EMAIL = (function () { try { return localStorage.getItem('nxCloudEmail') || ''; } catch (e) { return ''; } })();   // the shared cloud account's email (typed once per device)
+  // print pages open in their own window (like the online Nexus) instead of the print dialog over the app
+  try { sessionStorage.setItem('aestmo_print_blocked', '1'); } catch (e) {}
   var DOCS = {}, IDX = {}, LEASE = {}, subs = [], timer = 0, dirty = false;
   try { DOCS = JSON.parse(N.dbLoad() || '{}') || {}; } catch (e) { DOCS = {}; }
   function colOf(p) { return p.slice(0, p.lastIndexOf('/')); }
