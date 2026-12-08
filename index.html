@@ -12136,6 +12136,62 @@ var tb=document.querySelector('nav button[data-tab="scanpcs"]');if(tb)tb.addEven
 })();
 </script>
 <script id="nxsyncreg">(function(){ if(!window.nxSync) return; nxSync.reg("audit",{auto:true,host:function(){ var f=document.getElementById("auFileInfo"); return f&&f.parentNode&&f.parentNode.parentNode; },has:function(){ return window.__auHas&&window.__auHas(); },load:function(p,n,k){ window.__auLoad(p,n,k); }}); })();</script>
+
+<style id="navgrpcss">
+@media (min-width:1024px){
+ html.navg nav .navcap{display:none !important}
+ html.navg nav .navgbox{margin:0 0 4px 22px}
+ html.navg nav .navgbox button svg{width:15px;height:15px;flex:0 0 15px;opacity:.8}
+ html.navg nav button.navgrp.has-on:not(.open){color:#fff}
+ html.navg nav button.navgrp.has-on:not(.open)::after{content:"";width:7px;height:7px;border-radius:50%;background:#4a90e2;margin-left:6px;flex:0 0 7px}
+}
+@media (max-width:1023px){ nav button.navgrp{display:none !important} }
+</style>
+<script id="navgrpjs">
+/* PC side menu in groups that open and close: Dashboard, Orders, Returns, Inventory, Products, Upload, Reports, Config.
+   Only the menu is regrouped - every button is the same button as before, so permissions and shortcuts keep working. Phones keep their own menu. */
+(function(){
+ if(!window.matchMedia||!window.matchMedia('(min-width:1024px)').matches) return;
+ function build(){ try{
+  var nav=document.querySelector('nav'); if(!nav||nav.querySelector('.navgrp')) return;
+  var q=function(sel){ return nav.querySelector(sel); }, chev='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  var ic=function(d){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'; };
+  function extra(id,label,d,fn){ var b=document.createElement('button'); b.type='button'; b.id=id; b.innerHTML=ic(d)+'<span>'+label+'</span>'; b.addEventListener('click',function(e){ e.preventDefault(); fn(); }); return b; }
+  var admin=extra('navCfgUsers','Users & access','<path d="M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',function(){ var a=document.getElementById('openAdmin'); if(a) a.click(); });
+  var inst=extra('navCfgInstall','Get the app','<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>',function(){ if(typeof instOpen==='function') instOpen(); });
+  var G=[
+   ['orders','Orders','<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',['button[data-tab="stickprint"]','button[data-tab="scanpcs"]']],
+   ['returns','Returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',['button[data-tab="returns"]','button[data-tab="cancelpk"]']],
+   ['inventory','Inventory','<path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-7h6v7"/>',['button[data-tab="inv"]','button[data-tab="ledger"]','button[data-tab="audit"]','button[data-tab="reorder"]','button[data-tab="arr"]']],
+   ['products','Products','<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6.5"/>',['button[data-tab="finder"]','button[data-tab="reviews"]']],
+   ['upload',null,null,null],
+   ['reports','Reports','<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/><path d="M9 17v-3"/><path d="M12 17v-5"/><path d="M15 17v-2"/>',['#wfAdmBtn','#wfMeBtn','#openHistory']],
+   ['config','Config','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',[admin,inst,'button[data-tab="help"]']]
+  ];
+  var anchor=q('#navSoon')||q('.navfoot'), open={}; try{ open=JSON.parse(localStorage.getItem('aestmo_nav_groups')||'{}')||{}; }catch(e){}
+  var groups=[];
+  G.forEach(function(g){
+   if(g[0]==='upload'){ var u=q('#navUpload'), us=document.getElementById('upSub'); if(u){ nav.insertBefore(u,anchor); if(us) nav.insertBefore(us,anchor); } return; }
+   var kids=g[3].map(function(x){ return typeof x==='string'?q(x):x; }).filter(Boolean); if(!kids.length) return;
+   var h=document.createElement('button'); h.type='button'; h.className='navgroup navgrp'; h.dataset.grp=g[0]; h.setAttribute('aria-expanded','false'); h.innerHTML=ic(g[2])+'<span>'+g[1]+'</span>'+chev;
+   var box=document.createElement('div'); box.className='subnav navgbox'; box.dataset.grp=g[0];
+   nav.insertBefore(h,anchor); nav.insertBefore(box,anchor); kids.forEach(function(k){ box.appendChild(k); });
+   var rec={h:h,box:box,id:g[0]}; groups.push(rec);
+   h.addEventListener('click',function(e){ e.stopPropagation(); setOpen(rec,!h.classList.contains('open'),true); });
+  });
+  function setOpen(r,on,save){ r.h.classList.toggle('open',on); r.box.classList.toggle('open',on); r.h.setAttribute('aria-expanded',on?'true':'false'); if(save){ open[r.id]=on?1:0; try{ localStorage.setItem('aestmo_nav_groups',JSON.stringify(open)); }catch(e){} } }
+  function shown(b){ return !b.classList.contains('feat-off')&&b.style.display!=='none'&&!b.hidden; }
+  var lastOn=null;
+  function sync(){ groups.forEach(function(r){ var kids=[].slice.call(r.box.children), any=kids.some(shown), on=kids.filter(function(b){ return b.classList.contains('on'); })[0];
+    r.h.style.display=any?'':'none'; if(!any) r.box.classList.remove('open'); r.h.classList.toggle('has-on',!!on);
+    if(on&&on!==lastOn){ lastOn=on; setOpen(r,true,false); } }); }
+  groups.forEach(function(r){ setOpen(r,open[r.id]===1,false); });
+  document.documentElement.classList.add('navg'); sync();
+  try{ new MutationObserver(function(){ clearTimeout(sync.t); sync.t=setTimeout(sync,60); }).observe(nav,{subtree:true,attributes:true,attributeFilter:['class','style','hidden']}); }catch(e){}
+ }catch(e){ try{ console.error(e); }catch(x){} } }
+ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(build,0); }); else setTimeout(build,0);
+})();
+</script>
 </body>
 </html>
 
