@@ -139,11 +139,12 @@
           var DEF = ['activity', 'ledger', 'printhist', 'saleslog', 'workreports'];
           var R = [[null, 'activity/']]; for (var k = 0; k < DEF.length; k++) R.push([DEF[k] + '0', k + 1 < DEF.length ? DEF[k + 1] + '/' : null]);
           var D = DEF.map(function (c) { return [c + '/', c + '0']; });
+          var BLOCK = { 1: 1, 2: 1, 4: 1 }, NEED = 3;
           var have = {}, sizes = {}, total = 0, coreDone = 0, coreOk = {}, defDone = 0, defOk = {}, finished = false;
-          var bar = function () { if (!WEB || CL.gotData) return; var pc = Math.round(coreDone * 100 / R.length); showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin:14px 0 8px;height:8px;border-radius:6px;background:#243049;overflow:hidden"><div style="height:100%;width:' + Math.max(6, pc) + '%;background:linear-gradient(90deg,#ff8a1f,#ff5e0e);transition:width .4s"></div></div><div style="color:#9ca3af;font:500 13px Inter,system-ui">' + pc + '% · first time on this device can take a minute</div>', true); };
+          var bar = function () { if (!WEB || CL.gotData) return; var pc = Math.min(100, Math.round(coreDone * 100 / NEED)); showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin:14px 0 8px;height:8px;border-radius:6px;background:#243049;overflow:hidden"><div style="height:100%;width:' + Math.max(6, pc) + '%;background:linear-gradient(90deg,#ff8a1f,#ff5e0e);transition:width .4s"></div></div><div style="color:#9ca3af;font:500 13px Inter,system-ui">' + pc + '% · first time on this device can take a minute</div>', true); };
           var sumSizes = function () { total = 0; for (var z in sizes) total += sizes[z]; };
           var cacheHit = false, seenOnce = false; try { seenOnce = localStorage.getItem('nxCoreOnce') === '1' || localStorage.getItem('nxCloudSeeded') !== null; } catch (e) {}   // nxCloudSeeded: set by every earlier version after its first full sync
-          var maybeFinish = function () { if (finished || coreDone < R.length || defDone < D.length) return; finished = true; try { localStorage.setItem('nxCoreOnce', '1'); } catch (e) {} setStatus('on', total + ' docs'); seedCheck(have); };
+          var maybeFinish = function () { if (finished || coreDone < NEED || defDone < D.length) return; finished = true; try { localStorage.setItem('nxCoreOnce', '1'); } catch (e) {} setStatus('on', total + ' docs'); seedCheck(have); };
           var gates = {}; if (WEB) DEF.forEach(function (c) { gates[c] = new Promise(function (r) { gates[c + '_r'] = r; }); setTimeout(function () { if (gates[c + '_r']) gates[c + '_r'](); }, 90000); });
           GATE = gates;
           var startDef = function () {
@@ -166,7 +167,7 @@
             F.onSnapshot(qq, function (snap) {
               applySnap(snap);
               if (snap.metadata.fromCache && snap.size > 0) cacheHit = true;
-              if (!snap.metadata.fromCache || snap.size > 0) { if (!coreOk[ix]) { coreOk[ix] = 1; coreDone++; bar(); } if (coreDone >= R.length) { openReady(); startDef(); } }
+              if (BLOCK[ix] && (!snap.metadata.fromCache || snap.size > 0)) { if (!coreOk[ix]) { coreOk[ix] = 1; coreDone++; bar(); } if (coreDone >= NEED) { openReady(); startDef(); } }
               if (!snap.metadata.fromCache) { sizes['c' + ix] = snap.size; sumSizes(); snap.forEach(function (d) { var x = d.data(); if (x && x.p) have[x.p] = 1; }); }
               maybeFinish();
             }, onErr);
