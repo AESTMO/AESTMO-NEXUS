@@ -220,16 +220,19 @@
     if (/\.gz$/i.test(file.name) || (new Uint8Array(buf)[0] === 0x1f && new Uint8Array(buf)[1] === 0x8b)) {
       txt = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     } else txt = new TextDecoder().decode(buf);
-    var lines = txt.split('\n').filter(Boolean), n = 0, man = null, skip = /^(presence|locks)\//;
+    var lines = txt.split('\n').filter(Boolean), n = 0, same = 0, man = null, skip = /^(presence|locks)\//;
     for (var i = 0; i < lines.length; i++) {
       var o; try { o = JSON.parse(lines[i]); } catch (e) { continue; }
       if (o.manifest) { man = o; continue; }
       if (!o.p || skip.test(o.p) || o.d === undefined) continue;
-      DOCS[o.p] = o.d; var c = colOf(o.p); (IDX[c] = IDX[c] || {})[idOf(o.p)] = 1; touched[c] = 1; cloudPush(o.p, o.d); n++;
-      if (n % 200 === 0) { toast('Importing… ' + n + ' / ' + lines.length); await new Promise(function (r) { setTimeout(r, 0); }); }
+      n++;
+      // already the same here (and so in the cloud): nothing to write or upload
+      if (DOCS[o.p] !== undefined && JSON.stringify(DOCS[o.p]) === JSON.stringify(o.d)) same++;
+      else { DOCS[o.p] = o.d; var c = colOf(o.p); (IDX[c] = IDX[c] || {})[idOf(o.p)] = 1; touched[c] = 1; CL.q[o.p] = { v: o.d }; }
+      if (n % 500 === 0) { toast('Importing… ' + n + ' / ' + lines.length); await new Promise(function (r) { setTimeout(r, 0); }); }
     }
-    notify('__all'); Object.keys(touched).forEach(function (c) { notify(c); }); flush();
-    return { n: n, man: man };
+    notify('__all'); Object.keys(touched).forEach(function (c) { notify(c); }); dirty = true; flush(); cloudFlush();
+    return { n: n, man: man, same: same };
   }
   function importUi() {
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.gz,.json,.nxbak'; inp.style.display = 'none'; document.body.appendChild(inp);
@@ -242,7 +245,7 @@
       if (!confirm('Import "' + f.name + '"?\n\nThis fills this app (and the cloud) with the backup data. Records with the same name are replaced.')) return;
       try { var r = await importBackup(f); try { localStorage.setItem('nxCloudSeeded', '0'); } catch (e) {}
         for (var w = 0; w < 240 && window.nxCloud.pending() > 0 && CL.ready; w++) { toast('Uploading to cloud… ' + window.nxCloud.pending() + ' left'); await new Promise(function (r2) { setTimeout(r2, 500); }); }
-        toast('<span>Imported <b>' + r.n.toLocaleString() + '</b> records' + (r.man ? ' (backup had ' + r.man.total.toLocaleString() + ')' : '') + (CL.ready ? '. Reloading…' : '. Will upload when online. Reloading…') + '</span>'); setTimeout(function () { location.reload(); }, 2500); }
+        toast('<span>Imported <b>' + r.n.toLocaleString() + '</b> records' + (r.same ? ' (' + r.same.toLocaleString() + ' were already here)' : '') + (r.man ? ' (backup had ' + r.man.total.toLocaleString() + ')' : '') + (CL.ready ? '. Reloading…' : '. Will upload when online. Reloading…') + '</span>'); setTimeout(function () { location.reload(); }, 2500); }
       catch (e) { toast('Import failed: ' + esc(e && e.message || e)); }
     };
   }
