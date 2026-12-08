@@ -6625,7 +6625,15 @@ function dskUpdate(){
   var code=document.getElementById('dskIn').value.trim(), qty=Math.max(1,Math.min(2000,Math.round(Number(document.getElementById('dskQty').value))||1));
   if(!code){ dskTok++; sh.innerHTML=''; cnt.textContent='0 labels'; info.textContent='Type one or more SKUs — the stickers change as you type.'; return; }
   var tok=++dskTok; info.style.color=''; info.textContent='Building the stickers… please wait (large lists take a few seconds)'; cnt.textContent='Building…';
-  Promise.resolve(window.__nxDirect.labels(code,qty)).then(function(r){ if(tok!==dskTok) return; if(!r){ sh.innerHTML=''; cnt.textContent='0 labels'; info.textContent='Nothing to print yet.'; return; } sh.innerHTML=r.html; cnt.textContent=r.count+' label'+(r.count>1?'s':'')+' · ${W} × ${H} mm'; dskMissing=r.missing||[]; info.textContent=r.info+(dskMissing.length?' — ⚠ NOT FOUND: '+dskMissing.join(', ')+' (you will be asked before printing)':''); info.style.color=dskMissing.length?'#fecaca':''; }).catch(function(e){ if(tok===dskTok) info.textContent='Could not build this sticker: '+(e&&e.message||e); });
+  var lost=function(){ if(tok!==dskTok) return; dskTok++;
+    // the Nexus page was reloaded: ask the fresh page to take this window over again, then build once more
+    try{ if(!window.__nxRe||Date.now()-window.__nxRe>20000){ window.__nxRe=Date.now(); if(window.opener&&!window.opener.closed&&window.opener.nxAdoptLabels&&window.opener.nxAdoptLabels(window)){ dskUpdate(); return; } } }catch(e){}
+    cnt.textContent='Not connected'; info.style.color='#fecaca'; info.textContent='This label window lost its link to Aestmo Nexus (the Nexus page was reloaded, updated or closed). Close this window and open the labels again from Nexus — your typed SKUs are still in the box, copy them first.'; };
+  // the stickers are built by the Nexus page that opened this window; if that page is gone nothing ever comes back.
+  // After 5 s ask that page for a sign of life: a big list may simply need longer, a dead page never answers.
+  var pr, slow=setTimeout(function(){ var ok=false; try{ Promise.resolve(window.__nxDirect.ping()).then(function(){ ok=true; }); }catch(e){} slow=setTimeout(function(){ if(!ok) lost(); },4000); },5000);
+  try{ pr=window.__nxDirect.labels(code,qty); }catch(e){ clearTimeout(slow); lost(); return; }
+  Promise.resolve(pr).then(function(r){ clearTimeout(slow); if(tok!==dskTok) return; if(!r){ sh.innerHTML=''; cnt.textContent='0 labels'; info.textContent='Nothing to print yet.'; return; } sh.innerHTML=r.html; cnt.textContent=r.count+' label'+(r.count>1?'s':'')+' · ${W} × ${H} mm'; dskMissing=r.missing||[]; info.textContent=r.info+(dskMissing.length?' — ⚠ NOT FOUND: '+dskMissing.join(', ')+' (you will be asked before printing)':''); info.style.color=dskMissing.length?'#fecaca':''; }).catch(function(e){ clearTimeout(slow); if(tok===dskTok) info.textContent='Could not build this sticker: '+(e&&e.message||e); });
 }
 <\/script>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><title>QR labels — ${n}</title><style>
@@ -7287,10 +7295,13 @@ function keepPopupAlive(w, html, hook){
     }
   }catch(e){ clearInterval(t); } },700);
 }
+// a label window that outlived a reload of this page asks to be connected again
+window.nxAdoptLabels=function(w){ try{ let o=labelOpts(); if(o.size==='sheet24') o=Object.assign({}, o, {size:'50x15', w:50, h:15}); const {W,H}=labelSize(o); w.__nxDirect=directHook(o,W,H,[]); return true; }catch(e){ return false; } };
 function directHook(o,W,H,items0){
   const A=getAcross();
   return {
     typeOnly: !(items0&&items0.length),
+    ping(){ return new Promise(r=>{ try{ const c=new MessageChannel(); c.port1.onmessage=()=>r(1); c.port2.postMessage(0); }catch(e){ r(1); } }); },
     suggest(q){
       q=String(q||'').toLowerCase().trim(); if(q.length<2) return [];
       const toks=q.split(/[\s_\-|,]+/).filter(Boolean); if(!toks.length) return [];
