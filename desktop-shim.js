@@ -2,12 +2,45 @@
    (shared database, downloads, user identity). Everything is stored on this PC. */
 (function () {
   'use strict';
+  // ---- Android app (WebView): files go to the phone's Downloads through the app, printing goes to Android's print screen ----
+  function appSave(name, bytes) {
+    return new Promise(function (res, rej) {
+      try {
+        var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), CH = 384 * 1024, i = 0;
+        if (!AestmoApp.begin(String(name || 'file'), '')) { rej(new Error('Could not save the file')); return; }
+        (function step() {
+          try {
+            var end = Math.min(i + CH, u8.length), part = u8.subarray(i, end), bin = '', k = 0;
+            for (; k < part.length; k += 0x8000) bin += String.fromCharCode.apply(null, part.subarray(k, k + 0x8000));
+            if (part.length && !AestmoApp.chunk(btoa(bin))) { rej(new Error('Could not save the file')); return; }
+            i = end; if (i < u8.length) setTimeout(step, 0); else res(AestmoApp.end() || name);
+          } catch (e) { rej(e); }
+        })();
+      } catch (e) { rej(e); }
+    });
+  }
+  if (window.AestmoApp) {
+    try { if (AestmoApp.print) window.print = function () { AestmoApp.print(); }; } catch (e) {}
+    // any "download" link made by the page (blob / data address) is saved through the app as well
+    var appLink = function (a) {
+      try {
+        if (!a || !a.hasAttribute || !a.hasAttribute('download')) return false; var h = a.href || ''; if (!/^(blob:|data:)/.test(h)) return false;
+        var nm = a.getAttribute('download') || 'file';
+        fetch(h).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return appSave(nm, new Uint8Array(b)); }).catch(function () {});
+        return true;
+      } catch (e) { return false; }
+    };
+    var aClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (appLink(this)) return; return aClick.apply(this, arguments); };
+    document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('a[download]'); if (a && appLink(a)) e.preventDefault(); }, true);
+  }
   var WEB = !window.nxNative;               // true when opened in a normal browser (the web version), false inside the Windows app
   var N = window.nxNative || {
     dbLoad: function () { return '{}'; }, dbSave: function () { return Promise.resolve(); }, dbSaveSync: function () {},
     getFolder: function () { return Promise.resolve('your Downloads folder'); }, pickFolder: function () { return Promise.resolve(''); }, openFolder: function () { return Promise.resolve(); },
     list: function () { return Promise.resolve([]); }, read: function () { return Promise.resolve(null); }, onSaved: function () {},
     write: function (name, bytes) {
+      if (window.AestmoApp && AestmoApp.begin) return appSave(name, bytes);   // Android app: save into the phone's Downloads
       var a = document.createElement('a'), u = URL.createObjectURL(new Blob([bytes])); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 20000); return Promise.resolve(name);
     }
