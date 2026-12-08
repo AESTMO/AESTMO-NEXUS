@@ -1011,7 +1011,7 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     <div class="note" id="rvHelp2" style="margin:2px 0 0;"></div>
     <div id="rvPager" style="display:flex;align-items:center;margin-top:8px;"></div>
     <div id="rvRows"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn" id="rvGo" disabled>⬇ PowerPoint</button><button class="btn" id="rvPdf" disabled>⬇ PDF</button><button class="btn" id="rvXls" disabled>⬇ Excel</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn" id="rvGo" disabled>⬇ PowerPoint</button><button class="btn" id="rvPdf" disabled>⬇ PDF</button><button class="btn" id="rvXls" disabled>⬇ Excel</button><button class="btn" id="rvSku" disabled title="SKU ID, Rating, Total Ratings">⬇ SKU ratings Excel</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="btn ghost" id="rvLoadSaved">📂 Load saved data</button><button class="btn" id="rvWhole">⬇ Whole data Excel (all saved)</button><button class="btn ghost" id="rvDelSaved">Delete saved data</button><button class="btn ghost" id="rvClrFail">Clear failed</button><button class="btn ghost" id="rvClrTab">🗑 Clear this tab</button><button class="btn ghost" id="rvClrAll">🗑 Clear all</button></div>
     <p class="note" id="rvMsg" style="margin:8px 0 0;"></p>
   </div>
@@ -4284,7 +4284,7 @@ function rvDraw(){
     ${[5,4,3,2,1].map((st,i)=>`<label>${st}★ <input type="text" class="rvS" data-i="${i}" value="${p.s[i]||''}" style="width:64px;" inputmode="numeric"></label>`).join('')}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><textarea class="rvPaste" rows="2" placeholder="Or paste the ratings text from the product page here (5★ 1,200 … or Amazon: 5 star 63% …), then tap Read" style="flex:1;min-width:220px;"></textarea><button class="btn ghost rvRead">Read</button></div>
     <input type="text" class="rvF" data-k="note" value="${esc(p.note)}" placeholder="Your note for this page (optional) — e.g. top complaint you saw" style="width:100%;margin-top:6px;"></div>`).join('');
-  document.getElementById('rvGo').disabled=!cur.length; document.getElementById('rvPdf').disabled=!cur.length; document.getElementById('rvXls').disabled=!cur.length; document.getElementById('rvXls').textContent='⬇ '+rvTab+' Excel'; document.getElementById('rvPdf').textContent='⬇ '+rvTab+' PDF';
+  document.getElementById('rvGo').disabled=!cur.length; document.getElementById('rvPdf').disabled=!cur.length; document.getElementById('rvXls').disabled=!cur.length; { const sk=document.getElementById('rvSku'); if(sk) sk.disabled=!cur.length; } document.getElementById('rvXls').textContent='⬇ '+rvTab+' Excel'; document.getElementById('rvPdf').textContent='⬇ '+rvTab+' PDF';
 }
 function rvAdvice(p){
   const t=rvTotal(p), r=rvNum(p.rating), c=rvNum(p.count)||t, out=[]; const FK=p.plat==='Flipkart';
@@ -4409,6 +4409,23 @@ async function rvExcel(){
     msg.textContent='Excel ready — '+L.length+' product'+(L.length===1?'':'s')+'. You can upload this same file back later.';
   }catch(err){ console.error(err); msg.textContent='Could not create the Excel file: '+((err&&err.message)||'unknown error'); }
 }
+// SKU-wise ratings sheet (the owner's template): SKU ID | Rating | Total Ratings — one row per product of the open tab
+async function rvSkuExcel(){
+  const L=rvCur(), msg=document.getElementById('rvMsg');
+  if(!L.length){ msg.textContent='Add '+rvTab+' products first.'; return; }
+  try{
+    await loadX();
+    const rows=L.map(p=>{ const t=p.s.reduce((a,b)=>a+rvNum(b),0); const tot=t||rvNum(p.count);
+      const avg=t?Math.round(p.s.reduce((a,b,i)=>a+rvNum(b)*(5-i),0)/t*100)/100:(parseFloat(p.rating)||0);   // exact average from the star counts (two decimals); the shop's own figure when there are no counts
+      return [p.sku||p.code, tot&&avg?avg:'No rating', tot||0]; });
+    const ws=XLSX.utils.aoa_to_sheet([['SKU ID','Rating','Total Ratings'],...rows]); ws['!cols']=[{wch:44},{wch:10},{wch:14}];
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Ratings');
+    const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    await savePdfBlob(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),rvTab+'_Ratings_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    const noSku=L.filter(p=>!p.sku).length;
+    msg.textContent='SKU ratings Excel ready — '+L.length+' rows.'+(noSku?' '+noSku+' row'+(noSku===1?' shows':'s show')+' the product code because no SKU ID was given — upload an Excel with SKU ID and FSN columns to get SKU IDs.':'');
+  }catch(err){ console.error(err); msg.textContent='Could not create the Excel file: '+((err&&err.message)||'unknown error'); }
+}
 async function rvExport(fmt){
   const L=rvCur(), msg=document.getElementById('rvMsg');
   if(!L.length){ msg.textContent='Add '+rvTab+' products first.'; return; }
@@ -4511,7 +4528,7 @@ function rvDonePopup(list,secs,c,limitHit){
 }
 
 // ---- batch saving: every N products are saved to the shared database; the whole-data Excel joins all batches ----
-const rvPack=p=>({code:p.code,plat:p.plat,name:p.name||'',rating:p.rating||'',count:p.count||'',price:p.price||'',note:p.note||'',s:p.s.slice(0,5),st:p.st||'',say:p.say||''});
+const rvPack=p=>({sku:p.sku||'',code:p.code,plat:p.plat,name:p.name||'',rating:p.rating||'',count:p.count||'',price:p.price||'',note:p.note||'',s:p.s.slice(0,5),st:p.st||'',say:p.say||''});
 async function rvSaveBatch(items){
   const ok=items.filter(p=>/^✓/.test(p.st||'')); if(!ok.length||typeof usingDb==='undefined'||!usingDb) return 0;
   const id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -4652,6 +4669,7 @@ async function rvFetchAll(only){
   $('rvGo').addEventListener('click',()=>rvExport('pptx'));
   $('rvPdf').addEventListener('click',()=>rvExport('pdf'));
   $('rvXls').addEventListener('click',rvExcel);
+  $('rvSku').addEventListener('click',rvSkuExcel);
   $('rvAllow').addEventListener('click',async()=>{ const b=$('rvAllow'), msg=$('rvMsg'); let mcp=null; try{ mcp=await claude.use('mcp'); }catch(e){}
     if(!mcp){ msg.textContent='Not needed here — auto-fetch works only in the Aestmo Nexus PC app (version 1.3.3 or newer).'; return; }
     b.disabled=true; const plats=[...new Set(rvList.map(p=>p.plat))]; if(!plats.length) plats.push('Flipkart','Amazon','Meesho');
@@ -4667,7 +4685,7 @@ async function rvFetchAll(only){
   $('rvAutoOn').addEventListener('change',e=>{ $('rvAutoN').disabled=!e.target.checked; $('rvMsg').textContent=e.target.checked?`Auto-download is ON — an Excel and PowerPoint file are downloaded every ${$('rvAutoN').value||1000} products, and the rest at the end.`:'Auto-download is OFF.'; });
   $('rvBatchOn').addEventListener('change',e=>{ $('rvBatch').disabled=!e.target.checked; $('rvMsg').textContent=e.target.checked?`Batch save is ON — every ${$('rvBatch').value||100} products are saved while fetching.`:'Batch save is OFF.'; });
   $('rvWhole').addEventListener('click',rvWholeExcel);
-  $('rvLoadSaved').addEventListener('click',async()=>{ try{ const m=await rvLoadSavedAll(); if(!m.size){ $('rvMsg').textContent='No saved data yet.'; return; } const idx=new Map(rvList.map(x=>[x.plat+'|'+x.code,x])); let add=0; m.forEach((x,k)=>{ if(idx.has(k)) return; const q=rvNew(x.code); Object.assign(q,{plat:x.plat,name:x.name,rating:x.rating,count:x.count,price:x.price,note:x.note,s:x.s,st:'✓ done',say:x.say}); rvList.push(q); add++; }); rvDraw(); $('rvMsg').textContent=`Loaded ${add.toLocaleString('en-IN')} saved products (${m.size.toLocaleString('en-IN')} stored in total).`; }catch(e){ $('rvMsg').textContent='Could not load saved data: '+((e&&e.message)||'error'); } });
+  $('rvLoadSaved').addEventListener('click',async()=>{ try{ const m=await rvLoadSavedAll(); if(!m.size){ $('rvMsg').textContent='No saved data yet.'; return; } const idx=new Map(rvList.map(x=>[x.plat+'|'+x.code,x])); let add=0; m.forEach((x,k)=>{ if(idx.has(k)) return; const q=rvNew(x.code); Object.assign(q,{sku:x.sku||'',plat:x.plat,name:x.name,rating:x.rating,count:x.count,price:x.price,note:x.note,s:x.s,st:'✓ done',say:x.say}); rvList.push(q); add++; }); rvDraw(); $('rvMsg').textContent=`Loaded ${add.toLocaleString('en-IN')} saved products (${m.size.toLocaleString('en-IN')} stored in total).`; }catch(e){ $('rvMsg').textContent='Could not load saved data: '+((e&&e.message)||'error'); } });
   const rvBusy=()=>$('rvFetch').disabled;
   const rvClear=(keep,msg)=>{ if(rvBusy()){ $('rvMsg').textContent='Fetch is running — tap Stop first.'; return; } const n=rvList.length; const k=rvList.filter(keep); rvList.length=0; k.forEach(x=>rvList.push(x)); rvPage=0; rvDraw(); $('rvMsg').textContent=msg(n-k.length); };
   clr('rvDelSaved','Delete saved data',async()=>{ try{ const snap=await db.collection('reviews').get(); const ids=[]; snap.forEach(d=>ids.push(d.id)); for(const id of ids) await db.collection('reviews').doc(id).delete(); $('rvMsg').textContent=`Deleted ${ids.length} saved batch${ids.length===1?'':'es'}.`; }catch(e){ $('rvMsg').textContent='Could not delete: '+((e&&e.message)||'error'); } });
@@ -4683,12 +4701,12 @@ async function rvFetchAll(only){
     await loadX(); const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
     const nk=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,''); const hd=(rows[0]||[]).map(nk);
     const col=(...n)=>hd.findIndex(x=>n.some(y=>x===y||x.startsWith(y)));
-    let ci=col('productcode','code','pid','fsn'); const hasHead=ci>=0||col('productname','rating')>=0; if(ci<0) ci=0;
+    let ci=col('productcode','code','pid','fsn','flipkartserialnumber'); const ki=col('skuid','sellerskuid','sellersku','sku'); const hasHead=ci>=0||col('productname','rating')>=0; if(ci<0) ci=0;
     const ni=col('productname','name'), ti=col('totalratings','ratings','count'), ri=col('rating'), pi=col('offerprice','price'), si=[5,4,3,2,1].map(n=>col(n+'star',n+'s',n+'')) ;
     let added=0, upd=0; const idx=new Map(rvList.map(x=>[x.code,x]));
     rows.slice(hasHead?1:0).forEach(r=>{ const c=rvCodeOf(r[ci]); if(!/^[A-Za-z0-9]{4,24}$/.test(c)) return;
       let p=idx.get(c); if(p) upd++; else { p=rvNew(c); rvList.push(p); idx.set(c,p); added++; }
-      if(ni>=0&&r[ni]) p.name=String(r[ni]); if(ti>=0&&r[ti]!=='') p.count=String(rvNum(r[ti])); if(ri>=0&&r[ri]!=='') p.rating=String(r[ri]); if(pi>=0&&r[pi]!=='') p.price=String(r[pi]);
+      if(ki>=0&&String(r[ki]).trim()) p.sku=String(r[ki]).trim(); if(ni>=0&&r[ni]) p.name=String(r[ni]); if(ti>=0&&r[ti]!=='') p.count=String(rvNum(r[ti])); if(ri>=0&&r[ri]!=='') p.rating=String(r[ri]); if(pi>=0&&r[pi]!=='') p.price=String(r[pi]);
       si.forEach((k,i)=>{ if(k>=0&&r[k]!=='') p.s[i]=rvNum(r[k]); }); });
     { const f0=rvList[rvList.length-added]; if(added&&f0) rvTab=f0.plat; } rvDraw(); $('rvMsg').textContent=`Excel read: ${added} product${added===1?'':'s'} added`+(upd?`, ${upd} updated`:'')+'.'; e.target.value='';
   }catch(err){ $('rvMsg').textContent='Could not read that file: '+((err&&err.message)||'unknown error'); } });
