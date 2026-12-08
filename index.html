@@ -9643,7 +9643,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  window.nxScanHook=function(code,typed){ try{
    var sec=document.getElementById('scan'); if(!sec||!sec.classList.contains('mready')||!sec.classList.contains('on')||!window.matchMedia('(max-width:1023px)').matches) return false;
    if(typeof parseBinCode==='function'&&parseBinCode(code)) return false;   // shelf sticker: the normal bin view
-   var now=Date.now(); if(!typed&&code===SC.last&&now-SC.lastAt<2500) return true; SC.last=code; SC.lastAt=now;
+   var now=Date.now(); if(!typed&&code===SC.last&&now-SC.lastAt<1500){ SC.lastAt=now; return true; } SC.last=typed?'':code; SC.lastAt=now;
    var s=findSku(code); if(!s){ show('err','Not found','"'+String(code).slice(0,60)+'"','No SKU matches this code.',false); return true; }
    var d=SC.mode==='out'?-1:1; if(d<0&&(Number(s.stock)||0)<=0){ show('err','Out of stock',s.model,'Bin '+(s.shelf||'-')+' · stock is 0, nothing removed.',false); return true; }
    var before=Number(s.stock)||0; adjust(s.sku,d); SC.n++; if(d>0) SC.inn++; else SC.out++; stat(); SC.undo={sku:s.sku,d:d};
@@ -9651,6 +9651,23 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
    var fr=document.getElementById('mFr'); if(fr){ fr.classList.add('hit'); setTimeout(function(){ fr.classList.remove('hit'); },450); } try{ if(navigator.vibrate) navigator.vibrate(40); }catch(e){}
    setTimeout(function(){ var z=findSku(s.sku); if(z&&SC.undo&&SC.undo.sku===s.sku) document.getElementById('mResS').textContent='Bin '+(z.shelf||'-')+' · stock now '+z.stock; },900);
    return true; }catch(e){ return false; } };
+ // ---- Scan Single Pcs on the phone: the same camera scanner; each code goes into the normal "Scan Master SKU" box ----
+ var PC={stream:null,timer:null,last:'',lastAt:0,cv:null};
+ function pcsStop(){ if(PC.timer){ clearInterval(PC.timer); PC.timer=null; } if(PC.stream){ try{ PC.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} PC.stream=null; } var b=document.getElementById('mPcsBtn'); if(b) b.textContent='Start camera'; var tc=document.querySelector('#mPcsCam .tc'); if(tc) tc.classList.remove('on'); }
+ function pcsTick(){ try{ var v=document.getElementById('mPcsVid'); if(!v||v.readyState<2||!v.videoWidth||typeof jsQR!=='function') return; var w=Math.min(640,v.videoWidth), h=Math.round(v.videoHeight*w/v.videoWidth); var c=PC.cv||(PC.cv=document.createElement('canvas')); c.width=w; c.height=h; var x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(v,0,0,w,h); var img=x.getImageData(0,0,w,h), code=jsQR(img.data,w,h); if(!code||!code.data) return;
+   var now=Date.now(); if(code.data===PC.last&&now-PC.lastAt<1500){ PC.lastAt=now; return; } PC.last=code.data; PC.lastAt=now;
+   var inp=document.getElementById('scIn'), go=document.getElementById('scGo'); if(!inp||!go) return; inp.value=code.data; go.click(); try{ inp.blur(); }catch(e){}
+   var fr=document.getElementById('mPcsFr'); if(fr){ fr.classList.add('hit'); setTimeout(function(){ fr.classList.remove('hit'); },450); } try{ if(navigator.vibrate) navigator.vibrate(40); }catch(e){} }catch(e){} }
+ function pcsStart(){ if(PC.stream) return; if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ say('This phone cannot open the camera here. Type the SKU instead.','error'); return; }
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){ PC.stream=st; var v=document.getElementById('mPcsVid'); v.srcObject=st; var pl=v.play(); if(pl&&pl.catch) pl.catch(function(){}); document.getElementById('mPcsBtn').textContent='Stop camera'; PC.timer=setInterval(pcsTick,180); },function(){ say('Camera could not start. Allow the camera, or type the SKU.','error'); }); }
+ function pcsUi(){ var sec=document.getElementById('scanpcs'), inp=document.getElementById('scIn'); if(!sec||!inp||document.getElementById('mPcsCam')) return; var row=inp.closest('.sx-row')||inp.parentNode;
+  var cam=document.createElement('div'); cam.className='mscam'; cam.id='mPcsCam'; cam.setAttribute('role','img'); cam.setAttribute('aria-label','Camera'); cam.innerHTML='<video id="mPcsVid" autoplay muted playsinline></video><div class="fr" id="mPcsFr"></div><button type="button" class="tc" aria-label="Torch"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>';
+  var btn=document.createElement('button'); btn.type='button'; btn.id='mPcsBtn'; btn.textContent='Start camera';
+  row.parentNode.insertBefore(cam,row); row.parentNode.insertBefore(btn,row);
+  btn.addEventListener('click',function(){ if(PC.stream) pcsStop(); else pcsStart(); });
+  cam.querySelector('.tc').addEventListener('click',function(){ var tc=this; try{ var tr=PC.stream&&PC.stream.getVideoTracks()[0]; if(!tr){ say('Start the camera first.'); return; } var on=!tc.classList.contains('on'); tr.applyConstraints({advanced:[{torch:on}]}).then(function(){ tc.classList.toggle('on',on); },function(){ say('This phone has no torch for the camera.'); }); }catch(e){ say('This phone has no torch for the camera.'); } }); }
+ document.querySelectorAll('nav button[data-tab]').forEach(function(nb){ nb.addEventListener('click',function(){ if(nb.dataset.tab!=='scanpcs'){ pcsStop(); return; } if(!window.matchMedia('(max-width:1023px)').matches) return; pcsUi(); setTimeout(pcsStart,250); }); });
+ window.addEventListener('pagehide',pcsStop);
  // opening the Scan screen on a phone builds it and starts the camera
  (function(){ var nb=document.querySelector('nav button[data-tab="scan"]'); if(nb) nb.addEventListener('click',function(){ if(!window.matchMedia('(max-width:1023px)').matches) return; scanUi(); setTimeout(function(){ try{ if(!camStream) startCam(); }catch(e){} },250); }); })();
  // phone More page: header with live cloud pill, profile card with sign out, settings rows
@@ -9757,14 +9774,14 @@ html.nxapp #loginOv #lgGo{min-height:56px;border-radius:16px;font-size:17px;back
  #scan .mseg button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--sub);font:800 14px var(--disp,system-ui);cursor:pointer;transition:background .2s,color .2s,transform .12s}
  #scan .mseg button:active{transform:scale(.96)}
  #scan .mseg button.on{background:var(--ac);color:#fff;box-shadow:0 6px 14px color-mix(in srgb,var(--ac) 35%,transparent)}
- #scan .mscam{position:relative;height:300px;border-radius:20px;overflow:hidden;background:#05080f;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
- #scan .mscam video{position:absolute;inset:0;width:100% !important;height:100% !important;max-width:none;object-fit:cover;border-radius:0;margin:0}
- #scan .mscam .fr{position:relative;width:190px;height:190px;border-radius:22px;border:3px solid var(--ac);box-shadow:0 0 0 600px rgba(5,8,15,.45);pointer-events:none}
- #scan .mscam .fr::after{content:"";position:absolute;left:10px;right:10px;top:8px;height:2px;border-radius:2px;background:var(--ac);box-shadow:0 0 12px var(--ac);animation:mLine 2.2s ease-in-out infinite}
- #scan .mscam .fr.hit{border-color:#22c55e;animation:mPop .35s}
- #scan .mscam .tc{position:absolute;right:12px;bottom:12px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
- #scan .mscam .tc.on{background:#facc15;color:#111}
- #scan .mscam .tc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+ .mscam{position:relative;height:300px;border-radius:20px;overflow:hidden;background:#05080f;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+ .mscam video{position:absolute;inset:0;width:100% !important;height:100% !important;max-width:none;object-fit:cover;border-radius:0;margin:0}
+ .mscam .fr{position:relative;width:190px;height:190px;border-radius:22px;border:3px solid var(--ac);box-shadow:0 0 0 600px rgba(5,8,15,.45);pointer-events:none}
+ .mscam .fr::after{content:"";position:absolute;left:10px;right:10px;top:8px;height:2px;border-radius:2px;background:var(--ac);box-shadow:0 0 12px var(--ac);animation:mLine 2.2s ease-in-out infinite}
+ .mscam .fr.hit{border-color:#22c55e;animation:mPop .35s}
+ .mscam .tc{position:absolute;right:12px;bottom:12px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+ .mscam .tc.on{background:#facc15;color:#111}
+ .mscam .tc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
  #scan .mres{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 4px 14px rgba(16,24,40,.05);margin-bottom:12px;animation:mRise .3s both}
  #scan .mres > div{flex:1;min-width:0}
  #scan .mres .k{font:700 12px var(--disp,system-ui);color:#15803d} #scan .mres.out .k{color:#b45309} #scan .mres.err .k{color:#b91c1c}
@@ -9777,6 +9794,7 @@ html.nxapp #loginOv #lgGo{min-height:56px;border-radius:16px;font-size:17px;back
  #scan .mstat{margin:0 0 12px;font:600 13px var(--disp,system-ui);color:var(--sub)}
  #scan.mready > label,#scan.mready > #manualSku,#scan.mready > #scanStatus{display:none !important}
  #scan.mready > #camToggle,#scan.mready > #photoBtn{background:var(--card) !important;color:var(--ink) !important;border:1px solid var(--line) !important;box-shadow:none !important}
+ #mPcsBtn{display:block;width:100%;min-height:48px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:800 15px var(--disp,system-ui);cursor:pointer}
  /* options this person may not open stay visible as locked tiles */
  nav button.feat-off[data-tab]:not([data-tab="scan"]),.mqa button.lock{display:flex !important;opacity:.45;filter:grayscale(1)}
  /* content: screens and cards rise in, buttons answer the finger */
@@ -9849,7 +9867,7 @@ html.nxapp #loginOv #lgGo{min-height:56px;border-radius:16px;font-size:17px;back
 }
 @media (max-width:1023px) and (prefers-reduced-motion:reduce){ #loginOv .lgcard,#loginOv .lgcard > *,#loginOv #lgGo{animation:none !important}
 }
-@media (min-width:1024px){ .mqa,#mMoreHead,#mMoreFoot,#scan .mseg,#scan .mres,#scan .mman,#scan .mstat{display:none !important} }
+@media (min-width:1024px){ #mPcsCam,#mPcsBtn,.mqa,#mMoreHead,#mMoreFoot,#scan .mseg,#scan .mres,#scan .mman,#scan .mstat{display:none !important} }
 /* Low inventory panel removed from the dashboard on request (PC, web and phone) */
 #dash .dash-grid > .panel:has(#lowThreshEdit){display:none !important}
 @media (max-width:1023px) and (prefers-reduced-motion:reduce){ #invBody tr,.mqa button,#mTab *,nav button,section.on > *,.cards > *,#syncDot{animation:none !important;transition:none !important} }
