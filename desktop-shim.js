@@ -126,7 +126,15 @@
   function pk(p) { return p.split('/').map(encodeURIComponent).join('~'); }
   function setStatus(st, msg) { CL.status = st; var b = document.getElementById('nxCloud'); if (!b) return; var m = { on: ['#16a34a', '☁ Synced'], wait: ['#d97706', '☁ Connecting…'], off: ['#dc2626', '☁ Offline'], none: ['#6b7280', '☁ Local only'] }[st] || ['#6b7280', st]; b.style.borderColor = m[0]; b.textContent = m[1] + (msg ? ' · ' + msg : ''); }
   // presence (heartbeat every minute) and locks stay on this PC only: syncing them would use up the free daily quota
-  function cloudPush(p, v) { if (/^(presence|locks)\//.test(p)) return; CL.q[p] = { v: v }; cloudFlush(); }
+  // Changes that have not reached the cloud yet are remembered on this device: closing the app while it is still
+  // "Connecting…" (or offline) used to lose them, and the older cloud copy then came back (deleted entries reappeared).
+  var PEND = {}, PK = 'nxCloudPend', pendT = 0;
+  try { PEND = JSON.parse(localStorage.getItem(PK) || '{}') || {}; } catch (e) { PEND = {}; }
+  Object.keys(PEND).forEach(function (p) { var it = PEND[p]; if (!it || !it.t || Date.now() - it.t > 7 * 864e5) { delete PEND[p]; return; }
+    CL.q[p] = { v: it.x ? undefined : it.v };
+    if (it.x) { if (DOCS[p] !== undefined) { delete DOCS[p]; var c0 = colOf(p); if (IDX[c0]) delete IDX[c0][idOf(p)]; } } else { DOCS[p] = clone(it.v); var c1 = colOf(p); (IDX[c1] = IDX[c1] || {})[idOf(p)] = 1; } });
+  function pendSave() { clearTimeout(pendT); pendT = setTimeout(function () { try { var k = Object.keys(PEND); if (k.length > 300) return; localStorage.setItem(PK, JSON.stringify(PEND)); } catch (e) {} }, 250); }
+  function cloudPush(p, v) { if (/^(presence|locks)\//.test(p)) return; CL.q[p] = { v: v }; PEND[p] = v === undefined ? { x: 1, t: Date.now() } : { v: v, t: Date.now() }; pendSave(); cloudFlush(); }
   function cloudFlush() {
     if (!CL.db || !CL.ready) return; var F = window.nxFirebase, all = Object.keys(CL.q), keys = all.slice(0, 250);
     if (all.length > 250) setTimeout(cloudFlush, 400);
@@ -134,10 +142,12 @@
       var item = CL.q[p]; delete CL.q[p];
       var ref = F.doc(CL.db, F.col, pk(p)), pr;
       try { pr = item.v === undefined ? F.deleteDoc(ref) : F.setDoc(ref, { p: p, d: JSON.stringify(item.v), t: Date.now() }); } catch (e) { CL.q[p] = item; return; }
+      pr.then(function () { if (!CL.q[p] && PEND[p]) { delete PEND[p]; pendSave(); } });   // the cloud has it now
       pr.catch(function (e) { if (!CL.q[p]) CL.q[p] = item; setStatus('off', 'will retry'); setTimeout(cloudFlush, 15000); });
     });
   }
   function cloudApply(p, d, removed) {
+    if (PEND[p]) return;   // this device has a newer change for this record that is still on its way up
     if (removed) { if (DOCS[p] !== undefined) { delete DOCS[p]; var c = colOf(p); if (IDX[c]) delete IDX[c][idOf(p)]; notify(c); sched(); } return; }
     var v; try { v = JSON.parse(d); } catch (e) { return; }
     if (JSON.stringify(DOCS[p]) === d) return; writeDoc(p, v, true);
