@@ -743,7 +743,7 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     
     <button data-tab="cancelpk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/><circle cx="12" cy="12" r="9"/></svg><span>Cancelled Packets</span></button>
     <button data-tab="arr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/><path d="M8 5l9 4"/></svg><span>Arrival Goods</span></button>
-    <button type="button" id="navReviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.9z"/></svg><span>Reviews</span></button>
+    <button data-tab="reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.9z"/></svg><span>Reviews</span></button>
     <button data-tab="scan" hidden style="display:none !important" aria-hidden="true" tabindex="-1"><span>Scan</span></button>
     <button data-tab="scanpcs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M4 12h16"/></svg><span>Scan Single Pcs</span></button>
     <button data-tab="finder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Cover finder</span></button>
@@ -999,6 +999,22 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     </div>
   </div>
   <div class="panel"><div class="ph">Common questions</div><div id="hpFaq" style="padding:6px 18px 14px;"></div></div>
+</section>
+<section id="reviews">
+  <div class="card">
+    <h2>Product reviews → PowerPoint, PDF, Excel</h2>
+    <div id="rvTabs" style="display:flex;gap:8px;margin:0 0 8px;"></div>
+    <p class="note" id="rvHelp" style="margin:0 0 8px;"></p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;"><input type="text" id="rvCodes" placeholder="Paste product codes or links (space / new line)" style="flex:1;min-width:220px;"><button class="btn" id="rvAdd">Add</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;"><button class="btn ghost" id="rvAllow" title="Opens each shop once so the app can ask you to allow browser access">🔓 Allow browser access</button><button class="btn" id="rvFetch">⚡ Fetch all</button><label class="lbc" style="margin:0;"><input type="checkbox" id="rvBatchOn"> <b>Batch save</b> — save every <input type="number" id="rvBatch" min="1" max="1000" value="100" disabled style="width:70px;display:inline-block;margin:0 4px;"> products</label><label class="lbc" style="margin:0;"><input type="checkbox" id="rvAutoOn"> <b>Auto-download</b> — every <input type="number" id="rvAutoN" min="50" max="5000" value="1000" disabled style="width:80px;display:inline-block;margin:0 4px;"> products, an Excel + PowerPoint file</label><label class="lbc" style="margin:0;"><input type="checkbox" id="rvFast" checked> <b>Fast mode</b> <span>(Flipkart: about 2× quicker)</span></label><label class="lbc" style="margin:0;"><input type="checkbox" id="rvFastNP" checked> <b>…with name &amp; price</b> <span>(taken from the reviews page — one extra page read only if a product is missing them)</span></label><span class="note" id="rvFetchNote" style="margin:0;">Reads every product below — Flipkart, Amazon and Meesho together — with progress in the top-right corner. Already-fetched products are skipped, so you can stop and carry on later. Works in the Aestmo Nexus PC app; allow the browser once, and close the small browser window when it finishes.</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;"><b>or Excel:</b> <input type="file" id="rvFile" accept=".xlsx,.xls,.csv,.txt" style="flex:1;min-width:200px;"><button class="linkbtn" id="rvTpl" type="button">⬇ Download template</button></div>
+    <div class="note" id="rvHelp2" style="margin:2px 0 0;"></div>
+    <div id="rvPager" style="display:flex;align-items:center;margin-top:8px;"></div>
+    <div id="rvRows"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn" id="rvGo" disabled>⬇ PowerPoint</button><button class="btn" id="rvPdf" disabled>⬇ PDF</button><button class="btn" id="rvXls" disabled>⬇ Excel</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="btn ghost" id="rvLoadSaved">📂 Load saved data</button><button class="btn" id="rvWhole">⬇ Whole data Excel (all saved)</button><button class="btn ghost" id="rvDelSaved">Delete saved data</button><button class="btn ghost" id="rvClrFail">Clear failed</button><button class="btn ghost" id="rvClrTab">🗑 Clear this tab</button><button class="btn ghost" id="rvClrAll">🗑 Clear all</button></div>
+    <p class="note" id="rvMsg" style="margin:8px 0 0;"></p>
+  </div>
 </section>
 <section id="arr">
   <div class="card">
@@ -1810,6 +1826,14 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     </div>
     <p class="note" id="msMsg" style="margin:8px 0 0;"></p>
     <button class="close" id="msClose">Close</button>
+  </div>
+</div>
+<div id="rvProg" style="display:none;position:fixed;right:16px;top:16px;z-index:9999;width:290px;background:#1B2A41;color:#F6F4EE;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;"></div>
+<div class="overlay" id="rvDone" style="display:none;z-index:10000;">
+  <div class="sheet" style="max-width:520px;max-height:88vh;overflow:auto;">
+    <h3 id="rvDoneT" style="margin:0 0 6px;font-family:var(--disp);">Fetch complete</h3>
+    <div id="rvDoneB" style="font-size:14px;"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button class="btn" id="rvRetry" style="display:none;">↻ Retry failed</button><button class="btn ghost" id="rvDoneClose">Close</button></div>
   </div>
 </div>
 <div class="overlay" id="csModal" style="display:none;">
@@ -4213,7 +4237,476 @@ document.getElementById('clMiss').addEventListener('click',async()=>{
 document.getElementById('msAddNew').addEventListener('click',()=>msRun(true,false));
 document.getElementById('msApply').addEventListener('click',()=>msRun(false,true));
 document.getElementById('msBoth').addEventListener('click',()=>msRun(true,true));
+// ===== Product reviews -> PowerPoint (Flipkart; Amazon / Meesho later) =====
+const rvList=[]; let rvSeq=0; let rvTab='Flipkart', rvPage=0; const RV_PP=25; const rvCur=()=>rvList.filter(p=>p.plat===rvTab);
+const rvNum=v=>{ const n=parseFloat(String(v==null?'':v).replace(/[,\s₹]/g,'')); return isFinite(n)?n:0; };
+function rvTotal(p){ return p.s.reduce((a,b)=>a+b,0); }
 async function loadX(){ if(!window.XLSX) await csLoadScript('vendor/xlsx.full.min.js'); }
+const rvPlat=c=>/^\d{6,12}$/.test(c)?'Meesho':/^B0[A-Z0-9]{8}$/.test(c)?'Amazon':(/^[a-z0-9]{4,9}$/.test(c)?'Meesho':'Flipkart');
+function rvCodeOf(tok){
+  tok=String(tok||'').trim(); if(!tok) return '';
+  if(/meesho\./i.test(tok)){ const m=tok.match(/\/p\/([A-Za-z0-9]+)/); return m?m[1].toLowerCase():''; }
+  if(/amazon\./i.test(tok)){ const m=tok.match(/\/(?:dp|gp\/product|product-reviews)\/([A-Z0-9]{10})/i); return m?m[1].toUpperCase():''; }
+  if(/flipkart\./i.test(tok)){ const m=tok.match(/[?&]pid=([A-Z0-9]{8,24})/i); return m?m[1].toUpperCase():''; }
+  if(/^\d{6,12}$/.test(tok)) return tok;
+  return /^[A-Za-z0-9]{4,9}$/.test(tok)?tok.toLowerCase():tok.toUpperCase();
+}
+const rvB36=c=>/^\d+$/.test(c)?Number(c).toString(36):String(c).toLowerCase();
+function rvLink(p){ if(p.plat==='Meesho') return 'https://www.meesho.com/s/p/'+encodeURIComponent(rvB36(p.code)); return p.plat==='Amazon'?'https://www.amazon.in/dp/'+encodeURIComponent(p.code):'https://www.flipkart.com/product/p/itm?pid='+encodeURIComponent(p.code); }
+function rvNew(c){ return {id:++rvSeq,code:c,plat:rvPlat(c),name:'',rating:'',count:'',price:'',note:'',s:[0,0,0,0,0]}; }
+function rvAdd(codes){
+  let added=0;
+  const have=new Set(rvList.map(p=>p.code));
+  String(codes||'').split(/[\s;]+/).map(rvCodeOf).filter(c=>/^[A-Za-z0-9]{4,24}$/.test(c)).forEach(c=>{
+    if(have.has(c)) return; have.add(c);
+    const q=rvNew(c); rvList.push(q); if(!added) rvTab=q.plat; added++;
+  });
+  rvDraw();
+}
+const RV_HELP={Flipkart:['Flipkart: add each product\'s <b>code</b> (the <code>pid</code> in the link, e.g. ACCH88NC9QABKEGC) or paste the product link. Then tap <b>Fetch all</b> — or tap <b>Open</b> and type the rating and the 5★–1★ counts by hand.','Flipkart gives star <b>counts</b>. The Excel file needs one column: <b>Product Code*</b>.'],Meesho:['Meesho: add each product\'s <b>code</b> — either the <b>product number</b> (like <code>470559989</code>) or the <b>short code in the link</b> (like <code>86gmei</code>, the part after <code>/p/</code>) — or paste the whole product link. Every product has its own code. Then tap <b>Fetch all</b> — or tap <b>Open</b> and type the rating and the star counts by hand.','Meesho shows star <b>counts</b> as Excellent (5 star), Very Good (4), Good (3), Average (2), Poor (1). The Excel file needs one column: <b>Product Code*</b>.'],Amazon:['Amazon: add each product\'s <b>ASIN</b> (like B0HG1VMVGV) or paste the product link. Then tap <b>Fetch all</b> — or tap <b>Open</b> and type the rating, total ratings and the star percentages.','Amazon gives star <b>percentages</b>; the app works out the counts from the total ratings. The Excel file needs one column: <b>Product Code*</b>.']};
+function rvDraw(){
+  const cur=rvCur(), rvCnt={Flipkart:0,Amazon:0,Meesho:0}; rvList.forEach(p=>{ rvCnt[p.plat]++; });
+  document.getElementById('rvTabs').innerHTML=['Flipkart','Amazon','Meesho'].map(n=>`<button class="btn ${n===rvTab?'':'ghost'} rvTabBtn" data-plat="${n}">${n} (${rvCnt[n].toLocaleString('en-IN')})</button>`).join('');
+  document.getElementById('rvHelp').innerHTML=RV_HELP[rvTab][0]; document.getElementById('rvHelp2').innerHTML=RV_HELP[rvTab][1];
+  document.getElementById('rvGo').textContent='⬇ '+rvTab+' PowerPoint';
+  const pages=Math.max(1,Math.ceil(cur.length/RV_PP)); if(rvPage>=pages) rvPage=pages-1; if(rvPage<0) rvPage=0;
+  const pg=cur.slice(rvPage*RV_PP,(rvPage+1)*RV_PP);
+  document.getElementById('rvPager').innerHTML=cur.length>RV_PP?`<button class="btn ghost rvPg" data-d="-1" ${rvPage?'':'disabled'}>‹ Prev</button><span class="note" style="margin:0 8px;">Showing ${rvPage*RV_PP+1}–${Math.min(cur.length,(rvPage+1)*RV_PP)} of ${cur.length.toLocaleString('en-IN')}</span><button class="btn ghost rvPg" data-d="1" ${rvPage<pages-1?'':'disabled'}>Next ›</button>`:'';
+  document.getElementById('rvRows').innerHTML=pg.map(p=>`<div data-id="${p.id}" style="margin:8px 0;padding:8px;border:1px solid #ccc;border-radius:8px;">
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><b>${esc(p.code)}</b> <span class="note rvSt" style="margin:0;">${esc(p.st||'')}</span><button class="btn ghost rvOne" style="padding:3px 8px;">⚡ Fetch</button>
+    <a href="${rvLink(p)}" target="_blank" rel="noopener" class="linkbtn">Open on ${esc(p.plat)} ↗</a>
+    <input type="text" class="rvF" data-k="name" value="${esc(p.name)}" placeholder="Product name (e.g. vivo T4x slider cover)" style="flex:1;min-width:180px;">
+    <button class="btn ghost rvDel" style="padding:4px 8px;">✕</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+    <label>Rating <input type="text" class="rvF" data-k="rating" value="${esc(p.rating)}" style="width:60px;" placeholder="4.2"></label>
+    <label>Total ratings <input type="text" class="rvF" data-k="count" value="${esc(p.count)}" style="width:70px;"></label>
+    <label>Offer price ₹ <input type="text" class="rvF" data-k="price" value="${esc(p.price)}" style="width:70px;"></label>
+    ${[5,4,3,2,1].map((st,i)=>`<label>${st}★ <input type="text" class="rvS" data-i="${i}" value="${p.s[i]||''}" style="width:64px;" inputmode="numeric"></label>`).join('')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"><textarea class="rvPaste" rows="2" placeholder="Or paste the ratings text from the product page here (5★ 1,200 … or Amazon: 5 star 63% …), then tap Read" style="flex:1;min-width:220px;"></textarea><button class="btn ghost rvRead">Read</button></div>
+    <input type="text" class="rvF" data-k="note" value="${esc(p.note)}" placeholder="Your note for this page (optional) — e.g. top complaint you saw" style="width:100%;margin-top:6px;"></div>`).join('');
+  document.getElementById('rvGo').disabled=!cur.length; document.getElementById('rvPdf').disabled=!cur.length; document.getElementById('rvXls').disabled=!cur.length; document.getElementById('rvXls').textContent='⬇ '+rvTab+' Excel'; document.getElementById('rvPdf').textContent='⬇ '+rvTab+' PDF';
+}
+function rvAdvice(p){
+  const t=rvTotal(p), r=rvNum(p.rating), c=rvNum(p.count)||t, out=[]; const FK=p.plat==='Flipkart';
+  if(t>0){
+    const neg=(p.s[3]+p.s[4])/t*100, mid=p.s[2]/t*100, top=p.s[0]/t*100;
+    if(neg>=15) out.push(`1★ and 2★ are ${neg.toFixed(0)}% of ratings — read these reviews first and fix the top reason (fit, quality, wrong item, damage) in the photos and description.`);
+    else if(neg>=8) out.push(`1★ and 2★ are ${neg.toFixed(0)}% — check the most common complaint and answer it in the listing.`);
+    if(mid>=12) out.push(`3★ is ${mid.toFixed(0)}% — buyers are "okay" not happy. Show exactly what is in the box and the real finish, so expectations match.`);
+    if(top>=70) out.push(`5★ is ${top.toFixed(0)}% — strong. Put the most-praised point in the first image.`);
+  }
+  if(r && r<4.0) out.push(`Rating ${r} is under 4.0 and costs clicks. Aim for 4.2+ by fixing the top complaint.`);
+  if(c && c<1000) out.push(`Only ${c.toLocaleString('en-IN')} ratings — add a polite "rate us" card in the parcel (no rewards or incentives; ${p.plat} does not allow them).`);
+  if(!t) out.push('Add the 1–5 star counts to see the rating split and exact fixes.');
+  if(p.say) out.push('What buyers say (Amazon summary): '+(p.say.length>230?p.say.slice(0,230)+'…':p.say));
+  if(p.note) out.push('Your note: '+p.note);
+  return out.slice(0,6);
+}
+// ---- report: one slide layout (inches, 13.33 x 7.5) drawn into PowerPoint or PDF ----
+const RV={NAVY:'1B2A41',ORANGE:'C2410C',BG:'F6F4EE',CARD:'FFFFFF',LINE:'E4E0D4',MUT:'4A5568',SOFT:'6B7280',GREEN:'2F855A',AMBER:'D69E2E',RED:'C0392B',STARS:['2F855A','68A57F','D69E2E','E0803A','C0392B']};
+const rvRateCol=r=>!r?RV.SOFT:r>=4.2?RV.GREEN:r>=4.0?'5B8C5A':r>=3.5?RV.AMBER:RV.RED;
+const rvNegCol=n=>n>=15?RV.RED:n>=8?RV.AMBER:RV.GREEN;
+const rvClip=(s,n)=>{ s=String(s||''); return s.length>n?s.slice(0,n-1)+'…':s; };
+const rvFmt=n=>Number(n||0).toLocaleString('en-IN');
+function rvStats(p){ const t=rvTotal(p), c=rvNum(p.count)||t, neg=t?(p.s[3]+p.s[4])/t*100:0; return {t,c,neg,r:rvNum(p.rating)}; }
+const RV_PLAT={Flipkart:'2874F0',Amazon:'FF9900',Meesho:'9F2089'};
+function rvScenes(Lfull,tab){
+  const RV_MAX=100; let L=Lfull; const total=Lfull.length, capped=total>RV_MAX;
+  const statsAll=Lfull.map(rvStats);
+  if(capped){ const sc=(p,s)=>s.neg+((s.r&&s.r<4)?20:0)+(s.c<1000?5:0); L=Lfull.map((p,i)=>({p,k:sc(p,statsAll[i])})).sort((a,b)=>b.k-a.k).slice(0,RV_MAX).map(x=>x.p); }
+  const S=[], W=13.333, PC=RV_PLAT[tab]||RV.ORANGE, today=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
+  const R=(x,y,w,h,fill,o)=>Object.assign({t:'rect',x,y,w,h,fill},o||{});
+  const C=(cx,cy,d,fill,o)=>R(cx-d/2,cy-d/2,d,d,fill,Object.assign({r:d/2},o||{}));
+  const T=(x,y,w,h,text,size,o)=>Object.assign({t:'text',x,y,w,h,text:String(text),size,color:RV.NAVY},o||{});
+  const ST=(x,y,sz,fill)=>({t:'star',x,y,w:sz,h:sz,fill});
+  const stars=(x,y,sz,r)=>[0,1,2,3,4].map(i=>ST(x+i*(sz+0.06),y,sz,r>=i+0.75?'F5B301':(r>=i+0.35?'D9A441':'3A4B66')));
+  const stats=L.map(rvStats);
+  const foot=(n,dark)=>[T(0.5,7.08,8,0.3,'AESTMO  ·  '+tab+' product review report',9,{color:dark?'8FA3BF':RV.SOFT,bold:true}),T(W-1.5,7.08,1,0.3,String(n),9,{color:dark?'8FA3BF':RV.SOFT,align:'right',bold:true})];
+  const head=(title,sub)=>[R(0,0,W,1.05,RV.NAVY),R(0,1.05,W,0.06,PC),T(0.5,0.16,W-1.2,0.5,rvClip(title,80),title.length>55?20:26,{color:'FFFFFF',bold:true}),T(0.5,0.66,W-1.2,0.3,sub,12,{color:'9FB0C7'})];
+  // cover
+  S.push({bg:RV.NAVY,items:[C(11.2,2.2,6.2,'22365A'),C(11.9,5.6,4.2,'2A4170'),C(9.6,4.3,1.4,PC),R(0,0,0.28,7.5,PC),T(1.0,1.0,8,0.4,'AESTMO  ·  HIGH QUALITY CASES & COVERS',12,{color:'F5A25D',bold:true}),T(1.0,2.1,8.2,1.9,'Product review\nreport',46,{color:'FFFFFF',bold:true}),R(1.0,4.25,1.6,0.06,PC),T(1.0,4.5,8,0.5,tab.toUpperCase()+'  ·  '+total.toLocaleString('en-IN')+' PRODUCT'+(total===1?'':'S'),18,{color:'C9D3E0',bold:true}),T(1.0,5.05,8,0.4,today,14,{color:'9FB0C7'}),...(capped?[T(1.0,5.5,8,0.6,'Shows the '+RV_MAX+' products that need the most attention. All '+total.toLocaleString('en-IN')+' are in the Excel export.',11,{color:'F5A25D'})]:[]),T(1.0,6.6,8.5,0.4,'Ratings, star split and what to change to improve sales',12,{color:'8FA3BF'})]});
+  // summary
+  const rated=statsAll.filter(s=>s.r), avg=rated.reduce((a,s)=>a+s.r,0)/Math.max(1,rated.length), totR=statsAll.reduce((a,s)=>a+s.c,0), attn=statsAll.filter(s=>(s.r&&s.r<4)||s.neg>=15).length;
+  for(let pg=0;pg<L.length;pg+=8){
+    const part=L.slice(pg,pg+8), items=head('Summary: ratings at a glance',tab+(capped?'  ·  '+RV_MAX+' weakest of '+total.toLocaleString('en-IN'):'')+(L.length>8?'  ·  page '+(pg/8+1):''));
+    if(!pg){ [['PRODUCTS',total.toLocaleString('en-IN'),RV.NAVY],['AVERAGE RATING',avg?avg.toFixed(2):'-',rvRateCol(avg)],['TOTAL RATINGS',rvFmt(totR),RV.NAVY],['NEED ATTENTION',String(attn),attn?RV.RED:RV.GREEN]].forEach((k,i)=>{ const x=0.5+i*3.12; items.push(R(x,1.4,2.95,1.15,RV.CARD,{line:RV.LINE,r:0.1}),R(x,1.4,0.08,1.15,k[2]),T(x+0.28,1.5,2.5,0.3,k[0],10,{color:RV.SOFT,bold:true}),T(x+0.28,1.8,2.5,0.65,k[1],30,{color:k[2],bold:true})); }); }
+    const y0=pg?1.5:2.95, rows=part.length, rh=Math.min(0.8,(6.85-y0)/rows);
+    items.push(R(0.5,y0-0.1,W-1,rh*rows+0.45,RV.CARD,{line:RV.LINE,r:0.1}));
+    items.push(T(0.75,y0,4,0.25,'PRODUCT',9,{color:RV.SOFT,bold:true}),T(5.2,y0,2.6,0.25,'RATING (OUT OF 5)',9,{color:RV.SOFT,bold:true}),T(9.2,y0,1.4,0.25,'RATINGS',9,{color:RV.SOFT,bold:true,align:'right'}),T(10.8,y0,1.9,0.25,'1 + 2 STAR',9,{color:RV.SOFT,bold:true,align:'right'}));
+    part.forEach((p,i)=>{ const s=stats[pg+i], y=y0+0.35+i*rh, mid=y+(rh-0.06)/2;
+      items.push(R(0.75,y+0.02,0.34,0.34,PC,{r:0.17}),T(0.75,y+0.02,0.34,0.34,String(pg+i+1),10,{color:'FFFFFF',bold:true,align:'center',valign:'middle'}),T(1.25,y,3.8,rh-0.06,rvClip(p.name||p.code,46),11,{valign:'middle',bold:true}));
+      items.push(R(5.2,mid-0.09,2.6,0.18,RV.LINE,{r:0.09}),R(5.2,mid-0.09,Math.max(0.1,2.6*Math.min(5,s.r)/5),0.18,rvRateCol(s.r),{r:0.09}),T(7.95,y,0.9,rh-0.06,s.r?s.r.toFixed(1):'-',14,{bold:true,color:rvRateCol(s.r),valign:'middle'}));
+      items.push(T(9.2,y,1.4,rh-0.06,rvFmt(s.c),11,{align:'right',valign:'middle'}),T(10.8,y,1.9,rh-0.06,s.t?s.neg.toFixed(0)+'%':'-',12,{align:'right',valign:'middle',bold:true,color:s.t?rvNegCol(s.neg):RV.SOFT})); });
+    S.push({bg:RV.BG,items:items.concat(foot(S.length+1))});
+  }
+  // product slides: dark sidebar + split bars + action cards
+  L.forEach((p,k)=>{
+    const s=stats[k], it=[];
+    it.push(R(0,0,4.3,7.5,RV.NAVY),R(0,0,4.3,0.12,PC),C(0.3,7.2,2.6,'22365A'),C(3.45,6.3,1.3,'2A4170'));
+    it.push(T(0.45,0.4,3.4,0.3,p.plat.toUpperCase()+'  ·  '+p.code,9,{color:'F5A25D',bold:true}));
+    it.push(T(0.45,0.78,3.45,1.6,rvClip(p.name||p.code,90),(p.name||'').length>60?15:18,{color:'FFFFFF',bold:true}));
+    it.push(T(0.45,2.45,3.4,1.3,s.r?s.r.toFixed(1):'-',68,{color:s.r?(s.r>=4?'FFFFFF':'F5A25D'):'8FA3BF',bold:true,valign:'middle'}));
+    it.push(T(1.95,3.0,1.9,0.4,'out of 5',12,{color:'9FB0C7'}));
+    it.push(...stars(0.45,3.85,0.36,s.r));
+    it.push(T(0.45,4.4,3.4,0.35,rvFmt(s.c)+' ratings',13,{color:'C9D3E0',bold:true}));
+    it.push(R(0.45,5.0,3.4,0.01,'3A4B66'));
+    it.push(T(0.45,5.15,1.6,0.25,'OFFER PRICE',9,{color:'8FA3BF',bold:true}),T(0.45,5.4,1.7,0.5,p.price?'₹'+rvFmt(p.price):'-',22,{color:'FFFFFF',bold:true}));
+    it.push(T(2.15,5.15,1.7,0.25,'1 + 2 STAR',9,{color:'8FA3BF',bold:true}),T(2.15,5.4,1.7,0.5,s.t?s.neg.toFixed(0)+'%':'-',22,{color:s.t?(s.neg>=15?'FF8A7A':s.neg>=8?'F5B301':'7FD1A0'):'8FA3BF',bold:true}));
+    it.push(T(0.45,6.95,3.4,0.3,'AESTMO  ·  '+String(S.length+1),9,{color:'8FA3BF',bold:true}));
+    // right
+    it.push(T(4.85,0.4,5,0.4,'Rating split',18,{bold:true}),R(4.85,0.85,0.7,0.05,PC));
+    for(let i=0;i<5;i++){ const y=1.1+i*0.52, share=s.t?p.s[i]/s.t*100:0;
+      it.push(T(4.85,y,0.9,0.4,(5-i)+' star',11,{valign:'middle',color:RV.MUT,bold:true}),R(5.85,y+0.1,5.2,0.2,RV.LINE,{r:0.1}),R(5.85,y+0.1,Math.max(0.1,5.2*share/100),0.2,RV.STARS[i],{r:0.1}),T(11.2,y,1.7,0.4,s.t?share.toFixed(0)+'%  ('+rvFmt(p.s[i])+')':'-',11,{valign:'middle',bold:true})); }
+    if(p.plat!=='Flipkart') it.push(T(4.85,3.68,8,0.25,'Counts are estimated from the platform\'s percentages and total ratings.',9,{color:RV.SOFT}));
+    it.push(T(4.85,4.0,6,0.4,'Action plan',18,{bold:true}),R(4.85,4.45,0.7,0.05,PC));
+    const adv=rvAdvice(p).slice(0,5), ah=Math.min(0.5,2.5/Math.max(1,adv.length));
+    adv.forEach((a,i)=>{ const y=4.62+i*(ah+0.04); it.push(R(4.85,y,8.0,ah,RV.CARD,{line:RV.LINE,r:0.08}),R(4.97,y+(ah-0.3)/2,0.3,0.3,PC,{r:0.15}),T(4.97,y+(ah-0.3)/2,0.3,0.3,String(i+1),10,{color:'FFFFFF',bold:true,align:'center',valign:'middle'}),T(5.43,y,7.3,ah,rvClip(a,adv.length>4?150:190),adv.length>4?9.5:10.5,{valign:'middle'})); });
+    S.push({bg:RV.BG,items:it});
+  });
+  // priorities
+  const ranked=L.map((p,k)=>({p,s:stats[k],score:stats[k].neg+((stats[k].r&&stats[k].r<4)?20:0)+(stats[k].c<1000?5:0)})).sort((a,b)=>b.score-a.score).slice(0,4);
+  const it=head('What to fix first','Ranked by weakest rating, most 1 and 2 star ratings and fewest ratings');
+  ranked.forEach((q,i)=>{ const y=1.45+i*1.3, a=rvAdvice(q.p)[0]||''; it.push(R(0.5,y,W-1,1.15,RV.CARD,{line:RV.LINE,r:0.1}),R(0.5,y,0.09,1.15,i?RV.AMBER:RV.ORANGE),C(1.25,y+0.575,0.7,i?RV.AMBER:RV.ORANGE),T(0.9,y,0.7,1.15,String(i+1),22,{color:'FFFFFF',bold:true,align:'center',valign:'middle'}),T(1.85,y+0.12,6,0.4,rvClip(q.p.name||q.p.code,58),14,{bold:true}),T(1.85,y+0.55,6,0.5,(q.s.r?q.s.r.toFixed(1)+' rating  ·  ':'')+rvFmt(q.s.c)+' ratings'+(q.s.t?'  ·  '+q.s.neg.toFixed(0)+'% are 1 or 2 star':''),11,{color:RV.MUT}),T(8.1,y,4.55,1.15,rvClip(a,170),10.5,{valign:'middle'})); });
+  it.push(T(0.5,6.62,W-1,0.3,'Based on the rating split, rating count and price. Read the 1 to 3 star review text to find the exact cause behind each low score.',10,{color:RV.SOFT}));
+  S.push({bg:RV.BG,items:it.concat(foot(S.length+1))});
+  return S;
+}
+function rvDrawPptx(S,pptx){
+  S.forEach(sc=>{ const sl=pptx.addSlide(); sl.background={color:sc.bg};
+    sc.items.forEach(o=>{
+      if(o.t==='rect') sl.addShape(o.r?pptx.shapes.ROUNDED_RECTANGLE:pptx.shapes.RECTANGLE,{x:o.x,y:o.y,w:o.w,h:o.h,fill:{color:o.fill},line:{color:o.line||o.fill,width:o.line?0.75:0},rectRadius:o.r||0});
+      else if(o.t==='star') sl.addShape(pptx.shapes.STAR_5_POINT,{x:o.x,y:o.y,w:o.w,h:o.h,fill:{color:o.fill},line:{color:o.fill,width:0}});
+      else if(o.t==='text') sl.addText(o.text,{x:o.x,y:o.y,w:o.w,h:o.h,fontSize:o.size,bold:!!o.bold,color:o.color,align:o.align||'left',valign:o.valign||'top',fontFace:'Arial',margin:0,fit:'none'});
+      else if(o.t==='list') sl.addText(o.items.map((s,i)=>({text:(i+1)+'.  '+s,options:{breakLine:true,paraSpaceAfter:7}})),{x:o.x,y:o.y,w:o.w,h:o.h,fontSize:o.size,color:o.color,valign:'top',fontFace:'Arial',margin:0,fit:'none'});
+    }); });
+}
+function rvDrawPdf(S,doc){
+  const hex=c=>[parseInt(c.slice(0,2),16),parseInt(c.slice(2,4),16),parseInt(c.slice(4,6),16)];
+  const safe=s=>String(s).replace(/₹\s?/g,'Rs. ').replace(/★/g,' star').replace(/[·•]/g,'-').replace(/[—–]/g,'-').replace(/…/g,'...').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x09\x0A\x0D\x20-\xFF]/g,'');
+  S.forEach((sc,si)=>{ if(si) doc.addPage([13.333,7.5],'l'); doc.setFillColor(...hex(sc.bg)); doc.rect(0,0,13.333,7.5,'F');
+    sc.items.forEach(o=>{
+      if(o.t==='rect'){ doc.setFillColor(...hex(o.fill)); if(o.line){ doc.setDrawColor(...hex(o.line)); doc.setLineWidth(0.01); } if(o.r){ doc.roundedRect(o.x,o.y,o.w,o.h,Math.min(o.r,o.h/2),Math.min(o.r,o.h/2),o.line?'FD':'F'); } else doc.rect(o.x,o.y,o.w,o.h,'F'); }
+      else if(o.t==='star'){ doc.setFillColor(...hex(o.fill)); const cx=o.x+o.w/2, cy=o.y+o.h/2+o.h*0.04, R1=o.w/2, R2=R1*0.4, pts=[]; for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?R2:R1; pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]); } doc.lines(pts.slice(1).map((q,i)=>[q[0]-pts[i][0],q[1]-pts[i][1]]),pts[0][0],pts[0][1],[1,1],'F',true); }
+      else if(o.t==='text'||o.t==='list'){
+        doc.setFont('helvetica',o.bold?'bold':'normal'); doc.setFontSize(o.size); doc.setTextColor(...hex(o.color));
+        const lh=o.size*1.22/72, asc=o.size*0.78/72;
+        if(o.t==='text'){ const lines=doc.splitTextToSize(safe(o.text),o.w); const tot=lines.length*lh; let y=o.y+(o.valign==='middle'?Math.max(0,(o.h-tot)/2):0)+asc; const x=o.align==='center'?o.x+o.w/2:o.align==='right'?o.x+o.w:o.x; lines.forEach(l=>{ doc.text(l,x,y,{align:o.align||'left'}); y+=lh; }); }
+        else { let y=o.y+asc; o.items.forEach((s,i)=>{ const lines=doc.splitTextToSize(safe(s),o.w-0.35); doc.text((i+1)+'.',o.x,y); lines.forEach(l=>{ doc.text(l,o.x+0.35,y); y+=lh; }); y+=0.09; }); }
+      } }); });
+}
+async function rvExcel(){
+  const L=rvCur(), msg=document.getElementById('rvMsg');
+  if(!L.length){ msg.textContent='Add '+rvTab+' products first.'; return; }
+  try{
+    await loadX();
+    const head=['Product Code*','Product Name','Platform','Rating','Total Ratings','Offer Price','5 Star','4 Star','3 Star','2 Star','1 Star','Share of 5 Star %','Share of 4 Star %','Share of 3 Star %','Share of 2 Star %','Share of 1 Star %','1 + 2 Star %','Link','What to change','Trust score','Grade','Adjusted rating','Red flags'];
+    const rows=L.map(p=>{ const s=rvStats(p), pc=i=>s.t?Math.round(p.s[i]/s.t*1000)/10:''; return [p.code,p.name,p.plat,s.r||'',s.c||'',rvNum(p.price)||'',...p.s,pc(0),pc(1),pc(2),pc(3),pc(4),s.t?Math.round(s.neg*10)/10:'',rvLink(p),rvAdvice(p).map((a,i)=>(i+1)+'. '+a).join('\n'),...rvTrustCols(p)]; });
+    const ws=XLSX.utils.aoa_to_sheet([head,...rows]);
+    ws['!cols']=[{wch:20},{wch:46},{wch:10},{wch:8},{wch:12},{wch:11},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:11},{wch:40},{wch:90}];
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,rvTab);
+    const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    await savePdfBlob(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Aestmo-'+rvTab+'-reviews-'+new Date().toISOString().slice(0,10)+'.xlsx');
+    msg.textContent='Excel ready — '+L.length+' product'+(L.length===1?'':'s')+'. You can upload this same file back later.';
+  }catch(err){ console.error(err); msg.textContent='Could not create the Excel file: '+((err&&err.message)||'unknown error'); }
+}
+async function rvExport(fmt){
+  const L=rvCur(), msg=document.getElementById('rvMsg');
+  if(!L.length){ msg.textContent='Add '+rvTab+' products first.'; return; }
+  msg.textContent=fmt==='pdf'?'Building PDF…':'Building PowerPoint…';
+  try{
+    const S=rvScenes(L,rvTab), stamp=new Date().toISOString().slice(0,10), base='Aestmo-'+rvTab+'-reviews-'+stamp;
+    if(fmt==='pdf'){
+      const J=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF; if(!J) throw new Error('PDF library not loaded');
+      const doc=new J({orientation:'landscape',unit:'in',format:[13.333,7.5]}); rvDrawPdf(S,doc);
+      await savePdfBlob(doc.output('blob'),base+'.pdf');
+    } else {
+      if(!window.PptxGenJS) await csLoadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
+      const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; pptx.title='Aestmo '+rvTab+' product review report'; pptx.company='Aestmo'; rvDrawPptx(S,pptx);
+      await savePdfBlob(await pptx.write({outputType:'blob'}),base+'.pptx');
+    }
+    msg.textContent=(fmt==='pdf'?'PDF':'PowerPoint')+' ready — '+S.length+' slides.';
+  }catch(err){ console.error(err); msg.textContent='Could not create the file: '+((err&&err.message)||'unknown error'); }
+}
+
+// ---- auto-fetch from Flipkart through the app's browser ----
+const rvSleep=ms=>new Promise(r=>setTimeout(r,ms));
+function rvTextOf(res){ const p=res&&res.payload; if(typeof p==='string') return p; if(p&&typeof p.text==='string') return p.text; const c=res&&res.content; return Array.isArray(c)?c.map(b=>b&&b.text||'').join('\n'):''; }
+async function rvBrowse(mcp,url,ready,tab,maxc){
+  await mcp.callTool('host:claude_browser','navigate',{url,tabId:tab},{cache:false});
+  let txt='';
+  for(let i=0;i<14;i++){ await rvSleep(i===0?800:i<4?700:1500); txt=rvTextOf(await mcp.callTool('host:claude_browser','get_page_text',{tabId:tab,max_chars:maxc||9000},{cache:false})); if(ready.test(txt)) return txt; }
+  throw new Error('page did not load');
+}
+async function rvFetchAmazon(mcp,p,tab){
+  const pg=await rvBrowse(mcp,'https://www.amazon.in/dp/'+encodeURIComponent(p.code),/5 star\s*\n?\s*\d+%/,tab,150000);
+  const pc=['5','4','3','2','1'].map(n=>{ const m=pg.match(new RegExp(n+' star\\s*\\n?\\s*(\\d+)%')); return m?+m[1]:null; });
+  if(pc.some(v=>v===null)) throw new Error('star percentages not found');
+  const tot=pg.match(/([\d,]+)\s+global ratings/); const rt=pg.match(/(\d(?:\.\d)?)\s+out of 5 stars/);
+  const t=(pg.match(/^Title:\s*(.+)$/m)||[])[1]||''; const name=t.replace(/\s*:\s*Amazon\.in.*$/i,'').trim();
+  const pr=pg.match(/₹\s*([\d,]+)(?:\.\d+)?/); const sy=pg.match(/Customers say\s*\n([\s\S]{20,700}?)\n\s*AI Generated/); p.say=sy?sy[1].replace(/\s+/g,' ').trim():'';
+  if(name) p.name=name.length>70?name.slice(0,70)+'…':name; if(rt) p.rating=rt[1]; if(pr) p.price=pr[1].replace(/,/g,'');
+  const n=tot?rvNum(tot[1]):0; p.count=n?String(n):p.count;
+  p.s=pc.map(v=>n?Math.round(v*n/100):v);
+  return !!n;
+}
+async function rvFetchMeesho(mcp,p,tab){
+  const pg=await rvBrowse(mcp,'https://www.meesho.com/s/p/'+encodeURIComponent(rvB36(p.code)),/Poor\s*\n\s*\d+\s*\n\s*Average/,tab,20000);
+  const sm=pg.match(/Poor\s*\n\s*(\d+)\s*\n\s*Average\s*\n\s*(\d+)\s*\n\s*Good\s*\n\s*(\d+)\s*\n\s*Very Good\s*\n\s*(\d+)\s*\n\s*Excellent\s*\n\s*(\d+)/);
+  if(!sm) throw new Error('star counts not found');
+  const rc=pg.match(/(\d(?:\.\d)?)\s*\n\s*([\d,]+)\s+Ratings/);
+  const nm=(pg.match(/^Title:\s*(.+)$/m)||[])[1]||''; const pr=pg.match(/\n₹\s*([\d,]+)\s*\n+\s*₹\s*[\d,]+\s*\n+\s*\d+%\s*off/)||pg.match(/₹\s*([\d,]+)/);
+  if(nm) p.name=nm.length>70?nm.slice(0,70)+'…':nm; if(rc) p.rating=rc[1]; if(pr) p.price=pr[1].replace(/,/g,'');
+  p.s=[sm[5],sm[4],sm[3],sm[2],sm[1]].map(rvNum); const sum=rvTotal(p); p.count=rc?String(rvNum(rc[2])):String(sum);
+  return !rc||rvNum(rc[2])===sum;
+}
+async function rvFetchOne(mcp,p,tab){
+  if(p.plat==='Meesho') return rvFetchMeesho(mcp,p,tab);
+  if(p.plat==='Amazon') return rvFetchAmazon(mcp,p,tab);
+  const fast=!!(document.getElementById('rvFast')||{}).checked;
+  let prod='';
+  if(!fast) prod=await rvBrowse(mcp,'https://www.flipkart.com/product/p/itm?pid='+encodeURIComponent(p.code),/Buy at\s*₹|\n\|\s*[\d,]+/,tab);
+  const wantNP=fast&&!!(document.getElementById('rvFastNP')||{}).checked;
+  const parseProd=pg=>{ const t=(pg.match(/^Title:\s*(.+)$/m)||[])[1]||''; return { name:t.replace(/\s*-\s*[A-Za-z0-9 ]+\s*:\s*Flipkart\.com\s*$/i,'').replace(/\s*:\s*Flipkart\.com\s*$/i,'').trim(), rt:pg.match(/\n(\d(?:\.\d)?)\n\|\s*([\d,]+)/), bp:pg.match(/Buy at\s*₹\s*([\d,]+)/), sp:pg.match(/\n₹\s*([\d,]+)\n(?:Buy at|Apply offers)/) }; };
+  let {name,rt,bp,sp}=parseProd(prod);
+  const rev=await rvBrowse(mcp,'https://www.flipkart.com/product/product-reviews/itm?pid='+encodeURIComponent(p.code)+'&lid&marketplace=FLIPKART',/ratings? and[\s\S]*5\n★\n[\d,]+/,tab);
+  const sm=rev.match(/1\n★\n([\d,]+)\n2\n★\n([\d,]+)\n3\n★\n([\d,]+)\n4\n★\n([\d,]+)\n5\n★\n([\d,]+)/);
+  if(!sm) throw new Error('star counts not found');
+  const tot=rev.match(/([\d,]+)\s+ratings?\s+and/);
+  let revPrice='';
+  if(wantNP){   // name and price straight from the reviews page; fall back to the product page only when this page does not carry them
+    const tt=(rev.match(/^Title:\s*(.+)$/m)||[])[1]||'';
+    const nm=tt.replace(/\s*[-:|]\s*(Flipkart(\.com)?)\s*$/i,'').replace(/^\s*(Product\s+)?(Ratings?\s*(&|and)\s*)?Reviews?\s*(of|for|:|-)\s*/i,'').replace(/\s*[-:|]?\s*(Product\s+)?(Ratings?\s*(&|and)\s*)?Reviews?\s*$/i,'').trim();
+    if(nm.length>4&&!/^(flipkart|reviews?|product reviews?)$/i.test(nm)) name=nm;
+    const pm=rev.slice(0,3000).match(/₹\s*([\d,]+)/); if(pm) revPrice=pm[1];
+    if(!name||!(bp||sp||revPrice)){ prod=await rvBrowse(mcp,'https://www.flipkart.com/product/p/itm?pid='+encodeURIComponent(p.code),/Buy at\s*₹|\n\|\s*[\d,]+/,tab); const q=parseProd(prod); name=name||q.name; rt=rt||q.rt; bp=bp||q.bp; sp=sp||q.sp; }
+  }
+  if(name) p.name=name; if(rt) p.rating=rt[1]; const price=bp?bp[1]:(sp?sp[1]:revPrice); if(price) p.price=price.replace(/,/g,'');
+  p.s=[sm[5],sm[4],sm[3],sm[2],sm[1]].map(rvNum); p.count=tot?String(rvNum(tot[1])):'';
+  if(fast&&!rt){ const n=rvTotal(p); if(n) p.rating=(p.s.reduce((a,v,i)=>a+v*(5-i),0)/n).toFixed(1); }
+  const sum=rvTotal(p), c=tot?rvNum(tot[1]):sum; return Math.abs(sum-c)<=Math.max(2,c*0.02);
+}
+const RV_PL=['Flipkart','Amazon','Meesho'];
+let rvStop=false;
+function rvProgDraw(c,cur,finished,t0){
+  const box=document.getElementById('rvProg'); if(!box) return; box.style.display='block';
+  const done=c.done, bad=c.bad, n=c.total, pct=Math.round((done+bad)/Math.max(1,n)*100), el=(Date.now()-t0)/1000, left=(done+bad)?Math.round(el/(done+bad)*(n-done-bad)):0, early=(done+bad)<5;
+  const eta=early?'estimating…':left>=3600?Math.floor(left/3600)+' h '+Math.round(left%3600/60)+' min':left>=60?Math.round(left/60)+' min':left+' s';
+  const rows=RV_PL.map(k=>{ const q=c.pl[k]; if(!q||!q.total) return ''; return `<div style="display:flex;justify-content:space-between;margin-top:5px;"><span>${k}</span><span>${(q.done+q.bad).toLocaleString('en-IN')} / ${q.total.toLocaleString('en-IN')}${q.bad?' · <b style="color:#FF8A7A;">'+q.bad+' failed</b>':''}${q.done+q.bad===q.total&&!q.bad?' ✓':''}</span></div>`; }).join('');
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:14px;">${finished?(rvStop?'Stopped':'Fetch finished'):'Fetching…'}</b><span>${(done+bad).toLocaleString('en-IN')} / ${n.toLocaleString('en-IN')}</span></div><div style="height:6px;background:#2A4170;border-radius:3px;margin:8px 0;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${bad?'#F5A25D':'#7FD1A0'};"></div></div>${rows}${cur&&!finished?`<div style="margin-top:8px;color:#9FB0C7;font-size:12px;">Now: ${esc(cur.plat)} · ${esc(cur.code)}${early?' · estimating time…':left?' · about '+eta+' left':''}</div><button id="rvStopBtn" style="margin-top:8px;width:100%;padding:6px;border-radius:8px;border:1px solid #5B7399;background:transparent;color:#F6F4EE;cursor:pointer;">■ Stop</button>`:''}`;
+  const sb=document.getElementById('rvStopBtn'); if(sb) sb.onclick=()=>{ rvStop=true; sb.textContent='Stopping after this one…'; };
+}
+function rvDonePopup(list,secs,c,limitHit){
+  const bad=list.filter(p=>/^✗/.test(p.st||'')), okN=c.done, nShown=30;
+  document.getElementById('rvDoneT').textContent=limitHit?(rvStopKind==='access'?`Paused — browser access needed (${okN.toLocaleString('en-IN')} fetched)`:rvStopKind==='offline'?`Paused — PC app browser not reachable (${okN.toLocaleString('en-IN')} fetched)`:rvStopKind==='blocked'?`Paused — site is failing (${okN.toLocaleString('en-IN')} fetched)`:`Paused — tool limit reached (${okN.toLocaleString('en-IN')} fetched)`):rvStop?`Stopped — ${okN.toLocaleString('en-IN')} fetched`:(bad.length?`Fetch complete — ${bad.length.toLocaleString('en-IN')} failed`:'Fetch complete — all done ✓');
+  const dur=secs>=3600?Math.floor(secs/3600)+' h '+Math.round(secs%3600/60)+' min':secs>=60?Math.round(secs/60)+' min':secs+' s';
+  document.getElementById('rvDoneB').innerHTML=`<p style="margin:0 0 8px;">${okN.toLocaleString('en-IN')} of ${list.length.toLocaleString('en-IN')} product${list.length===1?'':'s'} fetched in ${dur}.</p>`
+   +RV_PL.map(k=>{ const q=c.pl[k]; return q&&q.total?`<div>${k}: <b>${q.done.toLocaleString('en-IN')} / ${q.total.toLocaleString('en-IN')}</b></div>`:''; }).join('')
+   +(limitHit?(rvStopKind==='access'?`<p style="margin:10px 0 0;font-size:13px;color:#b45309;">${esc(limitHit)}. The app has to ask you “allow this website?” and you must tap <b>Allow</b> (choose the always-allow option if it is offered). Nothing was marked failed.</p><button class="btn" id="rvAllowGo" style="margin-top:8px;">🔓 Allow browser access &amp; carry on</button>`:rvStopKind==='offline'?`<p style="margin:10px 0 0;font-size:13px;color:#b45309;">${esc(limitHit)}. Keep the computer awake and the Aestmo Nexus PC app open, then tap <b>Fetch</b> — products already fetched are skipped.</p>`:rvStopKind==='blocked'?`<p style="margin:10px 0 0;font-size:13px;color:#b45309;">${esc(limitHit)}. Nothing else was marked failed. Wait a while, then tap <b>Fetch</b> — fetched products are skipped.</p>`:`<p style="margin:10px 0 0;font-size:13px;color:#b45309;">The browser tool allows only a limited number of page reads at a time (“${esc(limitHit)}”). The rest were <b>not</b> marked failed. Wait a few minutes, then tap <b>Fetch</b> to carry on — products already fetched are skipped.</p>`):'')
+   +(rvStop?`<p style="margin:10px 0 0;font-size:13px;">Tap <b>Fetch</b> again to carry on — products already fetched are skipped.</p>`:'')
+   +(bad.length?`<p style="margin:12px 0 4px;font-weight:700;color:#C0392B;">Failed codes</p>`+bad.slice(0,nShown).map(p=>`<div style="padding:6px 8px;margin:4px 0;border:1px solid #E4B4AD;background:#FFF5F3;border-radius:8px;"><b>${esc(p.code)}</b> <span class="note" style="margin:0;">${esc(p.plat)}</span><div style="font-size:12px;">${esc(String(p.st).replace(/^✗\s*/,''))}</div></div>`).join('')+(bad.length>nShown?`<p class="note">…and ${(bad.length-nShown).toLocaleString('en-IN')} more.</p>`:'')+`<button class="btn ghost" id="rvFailX" style="margin-top:6px;">⬇ Download all failed codes (Excel)</button>`:'');
+  document.getElementById('rvRetry').style.display=bad.length?'':'none'; document.getElementById('rvRetry')._list=bad;
+  const fx=document.getElementById('rvFailX'); if(fx) fx.onclick=async()=>{ try{ await loadX(); const ws=XLSX.utils.aoa_to_sheet([['Product Code*','Platform','Reason'],...bad.map(p=>[p.code,p.plat,String(p.st).replace(/^✗\s*/,'')])]); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Failed'); await savePdfBlob(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Aestmo-failed-codes-'+new Date().toISOString().slice(0,10)+'.xlsx'); }catch(e){ document.getElementById('rvMsg').textContent='Could not save: '+e.message; } };
+  document.getElementById('rvDone').style.display='flex';
+  const ag=document.getElementById('rvAllowGo'); if(ag) ag.onclick=()=>{ document.getElementById('rvDone').style.display='none'; const b=document.getElementById('rvAllow'); if(b) b.click(); };
+}
+
+// ---- batch saving: every N products are saved to the shared database; the whole-data Excel joins all batches ----
+const rvPack=p=>({code:p.code,plat:p.plat,name:p.name||'',rating:p.rating||'',count:p.count||'',price:p.price||'',note:p.note||'',s:p.s.slice(0,5),st:p.st||'',say:p.say||''});
+async function rvSaveBatch(items){
+  const ok=items.filter(p=>/^✓/.test(p.st||'')); if(!ok.length||typeof usingDb==='undefined'||!usingDb) return 0;
+  const id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const w=rvWho(); await db.collection('reviews').doc(id).set({ts:Date.now(),n:ok.length,by:w.id,name:w.name,items:ok.map(rvPack)});
+  return ok.length;
+}
+async function rvLoadSavedAll(){
+  const m=new Map(); if(typeof usingDb==='undefined'||!usingDb) return m;
+  const snap=await db.collection('reviews').get(); const docs=[]; snap.forEach(d=>docs.push(d.data()));
+  docs.sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(d=>(d.items||[]).forEach(x=>m.set(x.plat+'|'+x.code,x)));
+  return m;
+}
+async function rvWholeExcel(){
+  const msg=document.getElementById('rvMsg'); msg.textContent='Collecting every saved batch…';
+  try{
+    const m=await rvLoadSavedAll(); rvList.forEach(p=>{ if(/^✓/.test(p.st||'')||p.rating||rvTotal(p)) m.set(p.plat+'|'+p.code,rvPack(p)); });
+    const all=[...m.values()]; if(!all.length){ msg.textContent='Nothing saved yet — fetch some products first.'; return; }
+    await loadX();
+    const head=['Product Code*','Product Name','Platform','Rating','Total Ratings','Offer Price','5 Star','4 Star','3 Star','2 Star','1 Star','Share of 5 Star %','Share of 4 Star %','Share of 3 Star %','Share of 2 Star %','Share of 1 Star %','1 + 2 Star %','Link','What to change','Trust score','Grade','Adjusted rating','Red flags'];
+    const mk=p=>{ const q=Object.assign({id:0},p); const s=rvStats(q), pc=i=>s.t?Math.round(q.s[i]/s.t*1000)/10:''; return [q.code,q.name,q.plat,s.r||'',s.c||'',rvNum(q.price)||'',...q.s,pc(0),pc(1),pc(2),pc(3),pc(4),s.t?Math.round(s.neg*10)/10:'',rvLink(q),rvAdvice(q).map((a,i)=>(i+1)+'. '+a).join('\n'),...rvTrustCols(q)]; };
+    const wb=XLSX.utils.book_new();
+    const add=(name,list)=>{ if(!list.length) return; const ws=XLSX.utils.aoa_to_sheet([head,...list.map(mk)]); ws['!cols']=[{wch:20},{wch:46},{wch:10},{wch:8},{wch:12},{wch:11},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:11},{wch:40},{wch:90}]; XLSX.utils.book_append_sheet(wb,ws,name); };
+    add('All products',all); RV_PL.forEach(k=>add(k,all.filter(x=>x.plat===k)));
+    const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    await savePdfBlob(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Aestmo-all-reviews-'+new Date().toISOString().slice(0,10)+'.xlsx');
+    msg.textContent=`Whole-data Excel ready — ${all.length.toLocaleString('en-IN')} products (all platforms).`;
+  }catch(err){ console.error(err); msg.textContent='Could not create the whole-data Excel: '+((err&&err.message)||'unknown error'); }
+}
+let rvStopKind='limit';
+const RV_HOME={Flipkart:'https://www.flipkart.com/',Amazon:'https://www.amazon.in/',Meesho:'https://www.meesho.com/'};
+// Opens each shop's home page once so the app can ask "allow this website?" while someone is present. patient=true keeps asking every 45 s (for hours) instead of giving up when the prompt is dismissed or unanswered.
+async function rvEnsureAccess(mcp,plats,say,patient){
+  try{ const pm=await claude.use('permissions'); if(pm&&pm.request) await pm.request(['mcp:host:claude_browser']).catch(()=>{}); }catch(e){}
+  const res={};
+  for(const pl of plats){ let n=0;
+    for(;;){
+      try{ say&&say('Checking browser access for '+pl+' — if the app asks, tap Allow…'); await mcp.callTool('host:claude_browser','navigate',{url:RV_HOME[pl]||RV_HOME.Flipkart},{cache:false}); res[pl]={ok:true}; break; }
+      catch(e){ const cd=e&&e.code||'error';
+        if((cd==='cancelled'||(e&&e.retryable))&&patient&&!rvStop&&++n<=600){ const end=Date.now()+45000; while(Date.now()<end&&!rvStop){ say&&say('Waiting for you to tap Allow for '+pl+' in the app — asking again in '+Math.max(0,Math.round((end-Date.now())/1000))+' s. Keep the app open.'); await rvSleep(1000); } continue; }
+        res[pl]={ok:false,code:cd}; break; } } }
+  return res;
+}
+function rvWho(){ try{ const cx=window.nxCtx, id=cx&&cx.id&&cx.id(), u=id&&cx.users&&cx.users()[id]; return {id:id||'owner', name:(u&&(u.label||u.name||u.id))||((cx&&cx.admin&&cx.admin())?'Owner':'Unknown')}; }catch(e){ return {id:'?',name:'Unknown'}; } }
+function rvRunStart(list,opts){   // every fetch run is written to the shared database so everyone with Reviews access can see who ran what, and when
+  try{ if(typeof usingDb==='undefined'||!usingDb||!db) throw 0;
+    const id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), w=rvWho(), ref=db.collection('reviewruns').doc(id);
+    let codes=list.map(p=>p.code).join(' '); if(codes.length>350000) codes='';
+    const base={id,ts:Date.now(),by:w.id,name:w.name,total:list.length,opts,codes};
+    ref.set(Object.assign({},base,{done:0,bad:0,status:'running',last:Date.now()})).catch(()=>{}); let lastT=0;
+    const put=(c,extra)=>ref.set(Object.assign({},base,{done:c.done,bad:c.bad,pl:c.pl,last:Date.now()},extra||{})).catch(()=>{});
+    return { tick(c){ if(Date.now()-lastT<20000) return; lastT=Date.now(); put(c,{status:'running'}); }, end(c,status,secs){ put(c,{status,secs,end:Date.now()}); } };
+  }catch(e){ return {tick(){},end(){}}; } }
+let rvAutoQ=Promise.resolve();
+function rvAutoSend(chunk,no,final){   // builds the Excel + PowerPoint for this slice and downloads them; runs in the background so fetching never waits on a save prompt
+  const part=String(no).padStart(2,'0'), stamp=new Date().toISOString().slice(0,10);
+  rvAutoQ=rvAutoQ.then(async()=>{ try{
+    const good=chunk.filter(p=>p.s&&rvTotal(p)>0); if(!good.length) return;
+    await loadX();
+    const head=['Product Code*','Product Name','Platform','Rating','Total Ratings','Offer Price','5 Star','4 Star','3 Star','2 Star','1 Star','Share of 5 Star %','Share of 4 Star %','Share of 3 Star %','Share of 2 Star %','Share of 1 Star %','1 + 2 Star %','Link','What to change','Trust score','Grade','Adjusted rating','Red flags'];
+    const mk=p=>{ const s=rvStats(p), pc=i=>s.t?Math.round(p.s[i]/s.t*1000)/10:''; return [p.code,p.name,p.plat,s.r||'',s.c||'',rvNum(p.price)||'',...p.s,pc(0),pc(1),pc(2),pc(3),pc(4),s.t?Math.round(s.neg*10)/10:'',rvLink(p),rvAdvice(p).map((a,i)=>(i+1)+'. '+a).join('\n'),...rvTrustCols(p)]; };
+    const wb=XLSX.utils.book_new(), add=(n,l)=>{ if(!l.length) return; const ws=XLSX.utils.aoa_to_sheet([head,...l.map(mk)]); ws['!cols']=[{wch:20},{wch:46},{wch:10},{wch:8},{wch:12},{wch:11},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:11},{wch:40},{wch:90}]; XLSX.utils.book_append_sheet(wb,ws,n); };
+    add('All products',good); RV_PL.forEach(k=>add(k,good.filter(x=>x.plat===k)));
+    const base='Aestmo-reviews-part'+part+(final?'-final':'')+'-'+good.length+'-products-'+stamp;
+    await savePdfBlob(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),base+'.xlsx');
+    if(!window.PptxGenJS) await csLoadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
+    for(const k of RV_PL){ const l=good.filter(x=>x.plat===k); if(!l.length) continue;
+      const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; pptx.title='Aestmo '+k+' product review report'; pptx.company='Aestmo'; rvDrawPptx(rvScenes(l,k),pptx);
+      await savePdfBlob(await pptx.write({outputType:'blob'}),'Aestmo-'+k+'-reviews-part'+part+(final?'-final':'')+'-'+l.length+'-products-'+stamp+'.pptx'); }
+    try{ toast('Auto-download: part '+part+' ready ('+good.length+' products, Excel + PowerPoint).'); }catch(e){}
+  }catch(err){ console.error(err); try{ toast('Auto-download part '+part+' failed: '+((err&&err.message)||'error'),'error'); }catch(e){} } });
+}
+async function rvFetchAll(only){
+  const msg=document.getElementById('rvMsg'), btn=document.getElementById('rvFetch');
+  const say=t=>{ msg.textContent=t; const n=document.getElementById('rvFetchNote'); if(n){ n.textContent=t; n.style.color='#b45309'; n.style.fontWeight='700'; } };
+  let list=Array.isArray(only)?only:only?[only]:rvList.filter(p=>!/^✓/.test(p.st||''));
+  if(!only&&!list.length) list=rvList.slice();
+  const multi=list.length>1;
+  if(!list.length){ say('Add product codes first (type or paste them above, then tap Add).'); return; }
+  let mcp=null; try{ mcp=await claude.use('mcp'); }catch(e){}
+  if(!mcp){ say('Auto-fetch works only in the Aestmo Nexus PC app (version 1.3.3 or newer). Here you can type the numbers on each card or upload the Excel file.'); return; }
+  try{ sessionStorage.setItem('aestmo_rv_run','1'); }catch(e){}
+  const run=rvRunStart(list,{fast:!!(document.getElementById('rvFast')||{}).checked,np:!!(document.getElementById('rvFastNP')||{}).checked,auto:!!(document.getElementById('rvAutoOn')||{}).checked,only:!!only});
+  btn.disabled=true; rvStop=false; const t0=Date.now(); let stop=false, limitHit='', lastDraw=0, pend=[], saved=0, batches=0; let B=(document.getElementById('rvBatchOn')||{}).checked?Math.max(1,parseInt((document.getElementById('rvBatch')||{}).value)||100):0; if(!B&&list.length>200&&typeof usingDb!=='undefined'&&usingDb) B=100;   // long overnight runs always save as they go
+  let accTries=0, rlTries=0, rlWaits=0, wl=null, connTries=0, consecFail=0, cools=0, secondPass=false; const failTry={}; const autoOn=!!(document.getElementById('rvAutoOn')||{}).checked, autoN=Math.max(50,parseInt((document.getElementById('rvAutoN')||{}).value)||1000); let autoPend=[], autoNo=0; try{ if(navigator.wakeLock) wl=await navigator.wakeLock.request('screen'); }catch(e){}
+  const flush=async()=>{ if(!pend.length) return; const chunk=pend; pend=[]; try{ const n=await rvSaveBatch(chunk); if(n){ saved+=n; batches++; msg.textContent=`Batch ${batches} saved — ${saved.toLocaleString('en-IN')} products stored.`; } }catch(e){ console.error(e); msg.textContent='Could not save this batch: '+((e&&e.message)||'error'); } };
+  const c={total:list.length,done:0,bad:0,pl:{Flipkart:{total:0,done:0,bad:0},Amazon:{total:0,done:0,bad:0},Meesho:{total:0,done:0,bad:0}}};
+  list.forEach(p=>{ p.st='waiting…'; c.pl[p.plat].total++; }); rvDraw(); rvProgDraw(c,null,false,t0);
+  rvStopKind='limit';
+  try{
+    { const plats=[...new Set(list.map(p=>p.plat))]; const acc=await rvEnsureAccess(mcp,plats,say,true);   // ask for browser access BEFORE the long run starts
+      const badPl=plats.filter(k=>!(acc[k]&&acc[k].ok));
+      if(badPl.length&&!rvStop){ const code=(acc[badPl[0]]||{}).code; stop=true;
+        if(code==='server_not_connected'){ limitHit='The PC app browser is not reachable — open Reviews in the Aestmo Nexus PC app'; rvStopKind='offline'; }
+        else { limitHit='Browser access for '+badPl.join(', ')+' was not allowed'+(code?' ('+code+')':''); rvStopKind='access'; } } }
+    for(let i=0;i<list.length&&!stop;i++){ const p=list[i]; if(rvStop) break; p.st='reading…'; msg.textContent=`Reading ${(i+1).toLocaleString('en-IN')} of ${list.length.toLocaleString('en-IN')}: ${p.plat} ${p.code}…`; if(Date.now()-lastDraw>1200){ rvDraw(); lastDraw=Date.now(); } rvProgDraw(c,p,false,t0);
+      try{ const good=await rvFetchOne(mcp,p); rlTries=0; connTries=0; accTries=0; consecFail=0; p.st=good?'✓ done':'✓ done — star counts do not add up, check'; c.done++; c.pl[p.plat].done++; if(autoOn){ autoPend.push(p); if(autoPend.length>=autoN){ rvAutoSend(autoPend,++autoNo,false); autoPend=[]; } } }
+      catch(e){ const cd=e&&e.code;
+        const em=String((e&&e.message)||''), soft=cd==='rate_limited'||/limit|budget|quota|too many|exceed|try again/i.test(em);
+        if(soft&&rlTries<150){   // the host only allows a few page reads per window — wait it out and retry the SAME product, so a night-long run keeps going by itself
+          rlTries++; rlWaits++; const wait=Math.min(180,20*Math.pow(1.5,Math.min(rlTries-1,6)))*1000, end=Date.now()+wait; p.st='⏳ waiting for the tool limit';
+          while(Date.now()<end && !rvStop){ const s2=Math.max(0,Math.round((end-Date.now())/1000)); const hrs=(Date.now()-t0)/3600000; const rate=hrs>0.01?Math.round(c.done/hrs):0;
+            say(`Tool limit reached — waiting ${Math.floor(s2/60)}:${String(s2%60).padStart(2,'0')}, then carrying on by itself (pause #${rlWaits}). ${c.done.toLocaleString('en-IN')} of ${list.length.toLocaleString('en-IN')} done`+(rate&&c.done>5?` · about ${rate.toLocaleString('en-IN')} per hour`:'')+'. Keep this window open.'); rvProgDraw(c,p,false,t0); await rvSleep(1000); }
+          if(rvStop) break; i--; continue; }
+        if(soft||/ended/i.test(em)){ p.st=''; limitHit=em||'limit reached'; rvStopKind='limit'; stop=true; break; }
+        const hold=async(secs,why)=>{ const end=Date.now()+secs*1000; p.st='⏳ '+why; while(Date.now()<end&&!rvStop){ const s2=Math.max(0,Math.round((end-Date.now())/1000)); say(`${why} — trying again in ${Math.floor(s2/60)}:${String(s2%60).padStart(2,'0')}. ${c.done.toLocaleString('en-IN')} of ${list.length.toLocaleString('en-IN')} done. Keep this window open.`); rvProgDraw(c,p,false,t0); await rvSleep(1000); } };
+        if(cd==='cancelled'){   // the app asked "allow this website?" and nobody answered / it was dismissed: keep asking, so approving later (even next morning) lets the run carry on by itself
+          if(++accTries<=600){ await hold(45,'Waiting for you to tap Allow in the app (browser access)'); if(rvStop) break; i--; continue; }
+          p.st=''; limitHit='Browser access was never allowed'; rvStopKind='access'; stop=true; break; }
+        if(cd==='not_in_manifest'||cd==='blocked_by_policy'||cd==='approval_required'||cd==='consent_required'){ p.st=''; limitHit='The browser tool is switched off for this page ('+cd+')'; rvStopKind='access'; stop=true; break; }
+        if(cd==='server_not_connected'||/not connected|disconnect|no response|unreachable/i.test(em)){   // the desktop app / browser went away (sleep, restart): keep waiting for it to come back
+          if(++connTries<=240){ await hold(60,'The PC app browser is not reachable (is the computer awake?)'); if(rvStop) break; i--; continue; }
+          p.st=''; limitHit='The PC app browser stayed unreachable for 4 hours'; rvStopKind='offline'; stop=true; break; }
+        failTry[p.code]=(failTry[p.code]||0)+1;
+        if(failTry[p.code]<=2){ await hold(8*failTry[p.code],'Page problem on '+p.code+' ('+(em||'failed').slice(0,40)+')'); if(rvStop) break; i--; continue; }   // temporary page problem: try the same product again
+        p.st='✗ '+(em||'failed'); c.bad++; c.pl[p.plat].bad++; consecFail++;
+        if(consecFail>=6){   // six in a row failing = Flipkart is blocking or the connection is down: cool down 5 minutes instead of burning through the whole list
+          if(++cools<=24){ consecFail=0; await hold(300,'Several products in a row failed — cooling down'); } else { limitHit='Too many failures in a row (the site may be blocking) — try again later'; rvStopKind='blocked'; stop=true; } } }
+      pend.push(p); if(B&&pend.length>=B) await flush();
+      rvProgDraw(c,p,false,t0); run.tick(c); await Promise.resolve();   // no timer here: hidden tabs slow timers to one per minute
+      if(stop) break;
+      if(i===list.length-1 && !secondPass && !rvStop){   // end of the list: one more automatic pass over everything that failed
+        const fails=list.filter(q=>/^✗/.test(q.st||'')); secondPass=true;
+        if(fails.length){ const end=Date.now()+90000; while(Date.now()<end&&!rvStop){ say(`Retrying ${fails.length.toLocaleString('en-IN')} failed product(s) in ${Math.round((end-Date.now())/1000)} s…`); await rvSleep(1000); }
+          if(!rvStop) fails.forEach(q=>{ c.bad--; c.pl[q.plat].bad--; q.st='waiting…'; failTry[q.code]=0; list.push(q); }); } } }
+    if(B) await flush();
+    if(autoOn&&autoPend.length){ rvAutoSend(autoPend,++autoNo,true); autoPend=[]; }
+    list.forEach(p=>{ if(p.st==='waiting…'||p.st==='reading…') p.st=''; });
+    const secs=Math.round((Date.now()-t0)/1000);
+    msg.textContent=limitHit?(rvStopKind==='access'?`Paused: ${limitHit}. Tap “Allow browser access”, tap Allow in the app, then tap Fetch — finished ones are skipped.`:rvStopKind==='offline'?`Paused: ${limitHit}. Then tap Fetch — finished ones are skipped.`:rvStopKind==='blocked'?`Paused: ${limitHit}. Finished ones are skipped when you tap Fetch again.`:`The browser tool hit its limit (“${limitHit}”) after ${c.done.toLocaleString('en-IN')} product(s). Wait a few minutes, then tap Fetch — finished ones are skipped.`):`Read ${c.done.toLocaleString('en-IN')} of ${c.total.toLocaleString('en-IN')}.`+(c.bad?` ${c.bad.toLocaleString('en-IN')} failed — see the list.`:rvStop?' Stopped — tap Fetch to carry on.':' Now export the report.');
+    rvDraw(); rvProgDraw(c,null,true,t0); setTimeout(()=>{ const b=document.getElementById('rvProg'); if(b&&document.getElementById('rvDone').style.display!=='flex') b.style.display='none'; },8000);
+    if(multi||c.bad) rvDonePopup(list,secs,c,limitHit);
+  } finally{ try{ run.end(c,limitHit?'paused':rvStop?'stopped':(c.bad?'finished with failures':'completed'),Math.round((Date.now()-t0)/1000)); }catch(e){} try{ sessionStorage.removeItem('aestmo_rv_run'); }catch(e){} try{ if(wl) wl.release(); }catch(e){} btn.disabled=false; rvDraw(); }
+}
+(function(){
+  const $=id=>document.getElementById(id);
+  rvDraw();
+  $('rvAdd').addEventListener('click',()=>{ rvAdd($('rvCodes').value); $('rvCodes').value=''; });
+  $('rvGo').addEventListener('click',()=>rvExport('pptx'));
+  $('rvPdf').addEventListener('click',()=>rvExport('pdf'));
+  $('rvXls').addEventListener('click',rvExcel);
+  $('rvAllow').addEventListener('click',async()=>{ const b=$('rvAllow'), msg=$('rvMsg'); let mcp=null; try{ mcp=await claude.use('mcp'); }catch(e){}
+    if(!mcp){ msg.textContent='Not needed here — auto-fetch works only in the Aestmo Nexus PC app (version 1.3.3 or newer).'; return; }
+    b.disabled=true; const plats=[...new Set(rvList.map(p=>p.plat))]; if(!plats.length) plats.push('Flipkart','Amazon','Meesho');
+    try{ const r=await rvEnsureAccess(mcp,plats,t=>{ msg.textContent=t; },false);
+      const ok=plats.filter(k=>r[k]&&r[k].ok), no=plats.filter(k=>!(r[k]&&r[k].ok));
+      msg.textContent=(ok.length?'✓ Allowed: '+ok.join(', ')+'. ':'')+(no.length?'✗ Not allowed yet: '+no.map(k=>k+(r[k].code?' ('+r[k].code+')':'')).join(', ')+' — tap the button again and tap Allow in the app.':'You can now tap Fetch and leave it running.'); }
+    finally{ b.disabled=false; } });
+  $('rvFetch').addEventListener('click',()=>rvFetchAll());
+  const clr=(id,label,fn)=>{ const b=$(id); let t=null; b.addEventListener('click',()=>{
+    if(b.disabled) return;
+    if(!t){ b.textContent='Tap again to confirm'; b.style.color='#b42318'; t=setTimeout(()=>{ t=null; b.textContent=label; b.style.color=''; },3500); return; }
+    clearTimeout(t); t=null; b.textContent=label; b.style.color=''; fn(); }); };
+  $('rvAutoOn').addEventListener('change',e=>{ $('rvAutoN').disabled=!e.target.checked; $('rvMsg').textContent=e.target.checked?`Auto-download is ON — an Excel and PowerPoint file are downloaded every ${$('rvAutoN').value||1000} products, and the rest at the end.`:'Auto-download is OFF.'; });
+  $('rvBatchOn').addEventListener('change',e=>{ $('rvBatch').disabled=!e.target.checked; $('rvMsg').textContent=e.target.checked?`Batch save is ON — every ${$('rvBatch').value||100} products are saved while fetching.`:'Batch save is OFF.'; });
+  $('rvWhole').addEventListener('click',rvWholeExcel);
+  $('rvLoadSaved').addEventListener('click',async()=>{ try{ const m=await rvLoadSavedAll(); if(!m.size){ $('rvMsg').textContent='No saved data yet.'; return; } const idx=new Map(rvList.map(x=>[x.plat+'|'+x.code,x])); let add=0; m.forEach((x,k)=>{ if(idx.has(k)) return; const q=rvNew(x.code); Object.assign(q,{plat:x.plat,name:x.name,rating:x.rating,count:x.count,price:x.price,note:x.note,s:x.s,st:'✓ done',say:x.say}); rvList.push(q); add++; }); rvDraw(); $('rvMsg').textContent=`Loaded ${add.toLocaleString('en-IN')} saved products (${m.size.toLocaleString('en-IN')} stored in total).`; }catch(e){ $('rvMsg').textContent='Could not load saved data: '+((e&&e.message)||'error'); } });
+  const rvBusy=()=>$('rvFetch').disabled;
+  const rvClear=(keep,msg)=>{ if(rvBusy()){ $('rvMsg').textContent='Fetch is running — tap Stop first.'; return; } const n=rvList.length; const k=rvList.filter(keep); rvList.length=0; k.forEach(x=>rvList.push(x)); rvPage=0; rvDraw(); $('rvMsg').textContent=msg(n-k.length); };
+  clr('rvDelSaved','Delete saved data',async()=>{ try{ const snap=await db.collection('reviews').get(); const ids=[]; snap.forEach(d=>ids.push(d.id)); for(const id of ids) await db.collection('reviews').doc(id).delete(); $('rvMsg').textContent=`Deleted ${ids.length} saved batch${ids.length===1?'':'es'}.`; }catch(e){ $('rvMsg').textContent='Could not delete: '+((e&&e.message)||'error'); } });
+  clr('rvClrAll','🗑 Clear all',()=>rvClear(()=>false,n=>`Cleared ${n.toLocaleString('en-IN')} product${n===1?'':'s'}.`));
+  clr('rvClrTab','🗑 Clear this tab',()=>rvClear(x=>x.plat!==rvTab,n=>`Cleared ${n.toLocaleString('en-IN')} ${rvTab} product${n===1?'':'s'}.`));
+  clr('rvClrFail','Clear failed',()=>rvClear(x=>!/^✗/.test(x.st||''),n=>`Removed ${n.toLocaleString('en-IN')} failed product${n===1?'':'s'}.`));
+  $('rvDoneClose').addEventListener('click',()=>{ $('rvDone').style.display='none'; $('rvProg').style.display='none'; });
+  $('rvRetry').addEventListener('click',()=>{ const l=$('rvRetry')._list||[]; $('rvDone').style.display='none'; if(l.length) rvFetchAll(l); });
+  $('rvTabs').addEventListener('click',e=>{ const b=e.target.closest('.rvTabBtn'); if(b){ rvTab=b.dataset.plat; rvPage=0; rvDraw(); } });
+  $('rvPager').addEventListener('click',e=>{ const b=e.target.closest('.rvPg'); if(b){ rvPage+=+b.dataset.d; rvDraw(); } });
+  $('rvTpl').addEventListener('click',async()=>{ try{ await loadX(); const ws=XLSX.utils.aoa_to_sheet([['Product Code*'],['ACCH88NC9QABKEGC'],['ACCHBQQVPTZ6XGFE'],['ACCHCKRVYK5QSCYY']]); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Products'); const out=XLSX.write(wb,{bookType:'xlsx',type:'array'}); await savePdfBlob(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Product-codes-template.xlsx'); }catch(e){ $('rvMsg').textContent='Could not make the template: '+e.message; } });
+  $('rvFile').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f) return; try{
+    await loadX(); const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+    const nk=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,''); const hd=(rows[0]||[]).map(nk);
+    const col=(...n)=>hd.findIndex(x=>n.some(y=>x===y||x.startsWith(y)));
+    let ci=col('productcode','code','pid','fsn'); const hasHead=ci>=0||col('productname','rating')>=0; if(ci<0) ci=0;
+    const ni=col('productname','name'), ti=col('totalratings','ratings','count'), ri=col('rating'), pi=col('offerprice','price'), si=[5,4,3,2,1].map(n=>col(n+'star',n+'s',n+'')) ;
+    let added=0, upd=0; const idx=new Map(rvList.map(x=>[x.code,x]));
+    rows.slice(hasHead?1:0).forEach(r=>{ const c=rvCodeOf(r[ci]); if(!/^[A-Za-z0-9]{4,24}$/.test(c)) return;
+      let p=idx.get(c); if(p) upd++; else { p=rvNew(c); rvList.push(p); idx.set(c,p); added++; }
+      if(ni>=0&&r[ni]) p.name=String(r[ni]); if(ti>=0&&r[ti]!=='') p.count=String(rvNum(r[ti])); if(ri>=0&&r[ri]!=='') p.rating=String(r[ri]); if(pi>=0&&r[pi]!=='') p.price=String(r[pi]);
+      si.forEach((k,i)=>{ if(k>=0&&r[k]!=='') p.s[i]=rvNum(r[k]); }); });
+    { const f0=rvList[rvList.length-added]; if(added&&f0) rvTab=f0.plat; } rvDraw(); $('rvMsg').textContent=`Excel read: ${added} product${added===1?'':'s'} added`+(upd?`, ${upd} updated`:'')+'.'; e.target.value='';
+  }catch(err){ $('rvMsg').textContent='Could not read that file: '+((err&&err.message)||'unknown error'); } });
+  const find=e=>{ const row=e.target.closest('[data-id]'); return row&&rvList.find(p=>p.id==row.dataset.id); };
+  $('rvRows').addEventListener('input',e=>{ const p=find(e); if(!p) return;
+    if(e.target.classList.contains('rvF')) p[e.target.dataset.k]=e.target.value;
+    else if(e.target.classList.contains('rvS')){ p.s[+e.target.dataset.i]=rvNum(e.target.value); } });
+  $('rvRows').addEventListener('click',e=>{ const p=find(e); if(!p) return;
+    if(e.target.classList.contains('rvDel')){ rvList.splice(rvList.indexOf(p),1); rvDraw(); }
+    else if(e.target.classList.contains('rvOne')){ rvFetchAll(p); }
+    else if(e.target.classList.contains('rvRead')){
+      const txt=e.target.closest('[data-id]').querySelector('.rvPaste').value.replace(/[1-5]\s*(★|star)s?/gi,' ');
+      const isPct=/%/.test(txt); const nums=(txt.match(/\d[\d,]*/g)||[]).map(rvNum);
+      if(nums.length<5) $('rvMsg').textContent='Need five numbers in order 5★ 4★ 3★ 2★ 1★.';
+      else if(isPct){ const tot=rvNum(p.count); if(!tot) $('rvMsg').textContent='Percentages need the Total ratings number — type it in the Total ratings box first, then tap Read.'; else { p.s=nums.slice(0,5).map(v=>Math.round(v*tot/100)); rvDraw(); } }
+      else { p.s=nums.slice(0,5); rvDraw(); }
+    } });
+})();
 document.getElementById('openMsSync').addEventListener('click',()=>{ document.getElementById('msMsg').textContent=''; document.getElementById('msModal').style.display='flex'; });
 document.getElementById('msClose').addEventListener('click',()=>{ document.getElementById('msModal').style.display='none'; });
 document.getElementById('openBinFinder').addEventListener('click',()=>{ document.getElementById('bfModal').style.display='flex'; document.getElementById('bfMsg').textContent=''; bfRenderSummary(); bfRenderChart(); document.getElementById('bfQ').focus(); });
@@ -6995,6 +7488,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     ['returns','Customer returns','Daily returns and what is outstanding after QC',['Add daily return data (paste or Excel)','QC check: Good / Damaged / Wrong item','Outstanding list by SKU and packet, Excel download'],'tab:returns'],
     ['upload','Upload tools','Bulk create, update stock, shelf mapping',['Create many SKUs at once','Update stock from a file','Map SKUs to bins'],null],
     ['tools','Labels & shelf tools','Label options, stickers, pick lists, bin finder',['Label options and custom sizes','Shelf and shelf-row stickers','Customer labels to bin & sort','Pick list by account','Bin finder & shelf map','Daily Master SKU sync'],null],
+    ['reviews','Reviews','Product-review reports',['Add Flipkart / Amazon / Meesho codes','Fetch all, Fast mode, Batch save','PowerPoint, PDF and Excel export','Whole data Excel, Load saved, Clear buttons'],'tab:reviews'],
     ['help','Help','Ask questions about the app',['Type a question and get an answer','Common questions list'],null],
     ['history','App history','See who changed what in the app',['List of changes by every team member','Filter by person'],null],
     ['dash','Dashboard','Always live',['Stock summary','Lowest-stock SKUs','Data health check'],'always']
@@ -7009,6 +7503,15 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     ['tools','tab:stickprint','Sticker Print tab','','nav button[data-tab="stickprint"]','draft'],
     ['tools','tab:scanpcs','Scan Single Pcs tab','','nav button[data-tab="scanpcs"]','draft'],
     ['tools','tab:arr','Arrival Goods tab','','nav button[data-tab="arr"]'],
+    ['reviews','tab:reviews','Reviews tab','','nav button[data-tab="reviews"]'],
+    ['reviews','rv:fetch','Fetch all','Auto-fetch from codes','#rvFetch'],
+    ['reviews','rv:fast','Fast mode','Flipkart star counts only','label:has(#rvFast)'],
+    ['reviews','rv:batch','Batch save','Save every N products','label:has(#rvBatchOn)'],
+    ['reviews','rv:ppt','PowerPoint export','','#rvGo'],
+    ['reviews','rv:pdf','PDF export','','#rvPdf'],
+    ['reviews','rv:xls','Excel export','','#rvXls'],
+    ['reviews','rv:whole','Whole data Excel','','#rvWhole'],
+    ['reviews','rv:saved','Load / delete saved data','','#rvLoadSaved,#rvDelSaved'],
     ['tools','tab:cancelpk','Cancelled Packets tab','','nav button[data-tab="cancelpk"]','draft'],
     ['upload','up:master','Bulk Create – Master SKUs','','#upSub button[data-utool="master"]'],
     ['upload','up:sync','Daily Inventory Sync','Upload the daily report (Shelf, Sku, Available Quantity)','#upSub button[data-utool="sync"],#upTabs button[data-utool="sync"]'],
@@ -9861,6 +10364,119 @@ $('arDl').addEventListener('click',function(){
  var d=new Date(),name='Arrival_putaway_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+'-'+p2(d.getMinutes())+'.xlsx';
  claude.use('downloads').then(function(dl){if(!dl){msg('Saving files is not available in this view.');return;}dl.save({filename:name,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){msg('Saved <b>'+e(name)+'</b>.',true);},function(){msg('Save was cancelled.');});});});
 // (opened from the Nexus menu like every other tab)
+})();</script>
+<script id="rvhist">(function(){
+var sec=document.getElementById('reviews'); if(!sec) return;
+var card=document.createElement('div'); card.className='panel'; card.id='rvHistCard'; card.style.marginTop='14px';
+card.innerHTML='<div class="ph">History &amp; backup <span class="note" style="margin-left:8px;font-weight:500">every fetched batch is kept here — nothing is lost when you clear the list</span></div><div style="padding:14px 16px">'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" id="rhOpen">Show history</button><button class="btn ghost" id="rhBackup">⬇ Backup everything (file)</button><label class="btn ghost" style="cursor:pointer;margin:0">⬆ Restore from backup file<input type="file" id="rhRestore" accept=".json,application/json" style="display:none"></label></div>'+
+ '<p class="note" id="rhMsg" style="margin:0 0 10px"></p><div id="rhRuns"></div><div id="rhList"></div>'+
+ '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>One product over time</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input type="text" id="rhCode" placeholder="Product code / ID" style="flex:1;min-width:180px"><button class="btn ghost" id="rhFind">Show its history</button></div><div id="rhProd" style="margin-top:8px;overflow:auto"></div></div></div>';
+sec.appendChild(card);
+function $(i){ return document.getElementById(i); }
+function msg(t){ $('rhMsg').textContent=t||''; }
+function esc2(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function dbOk(){ try{ return !!(usingDb&&db); }catch(e){ return false; } }
+function each(snap,fn){ if(snap&&snap.docs&&snap.docs.forEach) snap.docs.forEach(fn); else if(snap&&snap.forEach) snap.forEach(fn); }
+function load(){ if(!dbOk()) return Promise.reject(new Error('History needs the shared database (it is not connected on this device).'));
+  return db.collection('reviews').get().then(function(snap){ var a=[]; each(snap,function(d){ var v=d.data()||{}; a.push({id:d.id,ts:v.ts||0,name:v.name||'',items:JSON.parse(JSON.stringify(v.items||[]))}); }); a.sort(function(x,y){ return y.ts-x.ts; }); return a; }); }
+function dayKey(ts){ var d=new Date(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+var groups=[], runs=[];
+function whoOf(d){ if(d.name) return d.name; for(var i=0;i<runs.length;i++){ var r=runs[i], a=r.ts||0, z=(r.end||r.last||a)+120000; if(d.ts>=a-5000&&d.ts<=z) return r.name||r.by||''; } return ''; }
+function render(docs){ var m={}; docs.forEach(function(d){ var k=dayKey(d.ts); (m[k]=m[k]||{key:k,docs:[],items:[],who:{}}); m[k].docs.push(d); (function(w){ if(w) m[k].who[w]=1; })(whoOf(d)); d.items.forEach(function(x){ m[k].items.push(x); }); });
+  groups=Object.keys(m).sort().reverse().map(function(k){ var g=m[k], seen={}, u=[]; g.items.forEach(function(x){ seen[x.plat+'|'+x.code]=x; }); Object.keys(seen).forEach(function(k2){ u.push(seen[k2]); }); g.uniq=u; return g; });
+  if(!groups.length){ $('rhList').innerHTML='<p class="note">Nothing saved yet. Turn on Batch save (or just run a long fetch — long runs save automatically).</p>'; return; }
+  var tot=0; docs.forEach(function(d){ tot+=d.items.length; });
+  $('rhList').innerHTML='<p class="note" style="margin:0 0 8px">'+docs.length+' saved batch'+(docs.length===1?'':'es')+' · '+tot.toLocaleString('en-IN')+' product records</p>'+groups.map(function(g,i){ return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:6px"><div style="flex:1;min-width:150px"><b>'+esc2(new Date(g.key+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))+'</b><div class="note" style="margin:0">'+g.uniq.length.toLocaleString('en-IN')+' products · '+g.docs.length+' save'+(g.docs.length===1?'':'s')+' · '+(Object.keys(g.who).length?'by <b>'+esc2(Object.keys(g.who).join(', '))+'</b>':'person not recorded')+'</div></div><button class="btn ghost" data-rx="'+i+'">Excel</button><button class="btn ghost" data-rl="'+i+'">Load into list</button></div>'; }).join('');
+  $('rhList').querySelectorAll('[data-rx]').forEach(function(b){ b.onclick=function(){ excel(groups[+b.dataset.rx]); }; });
+  $('rhList').querySelectorAll('[data-rl]').forEach(function(b){ b.onclick=function(){ intoList(groups[+b.dataset.rl]); }; }); }
+function excel(g){ msg('Building Excel…'); loadX().then(function(){
+  var head=['Product Code*','Product Name','Platform','Rating','Total Ratings','Offer Price','5 Star','4 Star','3 Star','2 Star','1 Star','Share of 5 Star %','Share of 4 Star %','Share of 3 Star %','Share of 2 Star %','Share of 1 Star %','1 + 2 Star %','Link','What to change','Trust score','Grade','Adjusted rating','Red flags'];
+  var mk=function(p){ var q=Object.assign({id:0},p), s=rvStats(q), pc=function(i){ return s.t?Math.round(q.s[i]/s.t*1000)/10:''; }; return [q.code,q.name,q.plat,s.r||'',s.c||'',rvNum(q.price)||'',q.s[0],q.s[1],q.s[2],q.s[3],q.s[4],pc(0),pc(1),pc(2),pc(3),pc(4),s.t?Math.round(s.neg*10)/10:'',rvLink(q),rvAdvice(q).map(function(a,i){ return (i+1)+'. '+a; }).join('\n')].concat(rvTrustCols(q)); };
+  var wb=XLSX.utils.book_new(), add=function(n,l){ if(!l.length) return; XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([head].concat(l.map(mk))),n); };
+  add('All products',g.uniq); ['Flipkart','Amazon','Meesho'].forEach(function(k){ add(k,g.uniq.filter(function(x){ return x.plat===k; })); });
+  return savePdfBlob(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Aestmo-reviews-'+g.key+'-'+g.uniq.length+'-products.xlsx'); }).then(function(r){ msg(r==='declined'?'Save cancelled.':'Excel ready — '+g.uniq.length.toLocaleString('en-IN')+' products from '+g.key+'.'); },function(e){ msg('Could not build the Excel: '+((e&&e.message)||'error')); }); }
+function intoList(g){ var idx={}; rvList.forEach(function(x){ idx[x.plat+'|'+x.code]=x; }); var add=0,upd=0;
+  g.uniq.forEach(function(x){ var k=x.plat+'|'+x.code, p=idx[k]; if(p) upd++; else { p=rvNew(x.code); rvList.push(p); add++; } Object.assign(p,x,{id:p.id,st:'✓ loaded from '+g.key}); });
+  try{ rvDraw(); }catch(e){} msg('Loaded '+g.uniq.length.toLocaleString('en-IN')+' products from '+g.key+' into the list ('+add+' new, '+upd+' updated).'); }
+function dur(sec){ sec=Math.round(sec||0); if(sec>=3600) return Math.floor(sec/3600)+' h '+Math.round(sec%3600/60)+' min'; if(sec>=60) return Math.round(sec/60)+' min'; return sec+' s'; }
+function loadRuns(){ if(!dbOk()) return Promise.resolve(); return db.collection('reviewruns').get().then(function(snap){ var a=[]; each(snap,function(d){ var v=d.data()||{}; v.id=v.id||d.id; a.push(v); }); a.sort(function(x,y){ return (y.ts||0)-(x.ts||0); }); runs=a.slice(0,200); renderRuns(); }); }
+function renderRuns(){ var box=$('rhRuns'); if(!runs.length){ box.innerHTML='<p class="note">No fetch runs recorded yet. From now on every Fetch is listed here with who started it. Earlier saves are shown below (the person was not recorded for those).</p>'; return; }
+  box.innerHTML='<div style="font-weight:700;margin:2px 0 6px">Fetch runs — who ran what</div><div style="overflow:auto"><table class="rt"><thead><tr><th>Started</th><th>By</th><th>Products</th><th>Done</th><th>Failed</th><th>Time</th><th>Result</th><th></th></tr></thead><tbody>'+runs.map(function(r,i){ var st=r.status||''; if(st==='running'&&Date.now()-(r.last||0)>15*60000) st='interrupted (page closed or computer slept)'; var o=r.opts||{}; var tags=[o.fast?'Fast':'',o.np?'name+price':'',o.auto?'auto-download':''].filter(Boolean).join(', ');
+    return '<tr><td>'+esc2(new Date(r.ts||0).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</td><td>'+esc2(r.name||r.by||'')+'</td><td>'+(+r.total||0).toLocaleString('en-IN')+'</td><td>'+(+r.done||0).toLocaleString('en-IN')+'</td><td>'+(+r.bad||0).toLocaleString('en-IN')+'</td><td>'+esc2(r.secs?dur(r.secs):(r.status==='running'?dur(((r.last||0)-(r.ts||0))/1000):''))+'</td><td>'+esc2(st)+(tags?'<div class="note" style="margin:0">'+esc2(tags)+'</div>':'')+'</td><td>'+(r.codes?'<button class="btn ghost" data-rr="'+i+'" style="padding:4px 10px">Reload list</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+  box.querySelectorAll('[data-rr]').forEach(function(b){ b.onclick=function(){ var r=runs[+b.dataset.rr], codes=String(r.codes||'').split(' ').filter(Boolean), idx={}; rvList.forEach(function(x){ idx[x.code]=1; }); var add=0; codes.forEach(function(c){ if(!idx[c]){ rvList.push(rvNew(c)); add++; } }); try{ rvDraw(); }catch(e){} msg('Reloaded the list of that run: '+codes.length.toLocaleString('en-IN')+' product codes ('+add+' were not in the list yet). Tap Fetch to run it again — finished ones are skipped.'); }; }); }
+$('rhOpen').onclick=function(){ msg('Loading…'); Promise.all([loadRuns().catch(function(){}),load()]).then(function(r){ render(r[1]); msg(''); },function(e){ msg(e.message||'Could not load history.'); }); };
+$('rhBackup').onclick=function(){ msg('Collecting every saved batch…'); load().then(function(d){ if(!d.length){ msg('Nothing saved yet — nothing to back up.'); return; }
+  var n=0; d.forEach(function(x){ n+=x.items.length; }); var blob=new Blob([JSON.stringify({app:'aestmo-reviews-backup',v:1,exported:Date.now(),docs:d})],{type:'application/json'});
+  return savePdfBlob(blob,'Aestmo-reviews-backup-'+dayKey(Date.now())+'-'+n+'-records.json').then(function(r){ msg(r==='declined'?'Save cancelled.':'Backup saved — '+d.length+' batches, '+n.toLocaleString('en-IN')+' product records.'); }); },function(e){ msg(e.message||'Backup failed.'); }); };
+$('rhRestore').onchange=function(e){ var f=e.target.files[0]; e.target.value=''; if(!f) return; var rd=new FileReader(); rd.onload=function(){ var j; try{ j=JSON.parse(String(rd.result)); }catch(x){ msg('That file is not a valid backup.'); return; }
+  if(!j||j.app!=='aestmo-reviews-backup'||!Array.isArray(j.docs)){ msg('That file is not an Aestmo reviews backup.'); return; }
+  if(!dbOk()){ msg('Restore needs the shared database.'); return; }
+  msg('Restoring…'); db.collection('reviews').get().then(function(snap){ var have={}; each(snap,function(d){ have[d.id]=1; }); var todo=j.docs.filter(function(d){ return d&&d.id&&Array.isArray(d.items)&&!have[d.id]; }); var done=0, recs=0;
+    return todo.reduce(function(p,d){ return p.then(function(){ return db.collection('reviews').doc(String(d.id)).set({ts:d.ts||Date.now(),n:d.items.length,items:d.items}).then(function(){ done++; recs+=d.items.length; if(done%10===0) msg('Restoring… '+done+' / '+todo.length); }); }); },Promise.resolve()).then(function(){ msg('Restored '+done+' batch'+(done===1?'':'es')+' ('+recs.toLocaleString('en-IN')+' records). '+(j.docs.length-todo.length)+' were already here and left as they are.'); load().then(render,function(){}); }); }).catch(function(x){ msg('Restore failed: '+((x&&x.message)||'error')); }); }; rd.readAsText(f); };
+$('rhFind').onclick=function(){ var c=$('rhCode').value.trim().toLowerCase(); if(!c){ msg('Type a product code first.'); return; } msg('Looking…');
+  Promise.all([loadRuns().catch(function(){}),load()]).then(function(rr){ var docs=rr[1]; var rows=[]; docs.forEach(function(d){ d.items.forEach(function(x){ if(String(x.code).toLowerCase()===c) rows.push({ts:d.ts,x:x,by:whoOf(d)}); }); }); rows.sort(function(a,b){ return a.ts-b.ts; });
+    if(!rows.length){ $('rhProd').innerHTML=''; msg('No saved history for “'+c+'”.'); return; }
+    var prev=null; var h='<table class="rt"><thead><tr><th>Date</th><th>Rating</th><th>Total ratings</th><th>Price</th><th>5★</th><th>4★</th><th>3★</th><th>2★</th><th>1★</th><th>1+2★ %</th><th>Change</th><th>Fetched by</th></tr></thead><tbody>';
+    rows.forEach(function(r){ var s=r.x.s||[0,0,0,0,0], t=s.reduce(function(a,b){ return a+(+b||0); },0), neg=t?Math.round((+s[3]+ +s[4])/t*1000)/10:''; var chg=''; if(prev){ var dr=(parseFloat(r.x.rating)||0)-(parseFloat(prev.rating)||0), dn=(+r.x.count||t)-(+prev.count||0); chg=(dr?(dr>0?'▲ ':'▼ ')+Math.abs(dr).toFixed(1)+' rating · ':'')+(dn>=0?'+':'')+dn.toLocaleString('en-IN')+' ratings'; }
+      h+='<tr><td>'+esc2(new Date(r.ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</td><td>'+esc2(r.x.rating)+'</td><td>'+esc2(r.x.count||t)+'</td><td>'+esc2(r.x.price)+'</td>'+s.map(function(v){ return '<td>'+esc2(v)+'</td>'; }).join('')+'<td>'+esc2(neg)+'</td><td>'+esc2(chg)+'</td><td>'+esc2(r.by||'—')+'</td></tr>'; prev=r.x; });
+    $('rhProd').innerHTML=h+'</tbody></table>'; msg(rows.length+' saved reading'+(rows.length===1?'':'s')+' for “'+c+'”.'); },function(e){ msg(e.message||'Could not load.'); }); };
+})();</script>
+<script id="rvtrust">(function(){
+var sec=document.getElementById('reviews'); if(!sec) return;
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+window.rvTrust=function(p){
+  var s=(p&&p.s||[]).map(function(v){ return +v||0; }); var n=s.reduce(function(a,b){ return a+b; },0);
+  if(n<1) return {ok:false,score:'',grade:'',adj:'',conf:'',flags:['No star counts yet — fetch the product first']};
+  var f=s.map(function(v){ return v/n*100; }), s5=f[0], s4=f[1], s3=f[2], s2=f[3], s1=f[4];
+  var mean=(s[0]*5+s[1]*4+s[2]*3+s[3]*2+s[4])/n, flags=[], pen=0;
+  function add(pts,t){ pen+=pts; flags.push(t); }
+  if(n>=30){
+    if(s5>=90) add(30,Math.round(s5)+'% of all ratings are 5★ — almost no genuine product reaches this');
+    else if(s5>=82) add(18,Math.round(s5)+'% of ratings are 5★ — unusually high');
+    if(s5>=65&&s4<s5*0.14) add(20,'Very few 4★ ('+s4.toFixed(1)+'%) next to 5★ ('+s5.toFixed(0)+'%) — real reviews usually spread across 4★ and 5★');
+    if(n>=50&&s5>=70&&(s2+s3)<4) add(8,'Almost no 2★/3★ ratings ('+(s2+s3).toFixed(1)+'%)');
+    if(s1>=12&&s5>=55&&(s2+s3+s4)<18) add(14,'Polarised: lots of 5★ ('+s5.toFixed(0)+'%) and 1★ ('+s1.toFixed(0)+'%) with little in between — possible bought positives or a review battle');
+  }
+  if(n>=50&&mean>=4.8) add(12,'Average of '+mean.toFixed(2)+' is above 4.8');
+  if(n<20&&mean>=4.6) add(15,'Only '+n+' ratings but a near-perfect average');
+  var shown=parseFloat(p.rating); if(shown&&Math.abs(shown-mean)>0.25) add(8,'Shown rating '+shown.toFixed(1)+' differs from the star counts ('+mean.toFixed(2)+') — recheck the numbers');
+  var score=clamp(100-pen,5,98), grade=score>=85?'A':score>=70?'B':score>=55?'C':score>=40?'D':'F';
+  var exp5=Math.max(0,2.5*s[1]+0.5*s[2]), excess=Math.max(0,s[0]-exp5), k=Math.min(1,pen/35)*0.95, rem=excess*k;
+  var adj=(n-rem)>0?(s[0]*5+s[1]*4+s[2]*3+s[3]*2+s[4]-rem*5)/(n-rem):mean; adj=Math.round(adj*10)/10;
+  var conf=n<30?'Low (very few ratings)':n<200?'Medium':'High';
+  if(!flags.length) flags.push('No red flags in the star pattern');
+  return {ok:true,score:Math.round(score),grade:grade,adj:adj,conf:conf,flags:flags,mean:Math.round(mean*100)/100,n:n,f:f,removed:Math.round(rem)};
+};
+window.rvTrustCols=function(p){ var t=window.rvTrust(p); return [t.score,t.grade,t.adj,t.flags.join(' | ')]; };
+var card=document.createElement('div'); card.className='panel'; card.id='rvTrustCard'; card.style.marginTop='14px';
+card.innerHTML='<div class="ph">Review trust check <span class="note" style="margin-left:8px;font-weight:500">bulk — like a fake-review checker, for every product at once</span></div><div style="padding:14px 16px">'+
+ '<p class="note" style="margin:0 0 10px">Gives each product a <b>trust score</b>, a letter grade, an <b>adjusted rating</b> and the <b>red flags</b>, from the star counts you already fetched (no extra page reads, so 10,000 products take seconds).</p>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><div><div class="note" style="margin:0 0 3px">Check</div><select id="rtSrc"><option value="list">Products in the list</option><option value="saved">All saved data (every fetched product)</option></select></div>'+
+ '<div><div class="note" style="margin:0 0 3px">Platform</div><select id="rtPl"><option value="">All</option><option>Flipkart</option><option>Amazon</option><option>Meesho</option></select></div>'+
+ '<div><div class="note" style="margin:0 0 3px">Show</div><select id="rtFilter"><option value="all">Everything</option><option value="bad">Suspicious only (D / F)</option><option value="warn">Needs a look (C, D, F)</option></select></div>'+
+ '<button class="btn" id="rtGo">Check trust</button><button class="btn ghost" id="rtXl" disabled>⬇ Excel</button></div>'+
+ '<p class="note" id="rtMsg" style="margin:10px 0 0"></p><div id="rtSum" style="margin-top:8px"></div><div id="rtTbl" style="margin-top:8px;overflow:auto"></div>'+
+ '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">How this is worked out — and what it cannot tell you</summary><div class="note" style="margin-top:6px">It looks only at the <b>shape of the star counts</b>: too many 5★, almost no 4★ next to the 5★, nothing between 5★ and 1★, a near-perfect average on few ratings, or a shown rating that does not match the counts. Each flag lowers the trust score from 100. The <b>adjusted rating</b> removes the estimated surplus of 5★ ratings, scaled by how many flags fired. It is an <b>estimate, not proof</b>: it cannot read individual reviews, dates or buyer badges, so a good product with a genuinely great launch can score lower and a careful fake campaign can score higher. Treat D/F as “look at this one”, not as a verdict. Confidence is Low below 30 ratings.</div></details></div>';
+sec.appendChild(card);
+function $(i){ return document.getElementById(i); }
+function esc2(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+var rows=[], shown=[];
+function gather(){ var src=$('rtSrc').value, pl=$('rtPl').value;
+  if(src==='saved') return rvLoadSavedAll().then(function(m){ var a=[]; m.forEach(function(v){ a.push(v); }); rvList.forEach(function(p){ if(rvTotal(p)>0) a.push(rvPack(p)); }); var seen={}, out=[]; a.forEach(function(x){ seen[x.plat+'|'+x.code]=x; }); Object.keys(seen).forEach(function(k){ out.push(seen[k]); }); return out.filter(function(x){ return !pl||x.plat===pl; }); });
+  return Promise.resolve(rvList.filter(function(p){ return (!pl||p.plat===pl); }).map(function(p){ return rvPack(p); })); }
+function draw(){ var fl=$('rtFilter').value; shown=rows.filter(function(r){ return fl==='all'||(fl==='bad'&&(r.t.grade==='D'||r.t.grade==='F'))||(fl==='warn'&&'CDF'.indexOf(r.t.grade)>-1); });
+  var cnt={A:0,B:0,C:0,D:0,F:0,none:0}; rows.forEach(function(r){ cnt[r.t.ok?r.t.grade:'none']++; });
+  var col={A:'#16a34a',B:'#65a30d',C:'#d97706',D:'#ea580c',F:'#dc2626'};
+  $('rtSum').innerHTML=['A','B','C','D','F'].map(function(g){ return '<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-weight:700"><span style="color:'+col[g]+'">'+g+'</span> '+cnt[g].toLocaleString('en-IN')+'</span>'; }).join('')+(cnt.none?'<span class="note">'+cnt.none+' without star counts</span>':'');
+  var top=shown.slice(0,200);
+  $('rtTbl').innerHTML=shown.length?'<table class="rt"><thead><tr><th>Product</th><th>Platform</th><th>Shown ★</th><th>Ratings</th><th>Trust</th><th>Grade</th><th>Adjusted ★</th><th>Red flags</th></tr></thead><tbody>'+top.map(function(r){ var t=r.t; return '<tr><td><b>'+esc2(r.x.code)+'</b><div class="note" style="margin:0">'+esc2(String(r.x.name||'').slice(0,60))+'</div></td><td>'+esc2(r.x.plat)+'</td><td>'+esc2(r.x.rating||(t.ok?t.mean:''))+'</td><td>'+(t.ok?t.n.toLocaleString('en-IN'):'')+'</td><td><b>'+esc2(t.score)+'</b></td><td><b style="color:'+(col[t.grade]||'inherit')+'">'+esc2(t.grade)+'</b></td><td>'+esc2(t.adj)+'</td><td style="min-width:260px">'+t.flags.map(esc2).join('<br>')+'</td></tr>'; }).join('')+'</tbody></table>'+(shown.length>200?'<p class="note">Showing the 200 lowest scores of '+shown.length.toLocaleString('en-IN')+' — the Excel has all of them.</p>':''):'<p class="note">Nothing matches this filter.</p>'; }
+$('rtFilter').onchange=draw;
+$('rtGo').onclick=function(){ var b=this; b.disabled=true; $('rtMsg').textContent='Checking…'; gather().then(function(list){ rows=list.map(function(x){ return {x:x,t:rvTrust(x)}; }); rows.sort(function(a,b){ return (a.t.ok?a.t.score:999)-(b.t.ok?b.t.score:999); }); $('rtMsg').textContent=rows.length.toLocaleString('en-IN')+' products checked.'; $('rtXl').disabled=!rows.length; draw(); },function(e){ $('rtMsg').textContent='Could not read the data: '+((e&&e.message)||'error'); }).then(function(){ b.disabled=false; }); };
+$('rtXl').onclick=function(){ if(!rows.length) return; $('rtMsg').textContent='Building Excel…'; loadX().then(function(){ var head=['Product Code*','Product Name','Platform','Shown rating','Computed average','Total ratings','5 Star','4 Star','3 Star','2 Star','1 Star','5 Star %','4 Star %','3 Star %','2 Star %','1 Star %','Trust score','Grade','Confidence','Adjusted rating','Red flags','Link'];
+  var data=rows.map(function(r){ var x=r.x, t=r.t, q=Object.assign({id:0},x); return [x.code,x.name,x.plat,x.rating||'',t.ok?t.mean:'',t.ok?t.n:'',x.s[0],x.s[1],x.s[2],x.s[3],x.s[4]].concat(t.ok?t.f.map(function(v){ return Math.round(v*10)/10; }):['','','','','']).concat([t.score,t.grade,t.conf,t.adj,t.flags.join(' | '),rvLink(q)]); });
+  var wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet([head].concat(data)); ws['!cols']=[{wch:20},{wch:46},{wch:10},{wch:9},{wch:10},{wch:10},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:8},{wch:9},{wch:7},{wch:18},{wch:10},{wch:90},{wch:40}]; XLSX.utils.book_append_sheet(wb,ws,'Trust check');
+  return savePdfBlob(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Aestmo-review-trust-check-'+rows.length+'-products-'+new Date().toISOString().slice(0,10)+'.xlsx'); }).then(function(r){ $('rtMsg').textContent=r==='declined'?'Save cancelled.':'Excel ready — '+rows.length.toLocaleString('en-IN')+' products.'; },function(e){ $('rtMsg').textContent='Could not build the Excel: '+((e&&e.message)||'error'); }); };
 })();</script>
 <style id="mobapp">
 /* ---- phone app look: follows the app theme (card, ink, line, accent), animated ---- */

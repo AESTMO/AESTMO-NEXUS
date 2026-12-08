@@ -275,7 +275,14 @@
 
   window.claude = window.claude || {};
   var READY = WEB ? new Promise(function (r) { CL.resolveReady = r; }) : Promise.resolve();
-  window.claude.use = function (name) { return name === 'db' ? READY.then(function () { return DB; }) : Promise.resolve(name === 'user' ? USER : name === 'downloads' ? DL : null); };
+  // PC app only: the Reviews "Fetch all" reads product pages through the app's own browser window (same two calls the Claude app offers)
+  var MCP = (N.rvNav && N.rvText) ? { callTool: function (server, tool, args) {
+    args = args || {}; var tab = args.tabId == null ? 0 : args.tabId;
+    if (tool === 'navigate') return N.rvNav(tab, String(args.url || '')).then(function (r) { if (r && r.error) throw new Error(r.error); return { content: [{ type: 'text', text: 'ok' }] }; });
+    if (tool === 'get_page_text') return N.rvText(tab, args.max_chars || 9000).then(function (t) { return { content: [{ type: 'text', text: String(t || '') }] }; });
+    return Promise.reject(new Error('not available'));
+  } } : null;
+  window.claude.use = function (name) { return name === 'db' ? READY.then(function () { return DB; }) : Promise.resolve(name === 'user' ? USER : name === 'downloads' ? DL : name === 'mcp' ? MCP : null); };
   // ---- import a "Full backup" file taken in the online Nexus ----
   async function importBackup(file) {
     var buf = await file.arrayBuffer(), txt;
