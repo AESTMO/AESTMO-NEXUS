@@ -311,21 +311,28 @@
     stop(); left = 300;
     timer = setInterval(function () { left--; label(); if (left <= 0) { stop(); N.updRestart(); } }, 1000); label();
   }
+  var open = false, build = '';
   function ask() {
-    var ov = css(document.createElement('div'), 'position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif');
-    var bx = css(document.createElement('div'), 'background:#fff;color:#111;border-radius:16px;padding:22px;max-width:380px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.4)');
-    bx.innerHTML = '<div style="font:800 17px Inter,system-ui">🔄 New update is ready</div><div style="margin:8px 0 14px;font:500 13px/1.45 Inter,system-ui;color:#444">The app will restart to install it. Anything not downloaded / saved yet will be lost, so finish your work first.</div>';
-    function mk(t, bg, fg, fn) { var b = css(document.createElement('button'), 'display:block;width:100%;margin-top:8px;border:0;border-radius:10px;padding:11px;font:800 14px Inter,system-ui;cursor:pointer;background:' + bg + ';color:' + fg); b.type = 'button'; b.textContent = t; b.onclick = function () { ov.remove(); fn(); }; bx.appendChild(b); }
-    mk('Update now', '#16a34a', '#fff', function () { stop(); N.updRestart(); });
-    mk(timer ? 'Restart the 5 minute timer' : 'Update after 5 minutes', '#f97316', '#fff', later);
-    if (timer) mk('Cancel the timer', '#e5e7eb', '#111', function () { stop(); label(); });
-    else mk('Not now (update on next start)', '#e5e7eb', '#111', function () {});
+    if (open) return; open = true;
+    var ov = css(document.createElement('div'), 'position:fixed;inset:0;z-index:2147483001;background:rgba(4,8,16,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif');
+    var bx = css(document.createElement('div'), 'background:#151b28;color:#fff;border:1px solid rgba(255,138,31,.55);border-radius:26px;padding:38px 40px 34px;max-width:560px;width:92%;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.6)');
+    bx.innerHTML = '<div style="width:68px;height:68px;border-radius:18px;background:#fff;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(0,0,0,.45)"><div class="logo-emb" style="width:54px;height:54px"></div></div>'
+      + '<div style="font:800 32px/1.15 Inter,system-ui;letter-spacing:-.01em">Update' + (build ? ' ' + build : '') + ' is ready</div>'
+      + '<div style="margin-top:10px;font:700 16px Inter,system-ui;color:#ffa32b">A newer Aestmo Nexus is downloaded</div>'
+      + '<div style="margin:14px auto 22px;max-width:440px;font:500 14.5px/1.5 Inter,system-ui;color:#aab3c5">Installing takes a few seconds. The app closes and opens again by itself. Your saved data is kept &mdash; finish anything not saved or downloaded yet first.</div>';
+    function mk(t, st, fn) { var b = css(document.createElement('button'), 'display:block;width:100%;margin-top:10px;border-radius:14px;padding:18px;font:800 18px Inter,system-ui;cursor:pointer;' + st); b.type = 'button'; b.textContent = t; b.onclick = function () { open = false; ov.remove(); fn(); }; bx.appendChild(b); }
+    var ghost = 'background:transparent;color:#fff;border:1px solid #34405a;font-weight:700;font-size:16.5px;padding:15px';
+    mk('Install now', 'border:0;background:linear-gradient(90deg,#ffa726,#ff5a12);color:#1a0d00', function () { stop(); N.updRestart(); });
+    mk(timer ? 'Restart the 5 minute timer' : 'Install after 5 minutes', ghost, later);
+    if (timer) mk('Cancel the timer', ghost, function () { stop(); label(); });
+    else mk('Later, when I close the app', ghost, function () {});
     ov.appendChild(bx); document.body.appendChild(ov);
   }
   function show() {
     if (bar) return;
     bar = css(document.createElement('button'), 'position:fixed;right:14px;bottom:14px;z-index:2147483000;background:#16a34a;color:#fff;border:0;border-radius:12px;padding:10px 14px;font:800 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.3)');
     bar.id = 'nxUpd'; bar.type = 'button'; bar.onclick = ask; document.body.appendChild(bar); label();
+    try { N.updState().then(function (st) { ask(); }, ask); } catch (e) { ask(); }   // show the big pop-up by itself, once
   }
   N.onUpdateReady(show);
   var go = function () { N.updState().then(function (s) { if (s && s.ready) show(); }); };
