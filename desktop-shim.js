@@ -134,7 +134,7 @@
         };
         var onErr = function (e) { setStatus('off', (e && e.code) || 'error'); };
         var openReady = function () { CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); };
-        if (F.query && F.where) {
+        if (WEB && F.query && F.where) {   // PC app keeps the single listener: its cache resumes instantly and it has its own saved copy
           // Fast start: load the working data first, then the big history/log collections in the background.
           var DEF = ['activity', 'ledger', 'printhist', 'saleslog', 'workreports'];
           var R = [[null, 'activity/']]; for (var k = 0; k < DEF.length; k++) R.push([DEF[k] + '0', k + 1 < DEF.length ? DEF[k + 1] + '/' : null]);
