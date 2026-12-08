@@ -11925,8 +11925,11 @@ var HV='',HVSEL={};
 function hvFind(){return HIST.filter(function(x){return x.id===HV;})[0];}
 function hSave(r,nl){var ad=0,rm=0;nl.forEach(function(l){if(l[3]==='ADD')ad+=l[1];else rm+=l[1];});var rec=JSON.parse(JSON.stringify(r));rec.lines=nl;rec.n=nl.length;rec.add=ad;rec.rem=rm;rec.edited=Date.now();var d=dbx();
  HIST=HIST.map(function(x){return x.id===rec.id?rec:x;});
- if(d){try{var p=d.doc('scanhist/'+rec.id).set(rec);if(p&&p.catch)p.catch(function(){});}catch(x){}}else{try{localStorage.setItem(HK2,JSON.stringify(HIST.slice(-60)));}catch(x){}}
- HVSEL={};histDraw();}
+ var bad=function(){try{alert('NOT SAVED: the change to "'+rec.file+'" could not be saved. Check the internet / the cloud badge and delete again.');}catch(x){}};
+ if(d){try{var p=d.doc('scanhist/'+rec.id).set(rec);if(p&&p.catch)p.catch(bad);
+   // read it back after a moment: if the saved copy still has the old lines, say so instead of silently showing the edit
+   setTimeout(function(){try{d.doc('scanhist/'+rec.id).get().then(function(sn){var v=sn&&sn.exists&&sn.data();if(!v||(v.lines||[]).length!==nl.length)bad();}).catch(function(){});}catch(x){}},2500);}catch(x){bad();}}else{try{localStorage.setItem(HK2,JSON.stringify(HIST.slice(-60)));}catch(x){}}
+ HVSEL={};histDraw();try{msg('Saved: <b>'+e(rec.file)+'</b> now has '+nl.length+' lines ('+ad+' pcs). Press \u2B07 Again for the updated Excel.',true);}catch(x){}}
 function hvOpen(){var r=hvFind(),box=$('scHView');if(!r){box.innerHTML='';return;}
  box.innerHTML='<div style="margin-top:14px;padding:14px;border:2px solid #93c5fd;border-radius:12px"><div class="sx-row" style="align-items:center"><h3 style="margin:0;font-size:16px;flex:1">'+e(r.file)+' &mdash; edit saved batch</h3><button class="btn ghost" id="scHVx" type="button">Close</button></div><p class="note" style="margin:6px 0">Delete entries here, then press &#11015; Again in the table above to get the updated Excel.</p><input type="text" id="scHVq" autocomplete="off" placeholder="Search SKU or bin in this batch…" style="width:100%;font-size:16px;padding:12px"><div id="scHVb"></div><div style="overflow-x:auto;margin-top:8px"><table class="sx-t" id="scHVt"></table></div></div>';hvTable();}
 function hvMatch(l,q){return !q||String(l[0]).toLowerCase().indexOf(q)>=0||String(l[2]).toLowerCase().indexOf(q)>=0;}
