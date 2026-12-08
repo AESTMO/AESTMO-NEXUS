@@ -1,0 +1,17 @@
+name: Publish PC installer
+on:
+  push:
+    branches: [pc-installer]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-latest
+          target_commitish: main
+          name: Aestmo Nexus PC app (Windows)
+          files: Aestmo-Nexus-Setup.exe
