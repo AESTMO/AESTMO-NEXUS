@@ -21,6 +21,29 @@
   }
   if (/AestmoNexusApp/.test(navigator.userAgent)) { try { document.documentElement.classList.add('nxapp'); } catch (e) {} }
   function appReady() { try { if (window.AestmoApp && AestmoApp.ready) AestmoApp.ready(); } catch (e) {} }
+  // phone app: the screens update by themselves like the web; when the installed app itself is older than the newest one, offer the new APK
+  function appUpdateCheck() {
+    try {
+      if (!window.AestmoApp) return;
+      var cur = 2; try { cur = AestmoApp.version ? +AestmoApp.version() : (AestmoApp.ready ? 3 : 2); } catch (e) {}
+      fetch('app-version.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) {
+        if (!v || !(+v.code > cur) || !v.url || document.getElementById('nxAppUpd')) return;
+        var skip = 0; try { skip = +(sessionStorage.getItem('nxAppUpdLater') || 0); } catch (e) {} if (skip) return;
+        var ov = document.createElement('div'); ov.id = 'nxAppUpd';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483002;background:rgba(4,8,16,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px;font-family:Inter,system-ui,sans-serif';
+        ov.innerHTML = '<div style="background:#151b28;color:#fff;border:1px solid rgba(74,144,226,.6);border-radius:26px;padding:30px 22px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.6)">'
+          + '<div style="width:64px;height:64px;border-radius:18px;background:#fff;margin:0 auto 16px;display:flex;align-items:center;justify-content:center"><div class="logo-emb" style="width:50px;height:50px"></div></div>'
+          + '<div style="font:800 24px/1.2 Inter,system-ui">App update is ready</div>'
+          + '<div style="margin:10px 0 18px;font:500 14px/1.5 Inter,system-ui;color:#aab3c5">A newer Aestmo Nexus app is available. Download it and tap the file to install. Your login and data stay.</div>'
+          + '<a id="nxAppUpdGo" href="' + String(v.url).replace(/"/g, '') + '" style="display:block;border-radius:14px;padding:16px;font:800 17px Inter,system-ui;text-decoration:none;color:#fff;background:linear-gradient(120deg,#3b82d6,#2a6fb8 55%,#1c4f8a)">Download update</a>'
+          + '<button id="nxAppUpdNo" type="button" style="display:block;width:100%;margin-top:10px;border-radius:14px;padding:14px;font:700 15px Inter,system-ui;background:transparent;color:#fff;border:1px solid #34405a">Later</button></div>';
+        document.body.appendChild(ov);
+        document.getElementById('nxAppUpdNo').onclick = function () { try { sessionStorage.setItem('nxAppUpdLater', '1'); } catch (e) {} ov.remove(); };
+        document.getElementById('nxAppUpdGo').onclick = function () { setTimeout(function () { ov.remove(); }, 400); };
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  if (window.AestmoApp) { setTimeout(appUpdateCheck, 9000); setInterval(appUpdateCheck, 6 * 60 * 60 * 1000); }
   if (window.AestmoApp) {
     try { if (AestmoApp.print) window.print = function () { AestmoApp.print(); }; } catch (e) {}
     // any "download" link made by the page (blob / data address) is saved through the app as well
