@@ -7819,7 +7819,7 @@ function curAcc(){ return document.documentElement.getAttribute('data-accent')||
 function markSw(){ document.querySelectorAll('#userChip .sw').forEach(function(b){ b.classList.toggle('on',b.dataset.k===curAcc()); }); }
 window.nxActions=window.nxActions||{}; window.nxActions.accent=setAcc;
 // sidebar header
-function navTop(){ var nav=document.querySelector('nav'); if(!nav||nav.querySelector('.navtop')) return; var d=document.createElement('div'); d.className='navtop'; d.innerHTML='<div class="lt"><div class="logo-emb" role="img" aria-label="Aestmo"></div></div><div class="tx"><b>Aestmo Nexus</b><span>Inventory &amp; operations</span></div>'; nav.insertBefore(d,nav.firstChild);
+function navTop(){ var nav=document.querySelector('nav'); if(!nav||nav.querySelector('.navtop')) return; var d=document.createElement('div'); d.className='navtop'; d.innerHTML='<div class="lt"><div class="logo-emb" role="img" aria-label="Aestmo"></div></div><div class="tx"><b>Aestmo Nexus</b></div>'; nav.insertBefore(d,nav.firstChild);
   [['dash','Home'],['inv','Operations'],['reorder','Planning'],['upload','Tools'],['apphist','Support']].forEach(function(p){ var b=p[0]==='apphist'?$('openHistory'):nav.querySelector('button[data-tab="'+p[0]+'"]'); if(b&&!b.previousElementSibling.classList.contains('navcap')){ var c=document.createElement('div'); c.className='navcap'; c.textContent=p[1]; b.parentNode.insertBefore(c,b); } }); }
 navTop();
 // dashboard greeting + quick actions
