@@ -1422,41 +1422,43 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
 </div>
 
 <div class="overlay" id="installModal" style="display:none;">
-  <div class="sheet" style="max-width:600px;">
-    <h3 style="margin:0 0 4px;">Install Aestmo Nexus as an app</h3>
-    <p class="note" style="margin-top:0;">It opens in its own window with the Aestmo icon — no browser tabs — and uses the same live data as your team.</p>
-    <button class="btn wide" id="instNow" style="display:none;margin-bottom:10px;">⬇ Install now</button>
-    <div class="subtabs" id="instTabs">
-      <button data-inst="desktop" class="on">Desktop</button>
-      <button data-inst="android">Android</button>
-      <button data-inst="ios">iPhone</button>
+  <div class="sheet instx" style="max-width:640px;">
+    <div class="instx-h"><span class="instx-logo"></span><div><h3 style="margin:0;">Get the Aestmo Nexus app</h3><p class="note" style="margin:2px 0 0;">Pick your device. Every app uses the same live data and the same login.</p></div></div>
+    <div class="instx-rec" id="instRec"></div>
+    <div class="instx-grid" id="instTabs">
+      <button type="button" data-inst="pc"><b>Windows PC</b><span>Desktop app</span></button>
+      <button type="button" data-inst="android"><b>Android phone</b><span>APK</span></button>
+      <button type="button" data-inst="tab"><b>Android tab</b><span>APK</span></button>
+      <button type="button" data-inst="hht"><b>HHT scanner</b><span>APK</span></button>
+      <button type="button" data-inst="ios"><b>iPhone / iPad</b><span>Home Screen</span></button>
+      <button type="button" data-inst="web"><b>Browser</b><span>No install</span></button>
     </div>
-    <div class="instpane" id="inst-desktop">
-      <ol class="inststeps">
-        <li>You are already in <b>Chrome</b> on the app page. Click the <b>⋮</b> menu (top right of Chrome) → <b>Cast, save and share</b> → <b>Install page as app…</b><br><span class="note">Older Chrome shows <b>Create shortcut…</b> instead — tick <b>Open as window</b>.</span></li>
-        <li>Click <b>Install</b> (or <b>Create</b>).</li>
-        <li>Open the <b>Aestmo Nexus</b> icon from your desktop or Start menu. The app opens in its own window and works on the same <b>live, real-time data</b> as this link.</li>
-        <li>Optional: right-click the icon → <b>Pin to taskbar</b>.</li>
-      </ol>
-      <p class="note"><b>Edge:</b> ⋯ → Apps → Install this site as an app. &nbsp;·&nbsp; <b>Mac Safari 17+:</b> File → Add to Dock.</p>
-      <p class="note">Everyone who changes stock needs edit access to this app (Share button at the top of the page). People who only have “Can view” can look but may not be able to save changes.</p>
+    <div class="instpane" id="inst-pc" style="display:none;">
+      <a class="btn wide instx-dl" href="https://github.com/AESTMO/AESTMO-NEXUS/releases/download/pc-latest/Aestmo-Nexus-Setup.exe" target="_blank" rel="noopener">⬇ Download for Windows</a>
+      <ol class="inststeps"><li>Open the downloaded <b>Aestmo-Nexus-Setup.exe</b>.</li><li>If Windows shows “Windows protected your PC”, click <b>More info → Run anyway</b>.</li><li>Open <b>Aestmo Nexus</b> from the desktop icon and sign in. It updates by itself afterwards.</li></ol>
     </div>
     <div class="instpane" id="inst-android" style="display:none;">
-      <ol class="inststeps">
-        <li>Open the app link below in <b>Chrome</b>.</li>
-        <li>Tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
-        <li>Tap <b>Install</b>. The Aestmo icon appears on your home screen.</li>
-      </ol>
+      <a class="btn wide instx-dl" data-apk="phone" href="https://github.com/AESTMO/AESTMO-NEXUS/releases/download/apk-v5/Aestmo-Nexus.apk" target="_blank" rel="noopener">⬇ Download for Android phone</a>
+      <ol class="inststeps"><li>Open the downloaded <b>Aestmo-Nexus.apk</b>.</li><li>If the phone asks, allow <b>Install unknown apps</b> for your browser, then tap <b>Install</b>.</li><li>Open <b>Aestmo Nexus</b>, allow the camera, and sign in.</li></ol>
+    </div>
+    <div class="instpane" id="inst-tab" style="display:none;">
+      <a class="btn wide instx-dl" data-apk="phone" href="https://github.com/AESTMO/AESTMO-NEXUS/releases/download/apk-v5/Aestmo-Nexus.apk" target="_blank" rel="noopener">⬇ Download for Android tab</a>
+      <ol class="inststeps"><li>Open the downloaded <b>Aestmo-Nexus.apk</b> and tap <b>Install</b> (allow <b>Install unknown apps</b> if asked).</li><li>Hold the tab upright for the phone-style screen, or sideways for the full PC-style screen.</li></ol>
+    </div>
+    <div class="instpane" id="inst-hht" style="display:none;">
+      <a class="btn wide instx-dl" href="https://github.com/AESTMO/AESTMO-NEXUS/releases/download/hht-v1/Aestmo-Nexus-HHT.apk" target="_blank" rel="noopener">⬇ Download for HHT scanner</a>
+      <ol class="inststeps"><li>Install <b>Aestmo-Nexus-HHT.apk</b> on the handheld. It shows as <b>Nexus HHT</b>.</li><li>In the handheld’s scanner settings choose output <b>Keyboard / Keystroke</b> and send <b>Enter</b> after each scan.</li><li>Sign in, open a scan screen and press the trigger — no need to tap a box first.</li></ol>
     </div>
     <div class="instpane" id="inst-ios" style="display:none;">
-      <ol class="inststeps">
-        <li>Open the app link below in <b>Safari</b>.</li>
-        <li>Tap the <b>Share</b> button (square with an arrow).</li>
-        <li>Choose <b>Add to Home Screen</b> → <b>Add</b>.</li>
-      </ol>
+      <ol class="inststeps"><li>Open <b>nexus.aestmo.com</b> in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b> → <b>Add</b>. The Aestmo icon appears on the home screen.</li></ol>
+      <p class="note">Apple does not allow an app file outside the App Store, so the iPhone and iPad use this Home Screen app.</p>
     </div>
-    <button class="btn wide" id="instOpen" style="margin-bottom:10px;">↗ Open the app in its own window now</button>
-    <label>App link</label>
+    <div class="instpane" id="inst-web" style="display:none;">
+      <button class="btn wide" id="instNow" style="display:none;margin-bottom:10px;">⬇ Install this page as an app</button>
+      <button class="btn wide ghost" id="instOpen" style="margin-bottom:10px;">↗ Open in its own window</button>
+      <p class="note">Works in Chrome or Edge on any computer. The website signs out after 30 minutes without use; the apps stay signed in.</p>
+    </div>
+    <label style="margin-top:10px;">Link to share with your team</label>
     <div style="display:flex;gap:8px;">
       <input type="text" id="instLink" readonly>
       <button class="btn ghost" id="instCopy">Copy link</button>
@@ -1465,6 +1467,17 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     <button class="close" id="instClose">Close</button>
   </div>
 </div>
+<style id="instxcss">
+.instx-h{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.instx-logo{flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#fff var(--logo-emb,none) center/74% no-repeat;box-shadow:0 2px 10px rgba(15,23,42,.18)}
+.instx-rec{display:none;margin:0 0 10px;padding:9px 12px;border-radius:10px;background:rgba(42,111,184,.1);color:var(--ink);font-size:13px;font-weight:600}
+#instTabs.instx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+#instTabs.instx-grid button{flex:none;display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer;font:inherit;min-height:56px}
+.instx-grid button b{font-size:13.5px}.instx-grid button span{font-size:11.5px;opacity:.65}
+.instx-grid button.on{border-color:#2a6fb8;background:rgba(42,111,184,.1);box-shadow:0 0 0 2px rgba(42,111,184,.18)}
+.instx-dl{display:block;text-align:center;text-decoration:none;margin-bottom:10px;box-sizing:border-box}
+@media (max-width:519px){#instTabs.instx-grid{display:grid;grid-template-columns:repeat(2,1fr)}}
+</style>
 <div class="overlay" id="delAllModal" style="display:none;">
   <div class="sheet" style="max-width:460px;">
     <h3 style="margin:0 0 8px;">Delete ALL products</h3>
@@ -5917,15 +5930,23 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredI
 window.addEventListener('appinstalled',()=>{ deferredInstall=null; const b=document.getElementById('instNow'); if(b) b.style.display='none'; toast('Aestmo Nexus installed as an app.'); });
 function instTab(t){
   document.querySelectorAll('#instTabs button').forEach(x=>x.classList.toggle('on',x.dataset.inst===t));
-  ['desktop','android','ios'].forEach(k=>document.getElementById('inst-'+k).style.display = k===t ? 'block':'none');
+  ['pc','android','tab','hht','ios','web'].forEach(k=>document.getElementById('inst-'+k).style.display = k===t ? 'block':'none');
 }
+function instDevice(){ const ua=navigator.userAgent||'';
+  if(/AestmoNexusHHT/.test(ua)) return 'hht';
+  if(/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)) return 'ios';
+  if(/Android/i.test(ua)) return (/Mobile/i.test(ua)?'android':'tab');
+  if(/Windows/i.test(ua)) return 'pc';
+  return 'web'; }
 function instOpen(){
-  const ua=navigator.userAgent||''; instTab(/Android/i.test(ua)?'android':(/iPhone|iPad|iPod/i.test(ua)?'ios':'desktop'));
-  document.getElementById('instLink').value=APP_URL; document.getElementById('instMsg').textContent='';
+  const dv=instDevice(), nm={pc:'Windows PC',android:'Android phone',tab:'Android tab',hht:'HHT scanner',ios:'iPhone / iPad',web:'this computer'}[dv]; instTab(dv);
+  const rec=document.getElementById('instRec'); rec.style.display='block'; rec.textContent='This looks like '+(dv==='web'?nm:'a'+(/^[AEIOU]/i.test(nm)?'n ':' ')+nm)+' — the right app is selected for you.';
+  // the phone/tab download always points at the newest APK
+  try{ fetch('app-version.json?'+Date.now()).then(r=>r.json()).then(j=>{ if(j&&j.url) document.querySelectorAll('#installModal a[data-apk="phone"]').forEach(a=>{ a.href=j.url; }); }).catch(()=>{}); }catch(e){}
+  document.getElementById('instLink').value='https://nexus.aestmo.com'; document.getElementById('instMsg').textContent='';
   document.getElementById('installModal').style.display='flex';
 }
 document.getElementById('installBtn').addEventListener('click', async ()=>{
-  if(deferredInstall){ const ev=deferredInstall; deferredInstall=null; ev.prompt(); try{ await ev.userChoice; }catch(e){} document.getElementById('instNow').style.display='none'; return; }
   instOpen();
 });
 document.getElementById('instClose').addEventListener('click',()=>{ document.getElementById('installModal').style.display='none'; });
@@ -5942,7 +5963,7 @@ document.getElementById('instOpen').addEventListener('click',()=>{
 });
 document.getElementById('instCopy').addEventListener('click', async ()=>{
   const inp=document.getElementById('instLink'), msg=document.getElementById('instMsg');
-  try{ await navigator.clipboard.writeText(APP_URL); msg.textContent='Link copied — paste it into Chrome or Edge.'; toast('App link copied.'); return; }catch(e){}
+  try{ await navigator.clipboard.writeText('https://nexus.aestmo.com'); msg.textContent='Link copied — paste it into Chrome or Edge.'; toast('App link copied.'); return; }catch(e){}
   try{ inp.focus(); inp.select(); if(document.execCommand('copy')){ msg.textContent='Link copied — paste it into Chrome or Edge.'; toast('App link copied.'); return; } }catch(e){}
   msg.textContent='Select the link above and copy it (Ctrl + C).';
 });
