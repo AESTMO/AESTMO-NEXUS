@@ -9607,13 +9607,26 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 @media (min-width:1024px){#mTab{display:none}}
 </style>
 <script id="mtabjs">(function(){
- var items=[['dash','Home','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],['inv','Stock','<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>'],['scan','Scan','<path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/>'],['returns','Returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['more','More','<path d="M4 7h16M4 12h16M4 17h16"/>']];
+ var items=[['dash','Home','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],['inv','Inventory','<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>'],['scan','Scan','<path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/>'],['returns','Returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['more','More','<path d="M4 7h16M4 12h16M4 17h16"/>']];
  var bar=document.createElement('div'); bar.id='mTab';
  items.forEach(function(it){ var b=document.createElement('button'); b.type='button'; b.dataset.m=it[0]; if(it[0]==='scan') b.className='fab'; b.innerHTML=(it[0]==='scan'?'<i class="fabc"><svg viewBox="0 0 24 24">'+it[2]+'</svg></i>':'<svg viewBox="0 0 24 24">'+it[2]+'</svg>')+'<span>'+it[1]+'</span>'; b.addEventListener('click',function(){ if(it[0]==='more'){ var t=document.getElementById('menuToggle'); if(t) t.click(); return; } var n=document.querySelector('nav button[data-tab="'+tabOf(it[0])+'"]'); if(n) n.click(); setTimeout(sync,150); }); bar.appendChild(b); });
  function usable(t){ var n=document.querySelector('nav button[data-tab="'+t+'"]'); return !!n&&!n.classList.contains('feat-off')&&!n.classList.contains('feat-soon'); }
  function tabOf(m){ return m==='scan'?(usable('scanpcs')?'scanpcs':'inv'):m; }
  document.body.appendChild(bar);
  function sync(){ var on=document.querySelector('nav button.on[data-tab]'); var t=on&&on.dataset.tab; bar.querySelectorAll('button').forEach(function(b){ var m=b.dataset.m; b.classList.toggle('on',m===t||(m==='scan'&&t==='scanpcs')); if(m!=='more'&&m!=='scan') b.style.display=usable(m)?'':'none'; }); }
+ // phone More page: header with live cloud pill, profile card with sign out, settings rows
+ function morePage(){ var nav=document.querySelector('nav'); if(!nav) return; var h=document.getElementById('mMoreHead');
+  if(!h){ h=document.createElement('div'); h.id='mMoreHead'; h.innerHTML='<div class="mh"><div><h2>More</h2><p>Every Nexus option</p></div><span class="mpill"><i></i><span id="mPillT">Synced</span></span></div><div class="mprof"><div class="av" id="mAv">A</div><div class="tx"><b id="mNm">Aestmo Nexus</b><small id="mJb"></small></div><button type="button" id="mOut" aria-label="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></div>'; nav.insertBefore(h,nav.firstChild);
+   var f=document.createElement('div'); f.id='mMoreFoot'; f.innerHTML='<button type="button" data-a="theme"><span>Theme</span><em id="mTh"></em></button><button type="button" data-a="pw"><span>Change my password</span><em>&rsaquo;</em></button><button type="button" data-a="admin" id="mAdm"><span>Owner / Admin</span><em>&rsaquo;</em></button>'; nav.appendChild(f);
+   h.querySelector('#mOut').addEventListener('click',function(e){ e.stopPropagation(); var lo=document.getElementById('uLogout'); if(lo) lo.click(); var t=document.getElementById('menuToggle'); if(document.body.classList.contains('nav-peek')&&t) t.click(); });
+   f.addEventListener('click',function(e){ var b=e.target.closest('button[data-a]'); if(!b) return; e.stopPropagation(); var a=b.dataset.a; if(a==='admin'){ var oa=document.getElementById('openAdmin'); if(oa) oa.click(); } else if(window.nxActions&&window.nxActions[a]) window.nxActions[a](); }); }
+  var uc=document.getElementById('userChip'), nm=uc&&uc.style.display!=='none'&&uc.querySelector('b')?uc.querySelector('b').textContent:'', jb=uc&&uc.querySelector('small')?uc.querySelector('small').textContent:'';
+  document.getElementById('mNm').textContent=nm||'Aestmo Nexus'; document.getElementById('mJb').textContent=jb||''; document.getElementById('mAv').textContent=(nm||'A').trim().charAt(0).toUpperCase();
+  var c=document.body.dataset.cloud; document.getElementById('mPillT').textContent=c==='wait'?'Syncing':c==='off'?'Offline':'Synced';
+  var ct=document.getElementById('chipTheme'); document.getElementById('mTh').textContent=ct?ct.textContent.replace(/^Theme:\s*/,''):'';
+  var oa=document.getElementById('openAdmin'); document.getElementById('mAdm').style.display=(oa&&oa.style.display!=='none')?'':'none';
+  document.getElementById('mOut').style.display=(document.getElementById('uLogout')&&document.getElementById('uLogout').style.display!=='none')?'':'none'; }
+ setInterval(morePage,1500); setTimeout(morePage,500);
  // phone Home: big Scan button + action tiles, shown only for what this person may open
  var QA=[['scan','Scan QR','Stock in, stock out, single pcs','<path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/>'],['inv','Find SKU','Search stock and bin','<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'],['finder','Cover finder','Which cover fits','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],['returns','Returns','Customer returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['cancelpk','Cancelled','Packet check','<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6"/><path d="M15 9l-6 6"/>']];
  function tiles(){ var g=document.querySelector('#dash .dgreet'); if(!g) return; var m=document.getElementById('mQa');
@@ -9667,6 +9680,37 @@ html.nxapp #loginOv #lgGo{min-height:56px;border-radius:16px;font-size:17px;back
  nav button:active{transform:scale(.94)}
  nav button.on{background:color-mix(in srgb,var(--ac) 14%,var(--card)) !important;color:var(--ac) !important;border-color:var(--ac) !important}
  nav .navfoot{color:var(--sub);border-top-color:var(--line)}
+ /* ---- More is its own page on the phone (not a sheet): header, profile, 3-column tiles, settings rows ---- */
+ nav{top:0 !important;bottom:0 !important;left:0;right:0;width:auto !important;max-height:none !important;border-radius:0 !important;border:0 !important;box-shadow:none !important;background:var(--bg) !important;padding:0 16px calc(104px + env(safe-area-inset-bottom,0px)) !important;gap:10px !important;align-content:start}
+ nav::before{display:none !important}
+ nav .navtop,nav .navcap,nav .navfoot,nav #navSoon{display:none !important}
+ #navBack{display:none !important}
+ body.nav-peek #mTab{visibility:visible !important;z-index:80}
+ body.nav-peek #mTab button.on:not([data-m="more"]){color:var(--sub)}
+ body.nav-peek #mTab button.on:not([data-m="more"])::before{display:none}
+ body.nav-peek #mTab button[data-m="more"]{color:var(--ac)}
+ nav button{min-height:92px !important;border-radius:16px !important;background:var(--card) !important;box-shadow:0 4px 14px rgba(16,24,40,.05);font-size:12.5px !important;font-weight:700 !important;line-height:1.25;animation:mRise .4s cubic-bezier(.2,.8,.2,1) both}
+ nav button svg{color:var(--ac) !important;opacity:1 !important}
+ nav button.on svg{color:var(--ac) !important;opacity:1 !important}
+ body.nav-peek nav button:nth-of-type(3n+2){animation-delay:.04s} body.nav-peek nav button:nth-of-type(3n){animation-delay:.08s}
+ #mMoreHead,#mMoreFoot{grid-column:1/-1}
+ #mMoreHead .mh{display:flex;align-items:center;gap:12px;padding:18px 2px 12px}
+ #mMoreHead .mh h2{margin:0;font:800 24px/1.15 var(--disp,system-ui);letter-spacing:-.01em;color:var(--ink)}
+ #mMoreHead .mh p{margin:2px 0 0;font:600 13px var(--disp,system-ui);color:var(--sub)}
+ #mMoreHead .mh > div{flex:1;min-width:0}
+ .mpill{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;font:700 12px var(--disp,system-ui);white-space:nowrap;background:color-mix(in srgb,#22c55e 14%,var(--card));color:#15803d;border:1px solid color-mix(in srgb,#22c55e 30%,var(--card))}
+ .mpill i{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:mBreathe 2.2s ease-in-out infinite}
+ body[data-cloud="wait"] .mpill{background:color-mix(in srgb,#f59e0b 14%,var(--card));color:#92400e;border-color:color-mix(in srgb,#f59e0b 35%,var(--card))} body[data-cloud="wait"] .mpill i{background:#f59e0b;animation:mBlink 1s ease-in-out infinite}
+ body[data-cloud="off"] .mpill{background:color-mix(in srgb,#ef4444 12%,var(--card));color:#b91c1c;border-color:color-mix(in srgb,#ef4444 30%,var(--card))} body[data-cloud="off"] .mpill i{background:#ef4444;animation:none}
+ .mprof{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 4px 14px rgba(16,24,40,.05);margin-bottom:4px}
+ .mprof .av{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,color-mix(in srgb,var(--ac) 80%,#fff),var(--ac));color:#fff;font:800 20px var(--disp,system-ui)}
+ .mprof .tx{flex:1;min-width:0} .mprof .tx b{display:block;font:800 16px var(--disp,system-ui);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mprof .tx small{display:block;font:600 12px var(--disp,system-ui);color:var(--sub)}
+ .mprof button{width:44px !important;height:44px !important;min-height:44px !important;flex:0 0 44px;padding:0 !important;border-radius:12px !important;border:1px solid var(--line) !important;background:var(--bg) !important;color:#dc2626 !important;display:flex;align-items:center;justify-content:center;box-shadow:none !important;animation:none !important}
+ .mprof button svg{color:#dc2626 !important;width:20px;height:20px}
+ #mMoreFoot{margin-top:4px;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:2px 14px;box-shadow:0 4px 14px rgba(16,24,40,.05)}
+ #mMoreFoot button{display:flex !important;flex-direction:row !important;align-items:center;justify-content:flex-start;width:100% !important;min-height:50px !important;padding:0 !important;border:0 !important;border-top:1px solid var(--line) !important;border-radius:0 !important;background:transparent !important;box-shadow:none !important;font:700 14px var(--disp,system-ui) !important;color:var(--ink) !important;text-align:left;animation:none !important}
+ #mMoreFoot button:first-child{border-top:0 !important}
+ #mMoreFoot button span{flex:1} #mMoreFoot button em{font-style:normal;color:var(--sub);font-weight:600}
  /* content: screens and cards rise in, buttons answer the finger */
  section.on > *{animation:mRise .42s cubic-bezier(.2,.8,.2,1) both}
  section.on > *:nth-child(2){animation-delay:.05s} section.on > *:nth-child(3){animation-delay:.1s} section.on > *:nth-child(4){animation-delay:.15s} section.on > *:nth-child(n+5){animation-delay:.2s}
