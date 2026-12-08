@@ -19,6 +19,8 @@
       } catch (e) { rej(e); }
     });
   }
+  if (/AestmoNexusApp/.test(navigator.userAgent)) { try { document.documentElement.classList.add('nxapp'); } catch (e) {} }
+  function appReady() { try { if (window.AestmoApp && AestmoApp.ready) AestmoApp.ready(); } catch (e) {} }
   if (window.AestmoApp) {
     try { if (AestmoApp.print) window.print = function () { AestmoApp.print(); }; } catch (e) {}
     // any "download" link made by the page (blob / data address) is saved through the app as well
@@ -127,6 +129,7 @@
   }
   function hideOv() { OVWANT = null; if (OV) OV.style.display = 'none'; }
   function showLogin(F, auth) {
+    appReady();
     var ds = !WEB ? '<button id="nxSkip" type="button" style="margin-top:10px;background:transparent;color:#9ca3af;border:0;font:700 13px Inter,system-ui;cursor:pointer">Skip — work on this PC only</button>' : '';
     showOv('<div style="font:800 20px Inter,system-ui;margin-bottom:4px">Aestmo Nexus</div><div style="color:#9ca3af;font:500 13px Inter,system-ui;margin-bottom:14px">Enter the cloud email and password (only needed once on this device)</div>'
       + '<input id="nxEm" type="email" autocomplete="username" placeholder="Cloud email" value="' + esc(CLOUD_EMAIL) + '" style="width:100%;padding:12px;margin-bottom:8px;border-radius:10px;border:1px solid #34405a;background:#0b1220;color:#fff;font:600 15px Inter,system-ui;box-sizing:border-box">'
@@ -168,7 +171,7 @@
           if (!done) { Object.keys(DOCS).forEach(function (p) { if (!have[p]) cloudPush(p, DOCS[p]); }); try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {} }
         };
         var onErr = function (e) { setStatus('off', (e && e.code) || 'error'); };
-        var openReady = function () { CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); };
+        var openReady = function () { appReady(); CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); };
         if (WEB && F.query && F.where) {   // PC app keeps the single listener: its cache resumes instantly and it has its own saved copy
           // Fast start: load the working data first, then the big history/log collections in the background.
           var DEF = ['activity', 'ledger', 'printhist', 'saleslog', 'workreports'];

@@ -29,7 +29,16 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -47,15 +56,77 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPerm;
     private OutputStream curOut;
     private String curName = "";
+    private View splash;
+    private final Handler ui = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getWindow().setStatusBarColor(0xFF0B1220);
+        getWindow().setNavigationBarColor(0xFF0B1220);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B1220);
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        splash = makeSplash();
+        root.addView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
         setup(web, null);
         if (saved != null) web.restoreState(saved); else web.loadUrl(HOME);
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() { hideSplash(); }
+        }, 15000);
+    }
+
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    /** App start screen: logo and name on the app colour, shown until Nexus itself is ready (no web page loading look). */
+    private View makeSplash() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(0xFF0B1220);
+        box.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        box.addView(logo, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        TextView name = new TextView(this);
+        name.setText("Aestmo Nexus");
+        name.setTextColor(0xFFFFFFFF);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(18);
+        box.addView(name, lp);
+        TextView sub = new TextView(this);
+        sub.setText("High Quality Cases & Covers");
+        sub.setTextColor(0xFF9AA7BD);
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp2.topMargin = dp(6);
+        box.addView(sub, lp2);
+        ProgressBar bar = new ProgressBar(this);
+        LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(dp(34), dp(34));
+        lp3.topMargin = dp(34);
+        box.addView(bar, lp3);
+        return box;
+    }
+
+    private void hideSplash() {
+        final View sp = splash;
+        if (sp == null) return;
+        splash = null;
+        sp.animate().alpha(0f).setDuration(380).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                ViewGroup parent = (ViewGroup) sp.getParent();
+                if (parent != null) parent.removeView(sp);
+            }
+        }).start();
     }
 
     private void setup(final WebView w, final Dialog owner) {
@@ -82,6 +153,15 @@ public class MainActivity extends Activity {
                 if ("about".equals(sc) || "blob".equals(sc) || "data".equals(sc)) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { /* no app for this link */ }
                 return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                // fallback: the page tells the app when it is really ready (AestmoApp.ready); if it never does, open after a short wait
+                if (owner == null) ui.postDelayed(new Runnable() {
+                    @Override
+                    public void run() { hideSplash(); }
+                }, 6000);
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
@@ -196,6 +276,14 @@ public class MainActivity extends Activity {
         private final WebView view;
 
         Bridge(WebView v) { view = v; }
+
+        @JavascriptInterface
+        public void ready() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { hideSplash(); }
+            });
+        }
 
         @JavascriptInterface
         public void print() {
