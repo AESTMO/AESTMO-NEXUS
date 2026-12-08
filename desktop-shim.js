@@ -19,7 +19,7 @@
       } catch (e) { rej(e); }
     });
   }
-  if (/AestmoNexusApp/.test(navigator.userAgent)) { try { document.documentElement.classList.add('nxapp'); } catch (e) {} }
+  if (/AestmoNexusApp/.test(navigator.userAgent) || navigator.standalone === true) { try { document.documentElement.classList.add('nxapp'); } catch (e) {} }
   function appReady() { try { if (window.AestmoApp && AestmoApp.ready) AestmoApp.ready(); } catch (e) {} }
   // phone app: the screens update by themselves like the web; when the installed app itself is older than the newest one, offer the new APK
   function appUpdateCheck() {
