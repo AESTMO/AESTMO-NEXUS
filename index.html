@@ -7590,7 +7590,8 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
   const effId=()=>lgGet()||null;
   window.nxWhoId=()=>effId();
   // ---- stay signed in while the app is being used; sign out by itself after 30 minutes without any use ----
-  const NX_APP=/AestmoNexusApp/.test(navigator.userAgent)||navigator.standalone===true, WEEK_MS=7*24*60*60*1000, OTP_KEY='aestmo_otp_at'; window.__nxApp=NX_APP;
+  const NX_APP=/AestmoNexusApp|Electron/.test(navigator.userAgent)||navigator.standalone===true,   /* phone app AND PC app: stay signed in, new code once a week. Only the website signs out after 30 minutes without use. */
+   WEEK_MS=7*24*60*60*1000, OTP_KEY='aestmo_otp_at'; window.__nxApp=NX_APP;
   const otpAge=()=>{ try{ const t=+(localStorage.getItem(OTP_KEY)||0); return t?Date.now()-t:Infinity; }catch(e){ return 0; } };
   const IDLE_MS=30*60*1000, ACT_KEY='aestmo_last_act'; let actMem=Date.now(), actSaved=0;
   const actGet=()=>{ try{ return Math.max(actMem, +(localStorage.getItem(ACT_KEY)||0)); }catch(e){ return actMem; } };
@@ -7600,7 +7601,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     actTouch(true); }
   ['mousedown','mousemove','keydown','touchstart','wheel','scroll'].forEach(ev=>window.addEventListener(ev,()=>actTouch(false),{passive:true,capture:true}));
   setInterval(()=>{ try{ if(!effId()||admin) return;
-      if(NX_APP){ if(otpAge()<=WEEK_MS) return; window.nxLogImpl('Signed out','Automatic: weekly sign-in on the phone app'); lgSet(null); try{ myId=null; }catch(e){} apply(); if(typeof toast==='function') toast('A week has passed. Sign in again with a new code.','info'); return; }
+      if(NX_APP){ if(otpAge()<=WEEK_MS) return; window.nxLogImpl('Signed out','Automatic: weekly sign-in on the app'); lgSet(null); try{ myId=null; }catch(e){} apply(); if(typeof toast==='function') toast('A week has passed. Sign in again with a new code.','info'); return; }
       if(Date.now()-actGet()<=IDLE_MS) return;
       window.nxLogImpl('Signed out','Automatic: 30 minutes without use'); lgSet(null); try{ myId=null; }catch(e){} apply();
       if(typeof toast==='function') toast('Signed out after 30 minutes without use. Sign in again to continue — your screen is kept.','info'); }catch(e){} },20000);
