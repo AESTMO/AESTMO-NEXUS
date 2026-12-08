@@ -7608,6 +7608,7 @@ window.nxActions.style=function(){ var h=document.documentElement, calm=h.classL
 #userChip .stteam .r{display:flex;align-items:center;gap:7px;font-size:12.5px;padding:3px 0}
 #userChip .stteam .r b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #userChip .stteam .r span{color:var(--sub);font-size:11.5px;white-space:nowrap}
+#userChip .stteam{display:none !important}
 </style>
 <script id="statusjs">
 (function(){
@@ -7637,6 +7638,7 @@ function paint(){
 }
 function ago(ts){ var m=Math.round((Date.now()-ts)/60000); return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'; }
 async function team(){
+  return;   // team online/offline list removed on request
   var uc=document.getElementById('userChip'); if(!uc||!isAdm()||!dbOK()) return;
   var box=uc.querySelector('.stteam'); if(!box) return;
   try{
