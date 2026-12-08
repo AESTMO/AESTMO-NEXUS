@@ -4,9 +4,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
-    <application android:label="Aestmo Nexus" android:icon="@mipmap/ic_launcher" android:allowBackup="true"
+    <application android:label="${appLabel}" android:icon="@mipmap/ic_launcher" android:allowBackup="true"
         android:hardwareAccelerated="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true" android:label="Aestmo Nexus"
+        <activity android:name=".MainActivity" android:exported="true" android:label="${appLabel}"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

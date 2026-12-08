@@ -52,6 +52,26 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 11, REQ_CAM = 12;
 
     private WebView web;
+    /** HHT only: the built-in scanner types the code and presses Enter. This sends each scan to the screen that is open,
+     *  even when no box is selected, hides the camera boxes and keeps the on-screen keyboard away from the scan boxes. */
+    private static final String HHT_JS = "(function(){if(window.__nxHht)return;window.__nxHht=1;"
+        + "try{document.documentElement.classList.add('nxhht');var st=document.createElement('style');"
+        + "st.textContent='.mscam,#mPcsBtn,#camToggle,#photoBtn,#video{display:none !important}';document.head.appendChild(st);}catch(e){}"
+        + "function g(i){return document.getElementById(i);}"
+        + "function route(c){var s=document.querySelector('.wrap > section.on'),id=s?s.id:'';"
+        + "if(id==='scan'&&window.nxScanHook&&window.nxScanHook(c,true))return;"
+        + "if(id==='scanpcs'&&g('scIn')&&g('scGo')){g('scIn').value=c;g('scGo').click();return;}"
+        + "if(id==='hht'&&g('hhtScan')&&g('hhtAdd')){g('hhtScan').value=c;g('hhtAdd').click();return;}"
+        + "var f=document.querySelector('.wrap > section.on input[type=text]:not([readonly])');"
+        + "if(f&&f.offsetParent){f.focus();f.value=c;f.dispatchEvent(new Event('input',{bubbles:true}));f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:13,which:13,bubbles:true}));return;}"
+        + "if(typeof lookup==='function')lookup(c);}"
+        + "var buf='',last=0;document.addEventListener('keydown',function(e){var t=e.target,tag=t&&t.tagName;"
+        + "if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;"
+        + "if(e.ctrlKey||e.altKey||e.metaKey)return;var now=Date.now();if(now-last>400)buf='';last=now;"
+        + "if(e.key==='Enter'||e.key==='Tab'){if(buf.length>=3){e.preventDefault();var c=buf;buf='';route(c);}else buf='';return;}"
+        + "if(e.key&&e.key.length===1)buf+=e.key;},true);"
+        + "setInterval(function(){['mSkuIn','scIn','hhtScan'].forEach(function(i){var x=g(i);if(x&&x.getAttribute('inputmode')!=='none')x.setAttribute('inputmode','none');});},1500);"
+        + "})();";
     private ValueCallback<Uri[]> fileCb;
     private PermissionRequest pendingPerm;
     private OutputStream curOut;
@@ -74,7 +94,9 @@ public class MainActivity extends Activity {
         setup(web, null);
         if (saved != null) web.restoreState(saved); else web.loadUrl(HOME);
         // ask for the camera right when the app starts, so scanning works the first time
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        if (BuildConfig.HHT) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // a handheld terminal is used all shift: do not let the screen sleep
+        } else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM + 1);
         }
         ui.postDelayed(new Runnable() {
@@ -147,7 +169,7 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " AestmoNexusApp/5");
+        s.setUserAgentString(s.getUserAgentString() + " AestmoNexusApp/5" + (BuildConfig.HHT ? " AestmoNexusHHT/1" : ""));
         w.setInitialScale(0);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
@@ -166,6 +188,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String url) {
+                if (BuildConfig.HHT && owner == null) v.evaluateJavascript(HHT_JS, null);
                 // fallback: the page tells the app when it is really ready (AestmoApp.ready); if it never does, open after a short wait
                 if (owner == null) ui.postDelayed(new Runnable() {
                     @Override
@@ -288,7 +311,7 @@ public class MainActivity extends Activity {
         Bridge(WebView v) { view = v; }
 
         @JavascriptInterface
-        public int version() { return 5; }
+        public int version() { return BuildConfig.HHT ? 9999 : 5; }   // the HHT app must never be offered the phone app's update
 
         /** true when the phone has given this app the camera (asks for it when it has not). */
         @JavascriptInterface

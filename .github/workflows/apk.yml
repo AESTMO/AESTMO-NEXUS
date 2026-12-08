@@ -14,12 +14,12 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - run: gradle -p android assembleRelease --no-daemon
-      - run: cp android/app/build/outputs/apk/release/app-release.apk Aestmo-Nexus.apk
+      - run: gradle -p android assembleHhtRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/hht/release/app-hht-release.apk Aestmo-Nexus-HHT.apk
       - uses: actions/upload-artifact@v4
-        with: { name: Aestmo-Nexus-apk, path: Aestmo-Nexus.apk }
+        with: { name: Aestmo-Nexus-HHT-apk, path: Aestmo-Nexus-HHT.apk }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-v5
-          name: Aestmo Nexus Android app
-          files: Aestmo-Nexus.apk
+          tag_name: hht-v1
+          name: Aestmo Nexus HHT app
+          files: Aestmo-Nexus-HHT.apk

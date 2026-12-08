@@ -3,6 +3,13 @@ android {
     namespace 'com.aestmo.nexus'
     compileSdk 34
     defaultConfig { applicationId 'com.aestmo.nexus'; minSdk 24; targetSdk 34; versionCode 5; versionName '2.3' }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'device'
+    productFlavors {
+        phone { dimension 'device'; buildConfigField 'boolean', 'HHT', 'false'; manifestPlaceholders = [appLabel: 'Aestmo Nexus'] }
+        // handheld terminal (HHT) with a built-in barcode scanner: own app id, so it installs next to the phone app
+        hht { dimension 'device'; applicationIdSuffix '.hht'; versionCode 1; versionName '1.0'; buildConfigField 'boolean', 'HHT', 'true'; manifestPlaceholders = [appLabel: 'Nexus HHT'] }
+    }
     signingConfigs { release { storeFile file('nexus.keystore'); storePassword 'aestmonexus'; keyAlias 'nexus'; keyPassword 'aestmonexus' } }
     buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
