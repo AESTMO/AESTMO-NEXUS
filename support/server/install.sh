@@ -27,6 +27,7 @@ if [ $FIRST = 1 ]; then
 fi
 
 echo "==> Installing system packages (2-5 minutes)"
+echo 'DPkg::Lock::Timeout "900";' > /etc/apt/apt.conf.d/90aestmo-lockwait
 apt-get update -y
 apt-get install -y curl ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https ufw tar
 
