@@ -439,7 +439,7 @@ function scanOne(code){const u=MU;if(!u||u.mode!=='scan'||u.rev)return;
   if(BIN){const ib=idx.filter(i=>String(u.plan[i].bin).trim()===BIN);if(!ib.length){fb(`✗ Wrong bin — ${u.plan[idx[0]].sku} is in Bin ${idx.map(i=>u.plan[i].bin).join(', ')}, not Bin ${BIN}`,false);return}idx=ib}
   const left=idx.reduce((a,i)=>a+u.plan[i].q-u.plan[i].s,0);
   if(!left){fb('✗ Extra pc — qty already complete: '+code,false);return}
-  if(AUTO&&!typed)n=left>=10?10:1;
+  if(AUTO&&!typed){const plan=idx.reduce((a,i)=>a+u.plan[i].q,0);n=plan>=10?Math.min(10,left):1}   // a SKU with 10 or more to pick: 10 per scan, the last scan takes what is left; a SKU with 1-9: one by one
   if($('sfull').checked)n=left;
   if(n>left){fb(`✗ Only ${left} pcs left for ${u.plan[idx[0]].sku} — you entered ${n}`,false);return}
   const step=[];let need=n,last=idx[0];
@@ -462,11 +462,11 @@ let at1=null,at2=null;
 $('scan').addEventListener('input',()=>{clearTimeout(at2);const v=$('scan').value.trim();$('ts').value=v||BIN||'';drawTicks();if(!v)return;if(isPlanSku(v)||isPlanBin(v))at2=setTimeout(()=>{if($('scan').value.trim())enter($('scan'))},isPlanSku(v)?60:180)});
 
 /* ---------- pieces per scan (same chips as the HHT screen) ---------- */
-/* Auto (the default): the picking plan decides - 10 pcs per scan while 10 or more are still to pick for that SKU, 1 pc per scan below that */
+/* Auto (the default): the picking plan decides - see scanOne */
 let AUTO=true;try{AUTO=localStorage.getItem('qim_auto')!=='0'}catch(e){}
 const setAuto=on=>{AUTO=on;try{localStorage.setItem('qim_auto',on?'1':'0')}catch(e){}};
 function drawChips(){const v=Math.max(1,parseInt($('sq').value)||1);$('chips').innerHTML=`<button type="button" class="chip${AUTO?' on':''}" data-n="auto">Auto</button> `+[1,5,10,12,24,50].map(n=>`<button type="button" class="chip${!AUTO&&n===v?' on':''}" data-n="${n}">${n}</button>`).join(' ');
-  $('sqh').textContent=AUTO?'Auto: 10 pcs per scan when 10 or more are left for the SKU, 1 pc per scan when fewer than 10 are left.':`Each scan counts ${v} piece${v>1?'s':''}.`}
+  $('sqh').textContent=AUTO?'Auto: a SKU with 10 or more pcs counts 10 per scan (the last scan takes what is left); a SKU with 1–9 pcs counts 1 per scan.':`Each scan counts ${v} piece${v>1?'s':''}.`}
 $('chips').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;if(b.dataset.n==='auto')setAuto(true);else{setAuto(false);$('sq').value=b.dataset.n}drawChips();$('scan').focus()};
 $('sq').addEventListener('input',()=>{setAuto(false);drawChips()});drawChips();
 $('sadd').onclick=()=>{enter($('scan'));$('scan').focus()};
