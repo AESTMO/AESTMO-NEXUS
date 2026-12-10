@@ -83,22 +83,102 @@
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function flush() { clearTimeout(timer); if (!dirty) return; dirty = false; try { N.dbSave(JSON.stringify(DOCS)); } catch (e) {} }
   function flushSync() { clearTimeout(timer); if (!dirty) return; dirty = false; try { N.dbSaveSync(JSON.stringify(DOCS)); } catch (e) {} }
-  function sched() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 300); }
+  function sched() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 300); if (LS.ok) { clearTimeout(LS.tm); LS.tm = setTimeout(lsFlush, 400); } }
+  // ---- this device's own copy of the data (web / phone: in the browser's IndexedDB; the PC app keeps its own file) ----
+  // With it, the app opens from the local copy and asks the cloud only for what changed since the last time ("delta sync").
+  var LOCALONLY = /^(presence|locks)\//, RTS = [];   // RTS: lists of records touched while a full check against the cloud is running
+  var LS = { ok: false, db: null, q: {}, tm: 0, chain: Promise.resolve(), n: 0 };
+  function lsMark(p) { if (LS.ok && !LOCALONLY.test(p)) LS.q[p] = 1; }
+  function lsWrite() {
+    return new Promise(function (res) {
+      var keys = Object.keys(LS.q); if (!keys.length) { res(true); return; } LS.q = {};
+      var back = function () { keys.forEach(function (p) { LS.q[p] = 1; }); res(false); };
+      try {
+        var tx = LS.db.transaction('docs', 'readwrite'), st = tx.objectStore('docs');
+        keys.forEach(function (p) { if (DOCS[p] === undefined) st.delete(p); else st.put(JSON.stringify(DOCS[p]), p); });
+        tx.oncomplete = function () { res(true); }; tx.onerror = back; tx.onabort = back;
+      } catch (e) { back(); }
+    });
+  }
+  // resolves true once everything changed so far is safely stored on this device
+  function lsFlush() {
+    if (!WEB) { clearTimeout(timer); dirty = false; var pr; try { pr = N.dbSave(JSON.stringify(DOCS)); } catch (e) { return Promise.resolve(false); } return Promise.resolve(pr).then(function () { return true; }, function () { return false; }); }
+    if (!LS.ok) return Promise.resolve(false);
+    clearTimeout(LS.tm); LS.chain = LS.chain.then(lsWrite, lsWrite); return LS.chain;
+  }
+  function lsClear() { return new Promise(function (res) { if (!LS.ok) { res(false); return; } try { LS.q = {}; var tx = LS.db.transaction('docs', 'readwrite'); tx.objectStore('docs').clear(); tx.oncomplete = function () { res(true); }; tx.onerror = tx.onabort = function () { res(false); }; } catch (e) { res(false); } }); }
+  function lsOpen() {
+    return new Promise(function (res) {
+      var fin = false, done = function (v) { if (!fin) { fin = true; res(v); } };
+      try {
+        var rq = indexedDB.open('nxLocal', 1);
+        rq.onupgradeneeded = function () { try { rq.result.createObjectStore('docs'); } catch (e) {} };
+        rq.onerror = rq.onblocked = function () { done(false); };
+        rq.onsuccess = function () {
+          try {
+            LS.db = rq.result; var tx = LS.db.transaction('docs', 'readonly'), st = tx.objectStore('docs'), kq = st.getAllKeys(), vq = st.getAll();
+            tx.oncomplete = function () {
+              var K = kq.result || [], V = vq.result || [];
+              for (var i = 0; i < K.length; i++) { var p = K[i]; if (PEND[p] || DOCS[p] !== undefined) continue; try { DOCS[p] = JSON.parse(V[i]); var c = colOf(p); (IDX[c] = IDX[c] || {})[idOf(p)] = 1; LS.n++; } catch (e) {} }
+              LS.ok = true; done(true);
+            };
+            tx.onerror = tx.onabort = function () { done(false); };
+          } catch (e) { done(false); }
+        };
+      } catch (e) { done(false); }
+      setTimeout(function () { done(false); }, 8000);
+    });
+  }
+  // which way this device syncs: 'legacy' = listen to everything (old way), 'delta' = only what changed. Set for everyone in the
+  // admin panel (App settings); "?sync=delta" / "?sync=legacy" on the address forces it for this device, "?sync=auto" removes that.
+  var SYNC = (function () { var f = '', c = ''; try { var m = /[?&]sync=(delta|legacy|auto)\b/.exec(location.search || ''); if (m) { if (m[1] === 'auto') localStorage.removeItem('nxSyncForce'); else localStorage.setItem('nxSyncForce', m[1]); } f = localStorage.getItem('nxSyncForce') || ''; c = localStorage.getItem('nxSyncCfg') || ''; } catch (e) {} return { want: f || c || 'legacy', forced: f, mode: 'legacy' }; })();
+  function syncCfg(v) { try { var w = v && (v.sync === 'delta' || v.sync === 'legacy') ? v.sync : ''; if (w) localStorage.setItem('nxSyncCfg', w); else localStorage.removeItem('nxSyncCfg'); } catch (e) {} }
+  var MK = 'nxSyncMeta', M = null;
+  function metaLoad() { try { var m = JSON.parse(localStorage.getItem(MK) || 'null'); if (m && m.t) { m.deep = m.deep || {}; m.dl = m.dl || {}; return m; } } catch (e) {} return null; }
+  function metaSave() { try { if (M) localStorage.setItem(MK, JSON.stringify(M)); } catch (e) {} }
+  // history collections: on a device that syncs the new way they are fetched the first time a screen asks for them
+  var LAZY = ['activity', 'ledger', 'saleslog', 'workreports'], DEEP = null;
+  function deepNeed(col) { return !!(DEEP && DEEP.lazy[col] && !DEEP.have[col]); }
+  function deepLoad(col) { return DEEP && DEEP.load ? DEEP.load(col) : Promise.resolve(); }
+  function fetchOne(p) { return DEEP && DEEP.one ? DEEP.one(p) : Promise.resolve(); }
+  // ---- deletions: besides removing the record in the cloud, the device notes it in a small "dels" list.
+  // A device that only asks for changes cannot see that a record disappeared - the list tells it.
+  var DELQ = [], delTm = 0, DLA = {};
+  function delLog(p) { if (LOCALONLY.test(p) || /^(dels|usage)\//.test(p)) return; DELQ.push([p, Date.now()]); clearTimeout(delTm); delTm = setTimeout(delFlush, 2000); }
+  function delUnlog(p) { if (DELQ.length) DELQ = DELQ.filter(function (e) { return e[0] !== p; }); }
+  function delFlush() {
+    clearTimeout(delTm); if (!DELQ.length) return; var day = useDay(), base = 'dels/' + day + '_' + OWNER, id = base, n = 1;
+    while (DOCS[id] && (DOCS[id].list || []).length >= 2000) id = base + '_' + (++n);
+    var cur = DOCS[id] || {}, v = { day: day, by: OWNER, ts: Date.now(), list: (cur.list || []).concat(DELQ) }; DELQ = []; writeDoc(id, v);
+  }
+  window.addEventListener('pagehide', delFlush);
+  function delsApply(p, v) {
+    var k = idOf(p), L = (v && v.list) || [], done = (M && M.dl[k]) || DLA[k] || 0; if (done > L.length) done = 0;
+    // only a device that syncs the new way needs the list (the old way is told about every removal directly)
+    if (SYNC.mode === 'delta' && v && v.by !== OWNER) for (var i = done; i < L.length; i++) { var q = L[i] && L[i][0]; if (!q || DOCS[q] === undefined || PEND[q] || CL.q[q] || LOCALONLY.test(q) || /^dels\//.test(q)) continue; dropDoc(q); }
+    DLA[k] = L.length; if (M && M.dl[k] !== L.length) { M.dl[k] = L.length; metaSave(); }
+  }
+  // old "dels" lists: each device clears its own after 3 weeks (a device away longer than 2 weeks starts from a fresh copy anyway)
+  function delsExpire(localOnly) { var cut = Date.now() - 21 * 864e5; Object.keys(IDX.dels || {}).forEach(function (id) { var p = 'dels/' + id, v = DOCS[p]; if (!v || (v.ts || 0) > cut) return; if (v.by === OWNER) { dropDoc(p); cloudPush(p, undefined); } else if (localOnly) dropDoc(p); if (M) delete M.dl[id]; }); }
+  // records this device removed because the cloud no longer had them: kept for a while, in case one was removed by mistake
+  function trash(p) { try { var T = JSON.parse(localStorage.getItem('nxTrash') || '[]'); T.push({ p: p, d: DOCS[p], t: Date.now() }); T = T.filter(function (x) { return Date.now() - x.t < 30 * 864e5; }).slice(-150); var j = JSON.stringify(T); while (j.length > 400000 && T.length > 1) { T.shift(); j = JSON.stringify(T); } localStorage.setItem('nxTrash', j); } catch (e) {} }
   var nt = 0, touched = {};
   function notify(col) { touched[col] = 1; if (nt) return; nt = setTimeout(function () { nt = 0; var t = touched; touched = {}; subs.slice().forEach(function (s) { if (t[s.col] || (s.path && t[colOf(s.path)])) s.fire(); }); }, 15); }
   function getField(o, f) { return String(f).split('.').reduce(function (a, k) { return a == null ? undefined : a[k]; }, o); }
   function setField(o, f, v) { var k = String(f).split('.'), c = o; for (var i = 0; i < k.length - 1; i++) { if (typeof c[k[i]] !== 'object' || c[k[i]] === null) c[k[i]] = {}; c = c[k[i]]; } c[k[k.length - 1]] = v; }
   function snap(p) { var v = DOCS[p]; return { id: idOf(p), exists: v !== undefined, ref: docRef(p), data: function () { return clone(v); } }; }
-  function writeDoc(p, v, remote) { DOCS[p] = clone(v); var c = colOf(p); (IDX[c] = IDX[c] || {})[idOf(p)] = 1; notify(c); sched(); if (!remote) cloudPush(p, DOCS[p]); }
+  function writeDoc(p, v, remote) { DOCS[p] = clone(v); var c = colOf(p); (IDX[c] = IDX[c] || {})[idOf(p)] = 1; notify(c); lsMark(p); sched(); for (var ri = 0; ri < RTS.length; ri++) RTS[ri][p] = 1; if (!remote) { delUnlog(p); cloudPush(p, DOCS[p]); } if (p === 'meta/appsettings') syncCfg(v); }
+  // remove a record from this device only (the cloud is not told)
+  function dropDoc(p) { if (DOCS[p] === undefined) return; delete DOCS[p]; var c = colOf(p); if (IDX[c]) delete IDX[c][idOf(p)]; notify(c); lsMark(p); sched(); for (var ri = 0; ri < RTS.length; ri++) RTS[ri][p] = 1; }
   function docRef(p) {
     return {
       id: idOf(p), path: p,
-      get: function () { return Promise.resolve(snap(p)); },
+      get: function () { if (DOCS[p] === undefined && deepNeed(colOf(p))) return fetchOne(p).then(function () { return snap(p); }); return Promise.resolve(snap(p)); },
       set: function (v) { writeDoc(p, v); return Promise.resolve(); },
       update: function (patch) { var cur = clone(DOCS[p]) || {}; Object.keys(patch || {}).forEach(function (k) { setField(cur, k, clone(patch[k])); }); writeDoc(p, cur); return Promise.resolve(); },
-      delete: function () { if (DOCS[p] !== undefined) { delete DOCS[p]; var c = colOf(p); if (IDX[c]) delete IDX[c][idOf(p)]; notify(c); sched(); cloudPush(p, undefined); } return Promise.resolve(); },
+      delete: function () { if (DOCS[p] !== undefined) { dropDoc(p); delLog(p); cloudPush(p, undefined); } return Promise.resolve(); },
       acquire: function (o) { o = o || {}; var L = LEASE[p], now = Date.now(); if (L && L.exp > now && L.holder !== o.holder) return Promise.resolve({ acquired: false }); LEASE[p] = { holder: o.holder, exp: now + (o.ttlMs || 10000) }; return Promise.resolve({ acquired: true, release: function () { delete LEASE[p]; return Promise.resolve(); } }); },
-      onSnapshot: function (cb, err) { var s = { col: colOf(p), path: p, fire: function () { try { cb(snap(p)); } catch (e) {} } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
+      onSnapshot: function (cb, err) { if (DOCS[p] === undefined && deepNeed(colOf(p))) fetchOne(p); var s = { col: colOf(p), path: p, fire: function () { try { cb(snap(p)); } catch (e) {} } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
     };
   }
   function query(col, F, O, L) {
@@ -113,10 +193,10 @@
       where: function (f, op, v) { return query(col, F.concat([[f, op, v]]), O, L); },
       orderBy: function (f, d) { return query(col, F, [f, d || 'asc'], L); },
       limit: function (n) { return query(col, F, O, n); },
-      get: function () { var g = GATE && GATE[col]; return g ? g.then(function () { return run(); }) : Promise.resolve(run()); },
+      get: function () { var g = deepNeed(col) ? deepLoad(col) : (GATE && GATE[col]); return g ? g.then(function () { return run(); }) : Promise.resolve(run()); },
       add: function (v) { var id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); writeDoc(col + '/' + id, v); return Promise.resolve(docRef(col + '/' + id)); },
       doc: function (id) { return docRef(col + '/' + id); },
-      onSnapshot: function (cb, err) { var s = { col: col, fire: function () { try { cb(run()); } catch (e) { if (err) try { err(e); } catch (x) {} } } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
+      onSnapshot: function (cb, err) { if (deepNeed(col)) deepLoad(col); var s = { col: col, fire: function () { try { cb(run()); } catch (e) { if (err) try { err(e); } catch (x) {} } } }; subs.push(s); setTimeout(s.fire, 0); return function () { var i = subs.indexOf(s); if (i >= 0) subs.splice(i, 1); }; }
     };
   }
   var DB = { doc: function (p) { return docRef(String(p).replace(/^\/+|\/+$/g, '')); }, collection: function (c) { return query(String(c).replace(/^\/+|\/+$/g, ''), [], null, 0); } };
@@ -133,7 +213,9 @@
   Object.keys(PEND).forEach(function (p) { var it = PEND[p]; if (!it || !it.t || Date.now() - it.t > 7 * 864e5) { delete PEND[p]; return; }
     CL.q[p] = { v: it.x ? undefined : it.v };
     if (it.x) { if (DOCS[p] !== undefined) { delete DOCS[p]; var c0 = colOf(p); if (IDX[c0]) delete IDX[c0][idOf(p)]; } } else { DOCS[p] = clone(it.v); var c1 = colOf(p); (IDX[c1] = IDX[c1] || {})[idOf(p)] = 1; } });
-  function pendSave() { clearTimeout(pendT); pendT = setTimeout(function () { try { var k = Object.keys(PEND); if (k.length > 300) return; localStorage.setItem(PK, JSON.stringify(PEND)); } catch (e) {} }, 250); }
+  function pendSave() { clearTimeout(pendT); pendT = setTimeout(function () { try { var k = Object.keys(PEND); if (k.length > 300) { localStorage.setItem(PK + 'K', JSON.stringify(k.map(function (p) { return [p, PEND[p].x ? 1 : 0]; }))); return; } localStorage.setItem(PK, JSON.stringify(PEND)); localStorage.removeItem(PK + 'K'); } catch (e) {} }, 250); }
+  // too many unsent changes to store whole: only their names were kept - send them again from this device's own copy
+  function pendNames() { try { var K = JSON.parse(localStorage.getItem(PK + 'K') || '[]'); localStorage.removeItem(PK + 'K'); K.forEach(function (e) { var p = e[0]; if (PEND[p] || CL.q[p]) return; if (e[1]) { if (DOCS[p] === undefined) cloudPush(p, undefined); } else if (DOCS[p] !== undefined) cloudPush(p, DOCS[p]); }); } catch (e) {} }
   function cloudPush(p, v) { if (/^(presence|locks)\//.test(p)) return; CL.q[p] = { v: v }; PEND[p] = v === undefined ? { x: 1, t: Date.now() } : { v: v, t: Date.now() }; pendSave(); cloudFlush(); }
   // ---- usage counter: how many cloud reads and writes THIS device made today (shown in the admin panel) ----
   var USE = { d: '', r: 0, w: 0, s: 0, sr: 0, sw: 0 }, UK = 'nxUse';
@@ -166,9 +248,10 @@
   }
   function cloudApply(p, d, removed) {
     if (PEND[p]) return;   // this device has a newer change for this record that is still on its way up
-    if (removed) { if (DOCS[p] !== undefined) { delete DOCS[p]; var c = colOf(p); if (IDX[c]) delete IDX[c][idOf(p)]; notify(c); sched(); } return; }
+    if (removed) { dropDoc(p); return; }
     var v; try { v = JSON.parse(d); } catch (e) { return; }
-    if (JSON.stringify(DOCS[p]) === d) return; writeDoc(p, v, true);
+    if (JSON.stringify(DOCS[p]) !== d) writeDoc(p, v, true);
+    if (p.slice(0, 5) === 'dels/') delsApply(p, v);
   }
   // ---- full-screen message / sign-in box ----
   var OV = null, OVWANT = null;
@@ -199,6 +282,113 @@
     go.onclick = submit; pw.onkeydown = function (e) { if (e.key === 'Enter') submit(); }; setTimeout(function () { pw.focus(); }, 50);
     var sk = document.getElementById('nxSkip'); if (sk) sk.onclick = function () { hideOv(); setStatus('off', 'not signed in'); };
   }
+  // ---- delta sync: open from this device's own copy, then ask the cloud only for what changed since the last time ----
+  function deltaStart(F, openReady, onErr) {
+    SYNC.mode = 'delta';
+    var now = Date.now(), MARGIN = 2 * 3600e3, STALE = 14 * 864e5, FULLMS = now < Date.UTC(2026, 11, 20) ? 864e5 : 7 * 864e5;
+    var col = F.collection(CL.db, F.col), lazy = {}, OPT = { includeMetadataChanges: true };
+    LAZY.forEach(function (c) { lazy[c] = 1; });
+    // "core" = everything except the history collections
+    var CORE = [], lo = null; LAZY.forEach(function (c) { CORE.push([lo, c + '/']); lo = c + '0'; }); CORE.push([lo, null]);
+    var rq = function (r) { return r[0] === null ? F.query(col, F.where('p', '<', r[1])) : r[1] === null ? F.query(col, F.where('p', '>=', r[0])) : F.query(col, F.where('p', '>=', r[0]), F.where('p', '<', r[1])); };
+    // read something from the cloud one time (the answer must come from the server, not from a cache)
+    var once = function (target, ok, fail, ms) {
+      var fin = false, un = null, tm = setTimeout(function () { end(null); }, ms || 120000);
+      function end(snap, err) { if (fin) return; fin = true; clearTimeout(tm); setTimeout(function () { try { if (un) un(); } catch (e) {} }, 0); if (snap) { try { ok(snap); } catch (e) { console.error(e); } } else if (fail) fail(err); }
+      try { un = F.onSnapshot(target, OPT, function (snap) { if (!snap.metadata.fromCache) end(snap); }, function (e) { end(null, e); }); } catch (e) { end(null, e); }
+    };
+    var nLocal = function () { var n = 0; for (var p in DOCS) if (!LOCALONLY.test(p)) n++; return n; };
+    var status = function () { setStatus('on', nLocal() + ' docs'); };
+    var held = function (p) { return !!(PEND[p] || CL.q[p]) || LOCALONLY.test(p); };   // this device's own unsent change, or a record that never goes to the cloud
+    // apply a batch of cloud records: the "dels" lists first, so a record deleted and made again ends up present
+    var applyAll = function (X) { X.filter(function (x) { return x.p.slice(0, 5) === 'dels/'; }).concat(X.filter(function (x) { return x.p.slice(0, 5) !== 'dels/'; })).forEach(function (x) { cloudApply(x.p, x.d, false); }); };
+    var gather = function (snap, X, have) { snap.forEach(function (d) { var x = d.data() || {}; if (!x.p) return; if (have) have[x.p] = 1; X.push(x); }); useAdd(snap.size, 0); };
+    var seeded = function () { try { return localStorage.getItem('nxCloudSeeded') === '1'; } catch (e) { return true; } };
+    var setDeep = function () { LAZY.forEach(function (c) { DEEP.have[c] = !!(M && M.deep[c]); }); };
+    var one = {};
+    DEEP = { lazy: lazy, have: {}, p: {},
+      load: function (c) {
+        if (!lazy[c] || DEEP.have[c]) return Promise.resolve(); if (DEEP.p[c]) return DEEP.p[c];
+        return DEEP.p[c] = new Promise(function (res) {
+          var T = {}; RTS.push(T);
+          once(rq([c + '/', c + '0']), function (snap) {
+            var X = [], have = {}; gather(snap, X, have); applyAll(X);
+            Object.keys(IDX[c] || {}).forEach(function (id) { var p = c + '/' + id; if (!have[p] && !held(p) && !T[p]) dropDoc(p); });
+            RTS.splice(RTS.indexOf(T), 1); DEEP.have[c] = true; if (M) M.deep[c] = 1; lsFlush().then(function () { metaSave(); }); res();
+          }, function () { RTS.splice(RTS.indexOf(T), 1); delete DEEP.p[c]; res(); }, 90000);
+        });
+      },
+      one: function (p) {
+        if (one[p]) return one[p];
+        return one[p] = new Promise(function (res) {
+          once(F.doc(CL.db, F.col, pk(p)), function (sn) { /* asked once per session: anything newer arrives by itself */ var ex = typeof sn.exists === 'function' ? sn.exists() : sn.exists; useAdd(1, 0); if (ex) { var x = sn.data() || {}; if (x.p) cloudApply(x.p, x.d, false); } res(); }, function () { delete one[p]; res(); }, 8000);
+        });
+      } };
+    // a record left the "changed since" list: ask the cloud whether it is really gone (the "dels" list normally said so already)
+    var verify = function (p) { setTimeout(function () { if (DOCS[p] === undefined || held(p)) return; once(F.doc(CL.db, F.col, pk(p)), function (sn) { var ex = typeof sn.exists === 'function' ? sn.exists() : sn.exists; useAdd(1, 0); if (!ex) { if (!held(p)) dropDoc(p); } else { var x = sn.data() || {}; if (x.p) cloudApply(x.p, x.d, false); } }, null, 20000); }, 6000); };
+    var listening = false;
+    var listen = function (T0) {
+      if (listening) return; listening = true;
+      F.onSnapshot(F.query(col, F.where('t', '>', T0)), OPT, function (snap) {
+        var at = Date.now(), X = [], nr = 0;
+        snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (!x.p) return; nr++; if (ch.type === 'removed') verify(x.p); else X.push(x); });
+        applyAll(X);
+        if (!snap.metadata.fromCache) { if (nr) useAdd(nr, 0); lsFlush().then(function (ok) { if (ok && M) { if (at > M.t) M.t = at; M.seen = Date.now(); metaSave(); } }); status(); }
+      }, onErr);
+    };
+    // screens that were already waiting for a history collection before the sync started
+    var kick = function () { subs.forEach(function (s) { if (deepNeed(s.col)) deepLoad(s.col); }); };
+    // full check of everything this device holds against the cloud (once a day at first, then once a week): repairs anything the
+    // "changed since" way could have missed, e.g. a deletion made by a device that still runs an older version
+    var recBusy = false;
+    var reconcile = function (done) {
+      if (recBusy || !M) return; recBusy = true; var T = {}; RTS.push(T);
+      var ranges = CORE.slice(); LAZY.forEach(function (c) { if (M.deep[c]) ranges.push([c + '/', c + '0']); });
+      var snaps = [], left = ranges.length, failed = false;
+      var end = function (ok) { var i = RTS.indexOf(T); if (i >= 0) RTS.splice(i, 1); recBusy = false; if (done) done(ok); };
+      var fin = function () {
+        if (failed) { end(false); return; }
+        var X = [], have = {}; snaps.forEach(function (sn) { gather(sn, X, have); }); applyAll(X);
+        var sd = seeded();
+        Object.keys(DOCS).forEach(function (p) { if (have[p] || held(p) || T[p]) return; var c = colOf(p); if (lazy[c] && !M.deep[c]) return; if (!sd) { cloudPush(p, DOCS[p]); return; } trash(p); dropDoc(p); });
+        try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {}
+        lsFlush().then(function (ok) { if (ok) { M.full = Date.now(); metaSave(); } end(ok); }); status();
+      };
+      ranges.forEach(function (r) { once(rq(r), function (sn) { snaps.push(sn); if (!--left) fin(); }, function () { failed = true; if (!--left) fin(); }, 180000); });
+    };
+    SYNC.full = function () { return new Promise(function (res) { if (recBusy || !M) { res(false); return; } reconcile(res); }); };
+
+    M = metaLoad(); var n0 = nLocal();
+    if (M && n0 > 0 && now - (M.seen || 0) < STALE) {              // the usual start: open at once, then catch up
+      setDeep(); delsExpire(true); openReady(); status(); listen(M.t - MARGIN); kick();
+      if (now - (M.full || 0) > FULLMS || !seeded()) setTimeout(function () { reconcile(); }, 15000);
+      return;
+    }
+    if (!WEB && n0 > 0) {                                           // PC app coming from the old way: it already has a full copy
+      M = { t: now, seen: 0, full: 0, deep: {}, dl: {} }; LAZY.forEach(function (c) { M.deep[c] = 1; });
+      setDeep(); openReady(); listen(now - MARGIN); setTimeout(function () { reconcile(); }, 3000);
+      return;
+    }
+    // first time on this device (or away for more than two weeks): fetch the working data once
+    M = null; setDeep();
+    var bar = function (k) { if (!WEB || CL.gotData) return; var pc = Math.min(100, Math.round(k * 100 / CORE.length)); showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin:14px 0 8px;height:8px;border-radius:6px;background:#243049;overflow:hidden"><div style="height:100%;width:' + Math.max(6, pc) + '%;background:linear-gradient(90deg,#ff8a1f,#ff5e0e);transition:width .4s"></div></div><div style="color:#9ca3af;font:500 13px Inter,system-ui">' + pc + '% · first time on this device can take a minute</div>', true); };
+    var fresh = function () {
+      var start = Date.now(), snaps = [], left = CORE.length, failed = false; bar(0);
+      var fin = function () {
+        if (failed) {   // no answer from the cloud: work with what this device has (if anything) and try again shortly
+          setStatus('off', 'will retry'); if (n0 > 0 && !CL.gotData) openReady(); setTimeout(fresh, n0 > 0 ? 30000 : 10000); return;
+        }
+        var X = [], have = {}; snaps.forEach(function (sn) { gather(sn, X, have); });
+        M = { t: start, seen: Date.now(), full: Date.now(), deep: {}, dl: {} }; setDeep();
+        Object.keys(DOCS).forEach(function (p) { if (!have[p] && !held(p)) dropDoc(p); });   // an old copy of this device: the cloud is right
+        applyAll(X);
+        try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {}
+        lsFlush().then(function () { metaSave(); }); openReady(); status(); listen(start - MARGIN); kick();
+      };
+      CORE.forEach(function (r) { once(rq(r), function (sn) { snaps.push(sn); bar(snaps.length); if (!--left) fin(); }, function () { failed = true; if (!--left) fin(); }, 180000); });
+    };
+    fresh();
+  }
   function cloudStart() {
     var F = window.nxFirebase; if (!F) { setStatus('none'); return; }
     try {
@@ -223,6 +413,7 @@
         };
         var onErr = function (e) { setStatus('off', (e && e.code) || 'error'); };
         var openReady = function () { appReady(); CL.gotData = true; if (CL.resolveReady) { CL.resolveReady(); CL.resolveReady = null; } if (WEB) hideOv(); };
+        var legacyStart = function () {
         if (WEB && F.query && F.where) {   // PC app keeps the single listener: its cache resumes instantly and it has its own saved copy
           // Fast start: load the working data first, then the big history/log collections in the background.
           var DEF = ['activity', 'ledger', 'printhist', 'saleslog', 'workreports'];
@@ -270,7 +461,14 @@
           if (!snap.metadata.fromCache) { setStatus('on', snap.size + ' docs'); var have2 = {}; snap.forEach(function (d) { var x = d.data(); if (x && x.p) have2[x.p] = 1; }); seedCheck(have2); }
         }, onErr);
         }
-        CL.ready = true; cloudFlush();
+          setTimeout(function () { delsExpire(false); }, 60000);
+        };
+        var go = function (delta) {
+          if (delta) { try { deltaStart(F, openReady, onErr); } catch (e) { console.error('delta sync failed to start', e); delta = false; } }
+          if (!delta) { SYNC.mode = 'legacy'; M = null; DEEP = null; try { localStorage.removeItem(MK); } catch (e) {} legacyStart(); }
+          CL.ready = true; cloudFlush(); pendNames();
+        };
+        if (SYNC.want === 'delta' && F.query && F.where) { if (WEB) lsOpen().then(go); else go(true); } else go(false);
       });
       window.addEventListener('online', function () { cloudFlush(); }); window.addEventListener('offline', function () { setStatus('off', 'no internet'); });
     } catch (e) { console.error('cloud sync failed', e); setStatus('off', 'error'); }
@@ -325,10 +523,10 @@
       n++;
       // already the same here (and so in the cloud): nothing to write or upload
       if (DOCS[o.p] !== undefined && JSON.stringify(DOCS[o.p]) === JSON.stringify(o.d)) same++;
-      else { DOCS[o.p] = o.d; var c = colOf(o.p); (IDX[c] = IDX[c] || {})[idOf(o.p)] = 1; touched[c] = 1; CL.q[o.p] = { v: o.d }; }
+      else { DOCS[o.p] = o.d; var c = colOf(o.p); (IDX[c] = IDX[c] || {})[idOf(o.p)] = 1; touched[c] = 1; CL.q[o.p] = { v: o.d }; lsMark(o.p); }
       if (n % 500 === 0) { toast('Importing… ' + n + ' / ' + lines.length); await new Promise(function (r) { setTimeout(r, 0); }); }
     }
-    notify('__all'); Object.keys(touched).forEach(function (c) { notify(c); }); dirty = true; flush(); cloudFlush();
+    notify('__all'); Object.keys(touched).forEach(function (c) { notify(c); }); dirty = true; flush(); if (LS.ok) lsFlush(); cloudFlush();
     return { n: n, man: man, same: same };
   }
   function importUi() {
@@ -348,7 +546,11 @@
   }
   window.nxImportBackup = importBackup;
   // every record of the app, for the admin panel's backup download (waits for the history collections that load in the background)
-  window.nxAllDocs = async function () { try { if (GATE) await Promise.all(Object.keys(GATE).filter(function (k) { return GATE[k] && typeof GATE[k].then === 'function'; }).map(function (k) { return GATE[k]; })); } catch (e) {} return DOCS; };
+  window.nxDeep = function (col) { return !deepNeed(col); };   // is this history collection on this device already?
+  window.nxCloudSync = { info: function () { var n = 0, by = {}; for (var p in DOCS) { if (LOCALONLY.test(p)) continue; n++; var c = colOf(p); by[c] = (by[c] || 0) + 1; } return { mode: SYNC.mode, want: SYNC.want, forced: SYNC.forced, status: CL.status, docs: n, by: by, meta: M, deep: DEEP ? DEEP.have : 'all', pending: Object.keys(CL.q).length, reads: USE.r, writes: USE.w, local: WEB ? (LS.ok ? 'IndexedDB' : 'none') : 'file' }; },
+    trash: function () { try { return JSON.parse(localStorage.getItem('nxTrash') || '[]'); } catch (e) { return []; } },
+    full: function () { return SYNC.full ? SYNC.full() : Promise.resolve(false); } };
+  window.nxAllDocs = async function () { try { if (DEEP) await Promise.all(LAZY.map(deepLoad)); } catch (e) {} try { if (GATE) await Promise.all(Object.keys(GATE).filter(function (k) { return GATE[k] && typeof GATE[k].then === 'function'; }).map(function (k) { return GATE[k]; })); } catch (e) {} return DOCS; };
 
   window.nxDesktop = { folder: N.getFolder, pickFolder: N.pickFolder, openFolder: N.openFolder, list: N.list, read: N.read, write: N.write };
 
