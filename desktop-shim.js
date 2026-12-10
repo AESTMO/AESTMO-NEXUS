@@ -135,6 +135,22 @@
     if (it.x) { if (DOCS[p] !== undefined) { delete DOCS[p]; var c0 = colOf(p); if (IDX[c0]) delete IDX[c0][idOf(p)]; } } else { DOCS[p] = clone(it.v); var c1 = colOf(p); (IDX[c1] = IDX[c1] || {})[idOf(p)] = 1; } });
   function pendSave() { clearTimeout(pendT); pendT = setTimeout(function () { try { var k = Object.keys(PEND); if (k.length > 300) return; localStorage.setItem(PK, JSON.stringify(PEND)); } catch (e) {} }, 250); }
   function cloudPush(p, v) { if (/^(presence|locks)\//.test(p)) return; CL.q[p] = { v: v }; PEND[p] = v === undefined ? { x: 1, t: Date.now() } : { v: v, t: Date.now() }; pendSave(); cloudFlush(); }
+  // ---- usage counter: how many cloud reads and writes THIS device made today (shown in the admin panel) ----
+  var USE = { d: '', r: 0, w: 0, s: 0, sr: 0, sw: 0 }, UK = 'nxUse';
+  function useDay() { var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
+  try { var u0 = JSON.parse(localStorage.getItem(UK) || 'null'); if (u0 && u0.d === useDay()) USE = u0; } catch (e) {}
+  function useAdd(r, w) { try { var d = useDay(); if (USE.d !== d) USE = { d: d, r: 0, w: 0, s: 0, sr: 0, sw: 0 }; USE.r += r || 0; USE.w += w || 0; var t = Date.now(); if (t - (useAdd.t || 0) > 5000) { useAdd.t = t; localStorage.setItem(UK, JSON.stringify(USE)); } } catch (e) {} }
+  function useSave(force) { try {
+    if (!CL.ready || !USE.d) return; var now = Date.now(), delta = (USE.r - USE.sr) + (USE.w - USE.sw);
+    if (!delta && !force) return; if (!force && now - USE.s < 15 * 60 * 1000) return; if (force && delta < 20 && now - USE.s < 15 * 60 * 1000) return;
+    var id = ''; try { id = localStorage.getItem('nxPcId') || ''; } catch (e) {} if (!id) return;
+    var uid = '', nm = ''; try { uid = (window.nxWhoId && window.nxWhoId()) || ''; nm = (uid && window.nxNameImpl && window.nxNameImpl(uid)) || ''; } catch (e) {}
+    USE.s = now; USE.sr = USE.r; USE.sw = USE.w + 1; USE.w += 1;   // this save is itself one write
+    try { localStorage.setItem(UK, JSON.stringify(USE)); } catch (e) {}
+    cloudPush('usage/' + USE.d + '_' + id, { day: USE.d, id: id, r: USE.r, w: USE.w, uid: uid, name: nm, dev: (window.nxDev ? window.nxDev() : (WEB ? 'Web' : 'PC app')), build: window.NX_BUILD || 0, ts: now });
+  } catch (e) {} }
+  setInterval(function () { useSave(false); }, 60000);
+  window.addEventListener('pagehide', function () { useSave(true); });
   function cloudFlush() {
     if (!CL.db || !CL.ready) return; var F = window.nxFirebase, all = Object.keys(CL.q), keys = all.slice(0, 250);
     if (all.length > 250) setTimeout(cloudFlush, 400);
@@ -142,7 +158,7 @@
       var item = CL.q[p]; delete CL.q[p];
       var ref = F.doc(CL.db, F.col, pk(p)), pr;
       try { pr = item.v === undefined ? F.deleteDoc(ref) : F.setDoc(ref, { p: p, d: JSON.stringify(item.v), t: Date.now() }); } catch (e) { CL.q[p] = item; return; }
-      pr.then(function () { if (!CL.q[p] && PEND[p]) { delete PEND[p]; pendSave(); } });   // the cloud has it now
+      pr.then(function () { if (!/^usage\//.test(p)) useAdd(0, 1); if (!CL.q[p] && PEND[p]) { delete PEND[p]; pendSave(); } });   // the cloud has it now
       pr.catch(function (e) { if (!CL.q[p]) CL.q[p] = item; setStatus('off', 'will retry'); setTimeout(cloudFlush, 15000); });
     });
   }
@@ -198,7 +214,7 @@
         }
         hideOv(); if (WEB && !CL.gotData) showOv('<div style="font:800 17px Inter,system-ui">Loading your data…</div><div style="margin-top:8px;color:#9ca3af;font:500 13px Inter,system-ui">First time on this device can take a minute.</div>', true);
         if (CL.listening) return; CL.listening = true;
-        var applySnap = function (snap) { snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (x.p) cloudApply(x.p, x.d, ch.type === 'removed'); }); };
+        var applySnap = function (snap) { try { if (!snap.metadata.fromCache) { var nr = 0; snap.docChanges().forEach(function (c) { if (!c.doc.metadata.hasPendingWrites) nr++; }); if (nr) useAdd(nr, 0); } } catch (e) {} snap.docChanges().forEach(function (ch) { if (ch.doc.metadata.hasPendingWrites) return; var x = ch.doc.data() || {}; if (x.p) cloudApply(x.p, x.d, ch.type === 'removed'); }); };
         var seedCheck = function (have) {
           if (CL.migrated) return; CL.migrated = true; var done = false; try { done = localStorage.getItem('nxCloudSeeded') === '1'; } catch (e) {}
           if (!done) { Object.keys(DOCS).forEach(function (p) { if (!have[p]) cloudPush(p, DOCS[p]); }); try { localStorage.setItem('nxCloudSeeded', '1'); } catch (e) {} }

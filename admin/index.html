@@ -87,7 +87,8 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:ho
     <div class="top"><h1>Overview</h1><span class="sp"></span><span class="pill" id="ovBuild"></span></div>
     <div class="grid" id="ovStats"></div>
     <div class="card"><h3>Data in the cloud</h3><div id="ovCloud" class="muted">Counting…</div></div>
-    <div class="card"><h3>Online right now</h3><div class="tw"><table><thead><tr><th>Person</th><th>Status</th><th>Device</th><th>Build</th><th>Last seen</th></tr></thead><tbody id="ovOnline"></tbody></table></div></div>
+    <div class="card"><div class="row"><h3 style="flex:1;margin:0">Cloud reads &amp; writes</h3><a class="btn g s" href="https://console.firebase.google.com/project/aestmo-nexus/firestore/databases/-default-/usage" target="_blank" rel="noopener">Google's exact figures ↗</a></div><div id="ovUse" class="muted" style="margin-top:10px">Waiting for the devices to report…</div></div>
+    <div class="card"><h3>Devices seen today</h3><div class="tw"><table><thead><tr><th>Person</th><th>Status</th><th>Device</th><th>Build</th><th>Last seen</th><th>Reads</th><th>Writes</th></tr></thead><tbody id="ovOnline"></tbody></table></div></div>
     <div class="card"><h3>Latest activity</h3><div class="tw"><table><thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Detail</th><th>Device</th></tr></thead><tbody id="ovAct"></tbody></table></div></div>
   </section>
 
@@ -144,7 +145,7 @@ var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){r
 var ROLES={manager:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],staff:['inv','ledger','scan','hht','returns'],viewer:['inv'],developer:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],owner:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools']};
 var RNAME={manager:'Manager',staff:'Staff',viewer:'Viewer (Inventory only)',owner:'Owner level (all features)',developer:'Developer',custom:'Custom'};
 var SECT=[['inv','Inventory'],['ledger','Ledger'],['scan','Scan'],['hht','HHT'],['reorder','Reorder'],['returns','Returns'],['reviews','Reviews'],['upload','Upload tools'],['tools','Labels & tools']];
-var MAIN=[],F=[],db=null,users={},acts=[],pres=[],feat={st:{},soon:[],sw:{}},cfg={},defRole='staff',me=null;   // me: {owner:true} or {uid}
+var MAIN=[],F=[],db=null,users={},acts=[],pres=[],uses=[],feat={st:{},soon:[],sw:{}},cfg={},defRole='staff',me=null;   // me: {owner:true} or {uid}
 var isOwner=function(){return !!(me&&me.owner);};
 var toastT=0;function toast(t,bad){var e=$('toast');e.textContent=t;e.style.background=bad?'#b91c1c':'#111827';e.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){e.style.display='none';},3800);}
 function when(ts){if(!ts)return '—';var d=new Date(ts),n=new Date(),same=d.toDateString()===n.toDateString();return (same?'Today':d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}))+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
@@ -186,13 +187,21 @@ function drawAll(){if(!me)return;drawOver();drawStaff();drawAct();drawFeat();dra
 /* ---------- overview ---------- */
 function lastIn(uid){for(var i=0;i<acts.length;i++){if(acts[i].uid===uid&&acts[i].action==='Signed in')return acts[i].ts;}return 0;}
 function drawOver(){var U=Object.keys(users).map(function(k){return users[k];}),today=new Date();today.setHours(0,0,0,0);
-  var on=pres.filter(function(p){return p.st!=='offline'&&Date.now()-p.ts<5*60*1000;});
-  var st=[[U.length,'Staff accounts'],[U.filter(function(u){return u.blocked;}).length,'Paused accounts'],[on.length,'Online now'],[acts.filter(function(a){return a.action==='Signed in'&&a.ts>=+today;}).length,'Sign-ins today'],[acts.filter(function(a){return a.ts>=+today;}).length,'Actions today']];
+  var day=dayKey(Date.now()),todayU=uses.filter(function(x){return x.day===day;}),live=function(x){return Date.now()-x.ts<20*60*1000;},on=todayU.filter(live);
+  var st=[[U.length,'Staff accounts'],[U.filter(function(u){return u.blocked;}).length,'Paused accounts'],[on.length,'Devices active (20 min)'],[acts.filter(function(a){return a.action==='Signed in'&&a.ts>=+today;}).length,'Sign-ins today'],[acts.filter(function(a){return a.ts>=+today;}).length,'Actions today']];
   $('ovStats').innerHTML=st.map(function(x){return '<div class="stat"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';}).join('');
-  var rows=pres.slice().sort(function(a,b){return b.ts-a.ts;}).slice(0,40).map(function(p){var live=p.st!=='offline'&&Date.now()-p.ts<5*60*1000;return '<tr><td><b>'+esc(p.name||p.uid)+'</b></td><td><span class="pill '+(live?'ok':'')+'">'+(live?(p.st==='away'?'Away':'Online'):'Offline')+'</span></td><td>'+esc(p.dev||'—')+'</td><td>'+(p.build?esc(p.build):'—')+'</td><td class="muted">'+ago(p.ts)+'</td></tr>';});
-  $('ovOnline').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">Nobody has been seen yet.</td></tr>';
+  $('ovOnline').innerHTML=todayU.slice().sort(function(a,b){return b.ts-a.ts;}).map(function(p){return '<tr><td><b>'+esc(p.name||'Not signed in')+'</b></td><td><span class="pill '+(live(p)?'ok':'')+'">'+(live(p)?'Active':'Idle')+'</span></td><td>'+esc(p.dev||'—')+'</td><td>'+(p.build?esc(p.build):'—')+'</td><td class="muted">'+ago(p.ts)+'</td><td>'+(+p.r||0).toLocaleString('en-IN')+'</td><td>'+(+p.w||0).toLocaleString('en-IN')+'</td></tr>';}).join('')||'<tr><td colspan="7" class="muted">No device has reported today yet. Devices report every 15 minutes once they run build 52 or newer.</td></tr>';
+  drawUse();
   $('ovAct').innerHTML=acts.slice(0,12).map(function(a){return '<tr><td class="muted" style="white-space:nowrap">'+when(a.ts)+'</td><td><b>'+esc(a.name||a.uid)+'</b></td><td>'+esc(a.action)+'</td><td class="muted">'+esc(a.detail)+'</td><td>'+esc(a.dev||'—')+'</td></tr>';}).join('')||'<tr><td colspan="5" class="muted">No activity yet.</td></tr>';
 }
+function dayKey(ts){var n=new Date(ts);return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}
+var RLIM=50000,WLIM=20000;   // Firebase free plan, per day
+function meter(label,val,lim){var pc=val*100/lim;return '<div style="flex:1 1 260px"><div class="row" style="justify-content:space-between"><b style="color:var(--ink)">'+label+'</b><span><b style="color:var(--ink);font-size:18px">'+val.toLocaleString('en-IN')+'</b> of '+lim.toLocaleString('en-IN')+' free per day</span></div><div style="height:10px;border-radius:6px;background:#e8ecf3;overflow:hidden;margin:6px 0"><div style="height:100%;width:'+Math.max(1,Math.min(100,pc)).toFixed(1)+'%;background:'+(pc>80?'var(--bad)':pc>50?'#d97706':'var(--pri)')+'"></div></div><span class="pill '+(pc>80?'bad':pc>50?'warn':'ok')+'">'+pc.toFixed(1)+'% used today</span></div>';}
+function drawUse(){var by={};uses.forEach(function(x){var d=by[x.day]=by[x.day]||{r:0,w:0,n:0};d.r+=+x.r||0;d.w+=+x.w||0;d.n++;});var days=Object.keys(by).sort().reverse(),t=by[dayKey(Date.now())]||{r:0,w:0,n:0};
+  if(!days.length){$('ovUse').innerHTML='No device has reported yet. Each device counts its own cloud reads and writes and reports every 15 minutes (from build 52).';return;}
+  $('ovUse').innerHTML='<div class="row" style="gap:26px;align-items:flex-start">'+meter('Reads today',t.r,RLIM)+meter('Writes today',t.w,WLIM)+'</div>'+
+   '<div class="tw" style="margin-top:12px"><table><thead><tr><th>Day</th><th>Reads</th><th>Writes</th><th>Devices</th></tr></thead><tbody>'+days.slice(0,14).map(function(d){var x=by[d];return '<tr><td>'+esc(d)+'</td><td'+(x.r>RLIM*0.8?' style="color:var(--bad);font-weight:700"':'')+'>'+x.r.toLocaleString('en-IN')+'</td><td'+(x.w>WLIM*0.8?' style="color:var(--bad);font-weight:700"':'')+'>'+x.w.toLocaleString('en-IN')+'</td><td>'+x.n+'</td></tr>';}).join('')+'</tbody></table></div>'+
+   '<div class="small" style="margin-top:8px">Counted by the Nexus apps themselves, so it is an estimate: devices on an older build are not counted, and Google may count a little differently. For the exact figures use the button above (sign in with the Google account that owns the Firebase project).</div>';}
 fetch('../version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){$('ovBuild').textContent='Latest build: '+v.build;window.__latest=v.build;}).catch(function(){});
 
 /* ---------- staff ---------- */
@@ -266,7 +275,7 @@ $('sePwSave').addEventListener('click',async function(){if(!isOwner())return;var
   try{var salt=hex(crypto.getRandomValues(new Uint8Array(16)));await db.doc('meta/resetpw').set({salt:salt,hash:await pbk(a,salt)});$('seP1').value=$('seP2').value='';log('Admin panel: owner password changed','');toast('Owner password changed.');}catch(e){toast('Could not save.',true);}});
 
 /* ---------- backup ---------- */
-var NAMES={chunks:'Inventory (SKUs)',ledger:'Ledger entries',users:'Staff accounts',activity:'Activity (14 days)',scanhist:'Saved scan batches',printhist:'Print history',workreports:'Work reports',saleslog:'Sales log',reviews:'Reviews',audithist:'Shelf audits',meta:'Settings',finder:'Cover finder',fkrhist:'Returns history',presence:'Online status'};
+var NAMES={chunks:'Inventory (SKUs)',ledger:'Ledger entries',users:'Staff accounts',activity:'Activity (14 days)',scanhist:'Saved scan batches',printhist:'Print history',workreports:'Work reports',saleslog:'Sales log',reviews:'Reviews',audithist:'Shelf audits',meta:'Settings',finder:'Cover finder',fkrhist:'Returns history',presence:'Online status',usage:'Usage reports'};
 async function allDocs(){return window.nxAllDocs?await window.nxAllDocs():{};}
 function fmtSize(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';}
 var FREE=1024*1048576;   // Firebase free plan: 1 GB of stored data
@@ -297,7 +306,7 @@ $('bkUsers').addEventListener('click',function(){csv([['Name','User ID','Job','R
   db=await window.claude.use('db');
   db.collection('users').onSnapshot(function(sn){var o={};sn.forEach(function(d){var v=d.data();if(v){v=Object.assign({},v);v.id=v.id||d.id;o[v.id]=v;}});users=o;if(me&&!isOwner()&&(!users[me.uid]||users[me.uid].blocked||!(users[me.uid].adm||users[me.uid].role==='developer'))){try{sessionStorage.removeItem('nxadm');}catch(e){}location.reload();return;}if(me){drawStaff();drawOver();}});
   db.collection('activity').onSnapshot(function(sn){var a=[];sn.forEach(function(d){var v=d.data();if(v&&v.ts)a.push({ts:v.ts,uid:v.uid||'',name:v.name||'',job:v.job||'',action:v.action||'',detail:v.detail||'',dev:v.dev||'',build:v.build||0});});a.sort(function(x,y){return y.ts-x.ts;});acts=a;if(me){drawOver();drawAct();drawStaff();}});
-  db.collection('presence').onSnapshot(function(sn){var a=[];sn.forEach(function(d){var v=d.data();if(v&&v.ts)a.push(v);});pres=a;if(me)drawOver();});
+  db.collection('usage').onSnapshot(function(sn){var a=[],old=dayKey(Date.now()-35*864e5);sn.forEach(function(d){var v=d.data();if(!v||!v.day)return;if(v.day<old){try{db.doc('usage/'+d.id).delete();}catch(e){}return;}a.push(v);});uses=a;if(me)drawOver();});
   db.doc('meta/features').onSnapshot(function(sn){var o=sn&&sn.exists?sn.data():{};feat={st:Object.assign({},o.st||{}),soon:Array.isArray(o.soon)?o.soon:[],sw:Object.assign({},o.sw||{})};(o.off||[]).forEach(function(k){if(feat.st[k]===undefined)feat.st[k]='off';});if(me)drawFeat();});
   db.doc('meta/appsettings').onSnapshot(function(sn){cfg=sn&&sn.exists?Object.assign({},sn.data()):{};if(me)drawSet();});
   try{var d=await db.doc('meta/usersettings').get();if(d.exists&&d.data().defRole)defRole=d.data().defRole;}catch(e){}
