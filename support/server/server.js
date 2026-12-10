@@ -144,6 +144,27 @@ async function refreshContacts(force) {
     contacts = m;
   } catch (e) { console.log('Contacts error:', e.message); }
 }
+// WhatsApp now uses private "LID" ids (12345@lid) for many chats - these are NOT phone numbers.
+// Look up the real number once per chat and remember it.
+const lidMap = loadJson('lid-phones.json', {});      // '1234@lid' -> '9198xxxxxxx' ('' = WhatsApp did not share it)
+async function resolveLids(ids) {
+  const todo = [...new Set(ids)].filter(id => id && id.endsWith('@lid') && !(id in lidMap));
+  if (!todo.length || !wa || !wa.getContactLidAndPhone) return;
+  for (let i = 0; i < todo.length; i += 25) {
+    const part = todo.slice(i, i + 25);
+    try {
+      const res = await wa.getContactLidAndPhone(part);
+      part.forEach((id, k) => { const pn = res && res[k] && res[k].pn; lidMap[id] = pn ? String(pn).split('@')[0] : ''; });
+    } catch (e) { console.log('LID lookup failed:', e.message); part.forEach(id => { lidMap[id] = lidMap[id] || ''; }); }
+  }
+  saveJson('lid-phones.json', lidMap);
+}
+function phoneOf(id) {
+  if (!id) return '';
+  if (id.endsWith('@lid')) return lidMap[id] || '';
+  return id.split('@')[0];
+}
+
 function rememberName(chatId, notifyName) {
   if (!chatId || !notifyName) return;
   const n = String(notifyName).trim().slice(0, 60);
@@ -155,14 +176,15 @@ function fmtNumber(user) {
   return '+' + user;
 }
 function resolveName(id, chatName) {
-  const mt = meta[id] || {}; const ct = contacts.get(id) || {};
+  const mt = meta[id] || {}; const ph = phoneOf(id);
+  const ct = { ...(ph ? contacts.get(ph + '@c.us') || {} : {}), ...Object.fromEntries(Object.entries(contacts.get(id) || {}).filter(([k, v]) => v)) };
   const isNum = (x) => !x || /^[+\d\s()-]+$/.test(x);
   if (mt.customName) return { name: mt.customName, source: 'staff' };
   if (ct.name && !isNum(ct.name)) return { name: ct.name, source: 'saved' };
   if (chatName && !isNum(chatName)) return { name: chatName, source: 'saved' };
   const push = ct.pushname || waNames[id] || ct.verified;
   if (push && !isNum(push)) return { name: push, source: 'whatsapp' };
-  return { name: fmtNumber(id.split('@')[0]), source: 'number' };
+  return { name: ph ? fmtNumber(ph) : 'WhatsApp customer', source: 'number' };
 }
 
 async function serializeChat(c) {
@@ -175,8 +197,8 @@ async function serializeChat(c) {
     id,
     name: nm.name,
     nameSource: nm.source,
-    number: c.id.user || '',
-    numberText: fmtNumber(c.id.user || ''),
+    number: phoneOf(id),
+    numberText: phoneOf(id) ? fmtNumber(phoneOf(id)) : 'Number hidden by WhatsApp',
     isGroup: !!c.isGroup,
     unreadCount: c.unreadCount || 0,
     timestamp: c.timestamp || 0,
@@ -347,7 +369,7 @@ Rules:
 - Use the customer's first name when known (only if it looks like a real name).
 - Never say you are Flipkart, Amazon or Meesho support. If something can only be done in their app (e.g. raising a return), explain that clearly as the brand.
 - Return 3 different options: [0] the best complete reply, [1] a shorter one, [2] a different approach (e.g. asking for details or apologising more).`;
-  const user = `Customer: ${name || 'unknown name'} (+${(chat.id && chat.id.user) || ''})
+  const user = `Customer: ${name || 'unknown name'}${phoneOf(chatId) ? ' (+' + phoneOf(chatId) + ')' : ''}
 Issue type set by staff: ${m.label || 'not set'}
 Internal staff note: ${m.note || 'none'}
 ${staffHint ? 'What the staff member wants to say: ' + staffHint + '\n' : ''}
@@ -427,6 +449,7 @@ app.get('/api/chats', async (req, res) => {
   try {
     await refreshContacts(req.query.refresh === '1');
     const chats = await wa.getChats();
+    await resolveLids(chats.map(c => c.id._serialized).filter(isCustomerChatId));
     const list = [];
     for (const c of chats) {
       if (!isCustomerChatId(c.id._serialized)) continue;

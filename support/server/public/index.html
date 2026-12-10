@@ -456,7 +456,7 @@ function renderHeader(){
   const c = chats.find(x=>x.id===current); if(!c) return;
   $('cName').textContent = c.name;
   const srcTxt = { staff:'Name set by team', saved:'Saved contact', whatsapp:'WhatsApp name', number:'Name unknown' }[c.nameSource] || '';
-  $('cNum').innerHTML = (c.nameSource!=='number' && c.numberText ? esc(c.numberText) + ' ' : '') + (srcTxt ? `<span class="src">${srcTxt}</span>` : '');
+  $('cNum').innerHTML = (c.numberText && c.numberText !== c.name ? esc(c.numberText) + ' ' : '') + (srcTxt ? `<span class="src">${srcTxt}</span>` : '');
   $('cAv').innerHTML = avHtml(c); $('cAv').style.background = avColor(c.id);
   [...$('cSeg').children].forEach(b => b.classList.toggle('on', b.dataset.s === stOf(c)));
 }
