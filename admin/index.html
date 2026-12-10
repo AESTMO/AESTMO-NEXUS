@@ -142,8 +142,8 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:ho
 'use strict';
 var $=function(i){return document.getElementById(i);};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
-var ROLES={manager:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],staff:['inv','ledger','scan','hht','returns'],viewer:['inv'],developer:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],owner:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools']};
-var RNAME={manager:'Manager',staff:'Staff',viewer:'Viewer (Inventory only)',owner:'Owner level (all features)',developer:'Developer',custom:'Custom'};
+var ROLES={manager:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],staff:['inv','ledger','scan','hht','returns'],viewer:['inv'],developer:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],owner:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],picker:['scan'],invplan:['inv','scan','upload','tools']};
+var RNAME={manager:'Manager',staff:'Staff',viewer:'Viewer (Inventory only)',owner:'Owner level (all features)',developer:'Developer',custom:'Custom',picker:'Picker — picking list only',invplan:'Inventory plan — uploads lists, assigns pickers'};
 var SECT=[['inv','Inventory'],['ledger','Ledger'],['scan','Scan'],['hht','HHT'],['reorder','Reorder'],['returns','Returns'],['reviews','Reviews'],['upload','Upload tools'],['tools','Labels & tools']];
 var MAIN=[],F=[],db=null,users={},acts=[],pres=[],uses=[],feat={st:{},soon:[],sw:{}},cfg={},defRole='staff',me=null;   // me: {owner:true} or {uid}
 var isOwner=function(){return !!(me&&me.owner);};
@@ -229,7 +229,7 @@ function openUser(id){var u=id?users[id]:null,isNew=!u;u=u||{role:defRole,allow:
   '<label class="f">Name</label><input type="text" id="dName" value="'+esc(u.label||'')+'">'+
   '<div class="row"><div class="gr"><label class="f">User ID (for sign-in)</label><input type="text" id="dId" value="'+esc(u.loginId||'')+'" autocapitalize="off"></div><div class="gr"><label class="f">Job / department</label><input type="text" id="dJob" value="'+esc(u.job||'')+'"></div></div>'+
   '<label class="f">Gmail for the login code (empty = company Gmail)</label><input type="email" id="dMail" value="'+esc(u.email||'')+'" placeholder="name@gmail.com">'+
-  '<label class="f">Role</label><select id="dRole">'+['staff','manager','viewer','owner','developer','custom'].map(function(r){return '<option value="'+r+'"'+((u.role||'custom')===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('')+'</select>'+
+  '<label class="f">Role</label><div class="muted small" style="margin:-2px 0 4px"><b>Picker</b>: sees only his picking list on phone / HHT. <b>Inventory plan</b>: uploads the inventory and picking lists and gives bins to pickers.</div><select id="dRole">'+['picker','invplan','staff','manager','viewer','owner','developer','custom'].map(function(r){return '<option value="'+r+'"'+((u.role||'custom')===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('')+'</select>'+
   '<label class="f">Main sections this person can open</label><div id="dAllow">'+SECT.map(function(s){return '<label class="chk"><input type="checkbox" data-al="'+s[0]+'"'+(al.indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>';}).join('')+'</div>'+
   '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Every button and option ('+F.length+')</summary><div id="dDeny">'+(F.length?featBoxes(dn):'<p class="muted small">The feature list could not be loaded.</p>')+'</div></details>'+
   (isOwner()?'<label class="chk" style="margin-top:14px"><input type="checkbox" id="dAdm"'+(u.adm?' checked':'')+'> <b>Can open this admin panel</b></label>':'')+
@@ -276,7 +276,7 @@ $('ftList').addEventListener('change',async function(e){var t=e.target.closest('
   try{await db.doc('meta/features').set({st:st,off:off,soon:feat.soon||[],sw:feat.sw||{},ts:Date.now()});feat.st=st;var f=F.filter(function(x){return x[1]===t.dataset.ft;})[0];log('Admin: feature switch',(f?f[2]:t.dataset.ft)+' → '+t.value);toast('Saved for everyone.');}catch(x){toast('Could not save.',true);}});
 
 /* ---------- settings ---------- */
-function drawSet(){$('seOtp').checked=cfg.otp!==false;$('seIdle').value=+cfg.idleMin||30;$('seDays').value=+cfg.appDays||7;$('seDef').innerHTML=['staff','manager','viewer','owner'].map(function(r){return '<option value="'+r+'"'+(defRole===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('');}
+function drawSet(){$('seOtp').checked=cfg.otp!==false;$('seIdle').value=+cfg.idleMin||30;$('seDays').value=+cfg.appDays||7;$('seDef').innerHTML=['staff','picker','invplan','manager','viewer','owner'].map(function(r){return '<option value="'+r+'"'+(defRole===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('');}
 $('seSave').addEventListener('click',async function(){var idle=Math.min(720,Math.max(5,+$('seIdle').value||30)),days=Math.min(90,Math.max(1,+$('seDays').value||7)),otp=$('seOtp').checked;
   if(!otp&&!confirm('Switch the login code OFF? Anyone who knows a user ID and password can then sign in without the email code.')){$('seOtp').checked=true;return;}
   try{cfg={otp:otp,idleMin:idle,appDays:days,ts:Date.now()};await db.doc('meta/appsettings').set(cfg);log('Admin panel: sign-in settings','code '+(otp?'on':'OFF')+', website '+idle+' min, apps '+days+' days');drawSet();toast('Saved.');}catch(e){toast('Could not save.',true);}});

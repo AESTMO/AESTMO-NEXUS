@@ -142,7 +142,7 @@ if(isHHT)document.body.classList.add('hht');
 const uName=id=>{const u=USERS[id];return u?(u.label||u.loginId||id):''};
 const uFull=id=>{const u=USERS[id];return u?uName(id)+(u.job?' · '+u.job:''):''};
 /* managers (owner, manager, developer, admin) upload and assign; every other user is a picker and sees only the bins given to him */
-const isMgr=()=>{if(!ME)return true;const u=USERS[ME];if(!u)return !UREADY?false:true;return ['owner','manager','developer'].includes(u.role)||!!u.adm};
+const isMgr=()=>{if(!ME)return true;const u=USERS[ME];if(!u)return !UREADY?false:true;return ['owner','manager','developer','invplan'].includes(u.role)||!!u.adm};
 const binNum=b=>{const m=String(b).match(/\d+/);return m?+m[0]:NaN};
 const inAsg=(a,bin)=>(a.from===''&&a.to==='')||(binNum(bin)>=(a.from===''?-Infinity:+a.from)&&binNum(bin)<=(a.to===''?Infinity:+a.to));
 const asgOf=(u,bin)=>(u.asg||[]).find(a=>inAsg(a,bin));
@@ -285,8 +285,8 @@ function splitBins(u,k){const B=binStats(u),out=[];if(!B.length||k<1)return out;
 function drawPickDlg(){const u=PU;if(!u)return;const B=binStats(u);
   $('pdh').textContent='Select account for this list — '+u.file;
   $('pdi').textContent=`${u.plan.length} SKUs · ${fmt(u.planQ)} pcs · ${B.length} bins (Bin ${B.length?B[0].n:'—'} to ${B.length?B[B.length-1].n:'—'}). Tick one account, or several — with several the bins are shared out between them.`;
-  const L=Object.keys(USERS).map(k=>USERS[k]).filter(x=>!x.blocked).sort((a,b)=>uName(a.id).localeCompare(uName(b.id)));
-  $('pdu').innerHTML=L.map(x=>`<label class="${PSEL.includes(x.id)?'on':''}"><input type="checkbox" value="${esc(x.id)}"${PSEL.includes(x.id)?' checked':''}> <span>${esc(uName(x.id))}${x.job?`<div class="sm" style="font-weight:500">${esc(x.job)}</div>`:''}</span></label>`).join('')||'<div class="sm">No staff accounts yet — create them in the admin panel.</div>';
+  const L=Object.keys(USERS).map(k=>USERS[k]).filter(x=>!x.blocked).sort((a,b)=>((a.role==='picker'?0:1)-(b.role==='picker'?0:1))||uName(a.id).localeCompare(uName(b.id)));const np=L.filter(x=>x.role==='picker').length;
+  $('pdu').innerHTML=(np?'<div class="sm" style="grid-column:1/-1;font-weight:700">Pickers</div>':'')+L.map((x,k)=>(np&&k===np?'<div class="sm" style="grid-column:1/-1;font-weight:700;margin-top:6px">Other accounts</div>':'')+`<label class="${PSEL.includes(x.id)?'on':''}"><input type="checkbox" value="${esc(x.id)}"${PSEL.includes(x.id)?' checked':''}> <span>${esc(uName(x.id))}${x.job?`<div class="sm" style="font-weight:500">${esc(x.job)}</div>`:''}</span></label>`).join('')||'<div class="sm">No staff accounts yet — create them in the admin panel.</div>';
   if(PSEL.length<2){$('pds').innerHTML=PSEL.length?`<div class="sm"><b>${esc(uName(PSEL[0]))}</b> gets the whole list.</div>`:'';return}
   $('pds').innerHTML=`<div class="tl" style="max-height:none"><table class="sp"><thead><tr><th>Account</th><th class="n">From bin</th><th class="n">To bin</th><th class="n">SKUs</th><th class="n">Pcs</th></tr></thead><tbody>${PSEL.map(id=>{const r=PRNG[id]||{from:'',to:''},R=u.plan.filter(p=>r.from!==''&&r.to!==''&&inAsg(r,p.bin));return `<tr><td><b>${esc(uName(id))}</b></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="from" value="${esc(r.from)}"></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="to" value="${esc(r.to)}"></td><td class="n">${R.length}</td><td class="n">${fmt(R.reduce((a,p)=>a+p.q,0))}</td></tr>`}).join('')}</tbody></table></div><div class="sm" style="margin-top:6px">Shared out by pieces, in bin order. Change a number if you want a different cut. <button id="pdre" style="min-height:30px;padding:0 10px;margin-left:6px">Share equally again</button></div>`;
   $('pdre').onclick=()=>{autoSplit();$('pdm').textContent='';drawPickDlg()}}
