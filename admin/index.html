@@ -86,6 +86,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:ho
   <section class="sec on" id="s-over">
     <div class="top"><h1>Overview</h1><span class="sp"></span><span class="pill" id="ovBuild"></span></div>
     <div class="grid" id="ovStats"></div>
+    <div class="card"><h3>Data in the cloud</h3><div id="ovCloud" class="muted">Counting…</div></div>
     <div class="card"><h3>Online right now</h3><div class="tw"><table><thead><tr><th>Person</th><th>Status</th><th>Device</th><th>Build</th><th>Last seen</th></tr></thead><tbody id="ovOnline"></tbody></table></div></div>
     <div class="card"><h3>Latest activity</h3><div class="tw"><table><thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Detail</th><th>Device</th></tr></thead><tbody id="ovAct"></tbody></table></div></div>
   </section>
@@ -126,7 +127,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:ho
 
   <section class="sec" id="s-bak">
     <div class="top"><h1>Backup &amp; data</h1></div>
-    <div class="card"><h3>Download a full backup</h3><p class="muted small" style="margin:0 0 10px">One file with every record: inventory, ledger, staff, settings, history. Keep it somewhere safe.</p><div class="row"><button class="btn" id="bkGo">⬇ Download full backup</button><span class="muted small" id="bkMsg"></span></div><div class="tw" style="margin-top:12px"><table><thead><tr><th>Data</th><th>Records</th></tr></thead><tbody id="bkCounts"></tbody></table></div></div>
+    <div class="card"><h3>Download a full backup</h3><p class="muted small" style="margin:0 0 10px">One file with every record: inventory, ledger, staff, settings, history. Keep it somewhere safe.</p><div class="row"><button class="btn" id="bkGo">⬇ Download full backup</button><span class="muted small" id="bkMsg"></span></div><div class="tw" style="margin-top:12px"><table><thead><tr><th>Data</th><th>Records</th><th>Size</th><th>Share</th></tr></thead><tbody id="bkCounts"></tbody></table></div></div>
     <div class="card" id="bkRestoreCard"><h3>Restore from a backup file</h3><p class="small" style="margin:0 0 10px;color:var(--bad);font-weight:600">Careful: records with the same name are replaced by the file's copy on every device. Work done after the backup was taken can be lost.</p><div class="row"><input type="file" id="bkFile" accept=".gz,.json,.nxbak" style="max-width:320px"><input type="text" id="bkWord" placeholder="Type RESTORE to confirm" style="max-width:220px"><button class="btn r" id="bkRestore">Restore</button></div><div class="muted small" id="bkRMsg" style="margin-top:8px"></div></div>
     <div class="card"><h3>Staff list</h3><button class="btn g" id="bkUsers">⬇ Staff list (CSV)</button></div>
   </section>
@@ -180,7 +181,7 @@ function enter(){$('login').style.display='none';$('app').style.display='block';
 
 /* ---------- navigation ---------- */
 document.querySelector('aside').addEventListener('click',function(e){var b=e.target.closest('button[data-s]');if(!b)return;[].forEach.call(document.querySelectorAll('aside button[data-s]'),function(x){x.classList.toggle('on',x===b);});[].forEach.call(document.querySelectorAll('.sec'),function(s){s.classList.toggle('on',s.id==='s-'+b.dataset.s);});});
-function drawAll(){if(!me)return;drawOver();drawStaff();drawAct();drawFeat();drawSet();drawBak();}
+function drawAll(){if(!me)return;drawOver();drawStaff();drawAct();drawFeat();drawSet();drawBak();setInterval(drawBak,5*60*1000);}
 
 /* ---------- overview ---------- */
 function lastIn(uid){for(var i=0;i<acts.length;i++){if(acts[i].uid===uid&&acts[i].action==='Signed in')return acts[i].ts;}return 0;}
@@ -267,8 +268,17 @@ $('sePwSave').addEventListener('click',async function(){if(!isOwner())return;var
 /* ---------- backup ---------- */
 var NAMES={chunks:'Inventory (SKUs)',ledger:'Ledger entries',users:'Staff accounts',activity:'Activity (14 days)',scanhist:'Saved scan batches',printhist:'Print history',workreports:'Work reports',saleslog:'Sales log',reviews:'Reviews',audithist:'Shelf audits',meta:'Settings',finder:'Cover finder',fkrhist:'Returns history',presence:'Online status'};
 async function allDocs(){return window.nxAllDocs?await window.nxAllDocs():{};}
-async function drawBak(){var D=await allDocs(),c={};Object.keys(D).forEach(function(p){var k=p.split('/')[0];c[k]=(c[k]||0)+1;});var keys=Object.keys(c).sort(function(a,b){return c[b]-c[a];});
-  $('bkCounts').innerHTML=keys.map(function(k){return '<tr><td>'+esc(NAMES[k]||k)+'</td><td>'+c[k].toLocaleString('en-IN')+'</td></tr>';}).join('')+'<tr><td><b>Total</b></td><td><b>'+Object.keys(D).length.toLocaleString('en-IN')+'</b></td></tr>';}
+function fmtSize(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';}
+var FREE=1024*1048576;   // Firebase free plan: 1 GB of stored data
+async function drawBak(){var D=await allDocs(),c={},z={},tot=0,enc=new TextEncoder();
+  // size = what each record takes in the cloud: its name + its content as text (+ about 32 bytes Firestore adds per record)
+  Object.keys(D).forEach(function(p){var k=p.split('/')[0],b=0;try{b=enc.encode(JSON.stringify(D[p])).length+enc.encode(p).length+32;}catch(e){}c[k]=(c[k]||0)+1;z[k]=(z[k]||0)+b;tot+=b;});
+  var keys=Object.keys(c).sort(function(a,b){return z[b]-z[a];}),n=Object.keys(D).length;
+  $('bkCounts').innerHTML=keys.map(function(k){return '<tr><td>'+esc(NAMES[k]||k)+'</td><td>'+c[k].toLocaleString('en-IN')+'</td><td>'+fmtSize(z[k])+'</td><td class="muted">'+(tot?(z[k]*100/tot).toFixed(1):'0')+'%</td></tr>';}).join('')+'<tr><td><b>Total</b></td><td><b>'+n.toLocaleString('en-IN')+'</b></td><td><b>'+fmtSize(tot)+'</b></td><td></td></tr>';
+  var pc=tot*100/FREE,big=keys.slice(0,3).map(function(k){return esc(NAMES[k]||k)+' '+fmtSize(z[k]);}).join(' · ');
+  $('ovCloud').innerHTML='<div class="row"><b style="font-size:24px;color:var(--ink)">'+fmtSize(tot)+'</b><span>in '+n.toLocaleString('en-IN')+' records</span><span class="pill '+(pc>80?'bad':pc>50?'warn':'ok')+'">'+(pc<0.1?'under 0.1':pc.toFixed(1))+'% of the 1 GB free limit</span></div>'+
+   '<div style="height:10px;border-radius:6px;background:#e8ecf3;overflow:hidden;margin:10px 0 8px"><div style="height:100%;width:'+Math.max(1,Math.min(100,pc)).toFixed(1)+'%;background:'+(pc>80?'var(--bad)':pc>50?'#d97706':'var(--pri)')+'"></div></div>'+
+   '<div class="small">Biggest: '+big+'. Full list under Backup &amp; data. This is an estimate from the records themselves; Google&#39;s own figure (Firebase console → Firestore → Usage) can be a little higher.</div>';}
 $('bkGo').addEventListener('click',async function(){var m=$('bkMsg');m.textContent='Collecting every record…';$('bkGo').disabled=true;
   try{var D=await allDocs(),keys=Object.keys(D).filter(function(p){return !/^(presence|locks)\//.test(p);}).sort(),lines=[JSON.stringify({manifest:true,total:keys.length,at:Date.now(),by:myName()})];keys.forEach(function(p){lines.push(JSON.stringify({p:p,d:D[p]}));});
     var blob=new Blob([lines.join('\n')]),name='Aestmo-Nexus-backup-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';
