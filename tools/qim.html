@@ -46,7 +46,7 @@ body.hht #scam,body.hht #sphotow{display:none !important}
 .alb{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0 0;padding:12px 16px;border-radius:14px;border:2px solid var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}.alb .t{flex:1 1 300px;min-width:0}.alb .t b{font-size:17px}.alb .t div{font-size:14px;margin-top:3px}.alb .sh{color:var(--bad);font-weight:700}
 </style></head><body>
 <header class="band" style="padding-bottom:6px"><div class="wrap top">
-<div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span></div></div>
+<div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span><button id="pkvT" style="display:none;min-height:36px;padding:0 12px;font-size:13px"></button></div></div>
 <div class="acts mgr"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)"> Minus only on scan</label><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
 </div></header>
 
@@ -141,6 +141,8 @@ let USERS={},UREADY=false,ME='';const PROG={};   // PROG[upload][who] = {s:{row:
 const meNow=()=>{try{return (HOST.nxWhoId&&HOST.nxWhoId())||''}catch(e){return ''}};ME=meNow();
 const DEV=(()=>{try{return HOST.nxDev?HOST.nxDev():''}catch(e){return ''}})(),isHHT=DEV==='HHT',isMob=/Phone app|Tab app|iPhone app|Web \(mobile\)/.test(DEV);
 if(isHHT)document.body.classList.add('hht');
+/* phone and HHT open on the picking page (also for a manager - one tap takes him to the manager screen); PC web, PC app and tablet open on the manager screen */
+const SMALL=isHHT||/Phone app|iPhone app|Web \(mobile\)/.test(DEV);let PKV=SMALL;const mgrView=()=>isMgr()&&!PKV;
 const uName=id=>{const u=USERS[id];return u?(u.label||u.loginId||id):''};
 const uFull=id=>{const u=USERS[id];return u?uName(id)+(u.job?' · '+u.job:''):''};
 /* managers (owner, manager, developer, admin) upload and assign; every other user is a picker and sees only the bins given to him */
@@ -327,7 +329,7 @@ $('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
 
 /* ---------- table ---------- */
 const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+' at '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})};
-function drawPick(){const el=$('pkl'),mg=isMgr();if(!UREADY||!READY){el.innerHTML='<div class="empty">Loading…</div>';return}
+function drawPick(){const el=$('pkl'),mg=mgrView();if(!UREADY||!READY){el.innerHTML='<div class="empty">Loading…</div>';return}
   const L=UP.filter(u=>!u.rev&&(u.asg||[]).some(a=>a.uid===ME));document.body.classList.toggle('hasmine',mg&&L.length>0);if(mg&&!L.length){el.innerHTML='';return}
   const mineR=(u)=>u.plan.map((p,i)=>i).filter(i=>mineRow(u,i));
   el.innerHTML=(mg?'<div class="pk" style="padding:10px 16px"><b>Your own picking</b><span class="sm">Bins given to you — opens only your part</span></div>':'')+(L.length?L.map(u=>{const R=mineR(u),tot=R.reduce((a,i)=>a+u.plan[i].q,0),dn=R.reduce((a,i)=>a+(u.mode==='scan'?u.plan[i].s:(u.ticks[i]?u.plan[i].q:0)),0);
@@ -338,7 +340,7 @@ const nxB=()=>{try{return HOST.NX_BUILD?' · build '+HOST.NX_BUILD:''}catch(e){r
 const cloudSt=()=>{try{return HOST.document.body.dataset.cloud||''}catch(e){return ''}};
 const cloudTxt=()=>({on:'cloud connected',wait:'cloud is still sending / connecting',off:'CLOUD OFFLINE — lists cannot arrive'}[cloudSt()]||'cloud state unknown');
 $('pkl').onclick=e=>{const b=e.target.closest('button[data-a=match]');if(!b)return;const u=UP.find(x=>String(x.id)===b.closest('.pk').dataset.id);if(u){MYONLY=true;openMatch(u)}};
-function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isMgr());drawPick();drawAl();if(!isMgr())return;
+function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!mgrView());const sw=$('pkvT');sw.style.display=isMgr()&&(SMALL||PKV)?'':'none';sw.textContent=PKV?'🗂 Manager screen':'← Picking page';drawPick();drawAl();if(!mgrView())return;
   if(!UP.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${READY?'No uploads yet. Load the inventory, then use “Add Quick Inventory Manager Upload File”.':'Loading from the cloud…'}</td></tr>`;return}
   tb.innerHTML=UP.map(u=>`<tr data-id="${esc(u.id)}">
   <td><span class="fn">⬇ ${esc(u.file)}</span><div class="sm">${u.mode==='scan'?`Scanned ${fmt(u.picked)} / ${fmt(u.planQ)} pcs`:`${fmt(u.picked)} / ${fmt(u.asked)} pcs`}</div></td>
@@ -456,6 +458,7 @@ $('sfin').onclick=()=>{if(!MU)return;const u=MU,pk=(!isMgr()||MYONLY)&&(u.asg||[
   if(!n){if(pk)markFin(u);fb(pk?'✓ All scanned — the manager has been told':'✓ All scanned — nothing missed',true);draw();return}
   if(pk&&!myProg(u).f)$('miss').insertAdjacentHTML('beforeend','<div style="margin-top:10px"><button class="pri" id="sfsend" style="min-height:46px">Finish anyway — tell the manager these were not found</button></div>')};
 $('miss').addEventListener('click',e=>{if(e.target.id!=='sfsend'||!MU)return;if(markFin(MU)){e.target.remove();fb('✓ Finished — the manager has been told what was not found',true);draw()}});
+$('pkvT').onclick=()=>{PKV=!PKV;if(MU){MU=null;$('mp').classList.remove('on');camStop()}draw()};
 $('al').onclick=e=>{const b=e.target.closest('button[data-al]');if(!b)return;const id=b.closest('.alb').dataset.id,u=UP.find(x=>String(x.id)===id);if(!u)return;const a=b.dataset.al;
   if(a==='x'){ALHIDE[id]=1;drawAl()}else if(a==='open'){MYONLY=false;openMatch(u)}else minusXlsx(u)};
 /* split "SKUSKUSKU" (scanner fired again before submit) into separate SKUs */
