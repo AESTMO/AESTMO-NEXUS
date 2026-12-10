@@ -59,10 +59,24 @@ saveJson('quick-replies.json', quickReplies);
 // ---------- staff sessions ----------
 const sessions = new Map(); // token -> {name, admin}
 function newToken() { return crypto.randomBytes(24).toString('hex'); }
+// ---------- staff accounts ----------
+let users = loadJson('users.json', []);   // {id, name, username, salt, hash, role:'admin'|'staff', active, createdAt, lastLogin}
+function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 32).toString('hex'); }
+function checkPw(u, pw) { try { return crypto.timingSafeEqual(Buffer.from(hashPw(pw, u.salt), 'hex'), Buffer.from(u.hash, 'hex')); } catch { return false; } }
+function saveUsers() { saveJson('users.json', users); }
+function publicUser(u) { return { id: u.id, name: u.name, username: u.username, role: u.role, active: u.active !== false, createdAt: u.createdAt, lastLogin: u.lastLogin || null }; }
+function endSessions(filter) { let n = 0; for (const [k, v] of sessions) if (filter(v)) { sessions.delete(k); n++; } if (n) persistSessions(); }
+
 function getSession(req) {
   const h = req.headers.authorization || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : (req.query.t || '');
-  return sessions.get(t);
+  const s = sessions.get(t);
+  if (s && s.userId) {
+    const u = users.find(x => x.id === s.userId);
+    if (!u || u.active === false) { sessions.delete(t); return null; }
+    s.name = u.name; s.admin = u.role === 'admin';
+  }
+  return s;
 }
 const savedSessions = loadJson('sessions.json', {});
 for (const [k, v] of Object.entries(savedSessions)) sessions.set(k, v);
@@ -361,14 +375,24 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.post('/api/login', (req, res) => {
   const { name, password } = req.body || {};
   if (tooManyFails(req.ip)) return res.status(429).json({ error: 'Too many wrong passwords. Try again in 10 minutes.' });
-  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Enter your name' });
-  let admin = false;
-  if (password === config.adminPassword) admin = true;
-  else if (password !== config.appPassword) { addFail(req.ip); return res.status(401).json({ error: 'Wrong password' }); }
+  const login = String(name || '').trim();
+  if (!login) return res.status(400).json({ error: 'Enter your user ID' });
+  let sess = null;
+  const u = users.find(x => x.username.toLowerCase() === login.toLowerCase());
+  if (u && u.active !== false && checkPw(u, password)) {
+    sess = { name: u.name, admin: u.role === 'admin', userId: u.id };
+    u.lastLogin = Date.now(); saveUsers();
+  } else if (u && u.active === false && checkPw(u, password)) {
+    return res.status(403).json({ error: 'This account is switched off. Ask the admin.' });
+  } else if (password === config.adminPassword) {
+    sess = { name: login.slice(0, 40), admin: true, owner: true };          // owner master password always works
+  } else if (!users.length && password === config.appPassword) {
+    sess = { name: login.slice(0, 40), admin: false };                     // shared password only until accounts exist
+  }
+  if (!sess) { addFail(req.ip); return res.status(401).json({ error: users.length ? 'Wrong user ID or password' : 'Wrong password' }); }
   const token = newToken();
-  sessions.set(token, { name: String(name).trim().slice(0, 40), admin });
-  persistSessions();
-  res.json({ token, name: String(name).trim(), admin });
+  sessions.set(token, sess); persistSessions();
+  res.json({ token, name: sess.name, admin: sess.admin });
 });
 
 // auth for everything below
@@ -384,7 +408,7 @@ app.post('/api/logout-staff', (req, res) => {
 });
 
 app.get('/health', (req, res) => res.json({ ok: true, whatsapp: waState }));
-app.get('/api/status', (req, res) => res.json({ version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO, staff: req.staff, labels: config.labels }));
+app.get('/api/status', (req, res) => res.json({ hasAccounts: users.length > 0, version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO, staff: req.staff, labels: config.labels }));
 
 app.get('/api/chats', async (req, res) => {
   if (!requireReady(res)) return;
@@ -495,6 +519,65 @@ app.post('/api/ai-settings', (req, res) => {
   if (enabled !== undefined) config.ai.enabled = !!enabled;
   if (instructions !== undefined) config.ai.instructions = String(instructions).slice(0, 6000);
   saveJson('config.json', config);
+  res.json({ ok: true });
+});
+
+
+// Staff accounts (admin only)
+app.get('/api/users', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  res.json(users.map(publicUser));
+});
+app.post('/api/users', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  const { name, username, password, role } = req.body || {};
+  const nm = String(name || '').trim().slice(0, 40), un = String(username || '').trim().toLowerCase().slice(0, 30);
+  if (!nm || !un) return res.status(400).json({ error: 'Enter name and user ID' });
+  if (!/^[a-z0-9._-]{3,30}$/.test(un)) return res.status(400).json({ error: 'User ID: 3-30 letters/numbers, no spaces' });
+  if (users.some(x => x.username === un)) return res.status(400).json({ error: 'This user ID is already taken' });
+  if (!password || String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  const salt = crypto.randomBytes(16).toString('hex');
+  const u = { id: crypto.randomBytes(8).toString('hex'), name: nm, username: un, salt, hash: hashPw(password, salt), role: role === 'admin' ? 'admin' : 'staff', active: true, createdAt: Date.now(), createdBy: req.staff.name };
+  const first = !users.length;
+  users.push(u); saveUsers();
+  if (first) endSessions(v => !v.userId && !v.admin);   // shared-password logins end once real accounts exist
+  res.json(publicUser(u));
+});
+app.post('/api/users/:id', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  const u = users.find(x => x.id === req.params.id); if (!u) return res.status(404).json({ error: 'Not found' });
+  const { name, role, active, password } = req.body || {};
+  if (name !== undefined && String(name).trim()) u.name = String(name).trim().slice(0, 40);
+  if (role !== undefined) {
+    if (role !== 'admin' && u.role === 'admin' && req.staff.userId === u.id) return res.status(400).json({ error: "You can't remove your own admin role" });
+    u.role = role === 'admin' ? 'admin' : 'staff';
+  }
+  if (active !== undefined) {
+    if (!active && req.staff.userId === u.id) return res.status(400).json({ error: "You can't switch off your own account" });
+    u.active = !!active; if (!u.active) endSessions(v => v.userId === u.id);
+  }
+  if (password !== undefined) {
+    if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    u.salt = crypto.randomBytes(16).toString('hex'); u.hash = hashPw(password, u.salt);
+    endSessions(v => v.userId === u.id && v !== req.staff);
+  }
+  saveUsers(); res.json(publicUser(u));
+});
+app.delete('/api/users/:id', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  if (req.staff.userId === req.params.id) return res.status(400).json({ error: "You can't delete your own account" });
+  const i = users.findIndex(x => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });
+  users.splice(i, 1); saveUsers(); endSessions(v => v.userId === req.params.id);
+  res.json({ ok: true });
+});
+// Anyone with an account can change their own password
+app.post('/api/my-password', (req, res) => {
+  const u = users.find(x => x.id === req.staff.userId);
+  if (!u) return res.status(400).json({ error: 'You signed in with the shared/owner password, so there is no personal password to change' });
+  const { oldPassword, newPassword } = req.body || {};
+  if (!checkPw(u, oldPassword)) return res.status(400).json({ error: 'Current password is wrong' });
+  if (!newPassword || String(newPassword).length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  u.salt = crypto.randomBytes(16).toString('hex'); u.hash = hashPw(newPassword, u.salt); saveUsers();
   res.json({ ok: true });
 });
 

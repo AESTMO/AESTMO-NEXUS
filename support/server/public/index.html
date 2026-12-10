@@ -175,6 +175,17 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .menu button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:10px 12px;border-radius:10px;font-weight:500}
 .menu button:hover{background:#f3f5fb}
 .menu .info{padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:6px;font-size:12.5px;color:var(--muted)}
+.utable{width:100%;border-collapse:collapse;font-size:13px}
+.utable th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.utable td{padding:9px 8px;border-bottom:1px solid #f1f3f8;vertical-align:middle}
+.utable tr.off td{opacity:.5}
+.role{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em}
+.role.admin{background:#fdf3dc;color:#8a6212} .role.staff{background:#eef2ff;color:#4f46e5}
+.mini{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:600;margin:2px}
+.mini.red{color:var(--danger)}
+.addu{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f7f8fc;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:14px}
+.addu input,.addu select{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;background:#fff}
+.addu .full{grid-column:1/-1}
 .lightbox{position:fixed;inset:0;background:rgba(11,23,48,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .lightbox img{max-width:92%;max-height:92%;border-radius:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;z-index:40;font-size:13px;box-shadow:var(--sh2)}
@@ -199,7 +210,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
   <form class="card" id="loginForm">
     <div class="logo"><div class="mark"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect x="5.5" y="1.8" width="13" height="20.4" rx="3.2" stroke="url(#g1)" stroke-width="1.6"/><path d="M8.6 17.2 12 7.4l3.4 9.8M9.8 13.6h4.4" stroke="#e8edff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7.4" r="1.3" fill="#d4a84b"/></svg></div><div class="brandtxt"><b>AESTMO</b><span>Brand Support</span></div></div>
     <h2>Welcome back</h2><p>Sign in to the official Aestmo brand support desk.</p>
-    <label class="field"><span>Your name</span><input id="lName" autocomplete="name" required></label>
+    <label class="field"><span>User ID</span><input id="lName" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. priya" required></label>
     <label class="field"><span>Password</span><input id="lPass" type="password" required></label>
     <button class="btn full">Sign in</button>
     <div class="err" id="lErr"></div>
@@ -233,6 +244,8 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
       <div class="info" id="menuInfo"></div>
       <button onclick="openQuickReplies()">⚡ Edit quick replies</button>
       <button id="aiSetBtn" onclick="openAiSettings()">✨ AI reply settings</button>
+      <button id="usersBtn" onclick="openUsers()">👥 Staff accounts</button>
+      <button id="myPwBtn" onclick="openMyPassword()">🔑 Change my password</button>
       <button onclick="toggleNotif()">🔔 <span id="notifTxt">Turn on desktop alerts</span></button>
       <button id="updBtn" onclick="updateApp()">⬆️ Update app to newest version</button>
       <button id="waLogoutBtn" onclick="waLogout()">📵 Disconnect WhatsApp</button>
@@ -305,7 +318,7 @@ $('loginForm').onsubmit = async e => {
   try {
     const r = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('lName').value,password:$('lPass').value})});
     const d = await r.json(); if(!r.ok) throw new Error(d.error);
-    token = d.token; localStorage.setItem('as_token', token); localStorage.setItem('as_name', d.name); boot();
+    token = d.token; localStorage.setItem('as_token', token); localStorage.setItem('as_name', $('lName').value.trim()); boot();
   } catch(err){ $('lErr').textContent = err.message; }
 };
 $('lName').value = localStorage.getItem('as_name') || '';
@@ -323,6 +336,8 @@ async function boot(){
   $('staffName').textContent = me.name; $('meAv').textContent = initials(me.name);
   $('waLogoutBtn').classList.toggle('hidden', !me.admin);
   $('aiSetBtn').classList.toggle('hidden', !me.admin);
+  $('usersBtn').classList.toggle('hidden', !me.admin);
+  $('myPwBtn').classList.toggle('hidden', !me.userId);
   $('updBtn').classList.toggle('hidden', !me.admin || status.demo);
   quickReplies = await api('/api/quick-replies').catch(()=>[]);
   connectSocket();
@@ -678,6 +693,85 @@ async function updateApp(){
   closeMenu();
   if (!confirm('Download the newest Aestmo Brand Support version and restart the server?\n\nChats will pause for about 1 minute. Nobody loses what they are typing, and WhatsApp stays logged in.')) return;
   try { await api('/api/admin/update', { method:'POST' }); toast('Updating… the app will be back in about a minute'); } catch(e){ toast(e.message); }
+}
+
+// ---------- staff accounts ----------
+async function openUsers(){
+  closeMenu();
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  let list = [];
+  const draw = () => {
+    bg.innerHTML = `<div class="modal" style="max-width:720px"><header><b>👥 Staff accounts</b><button class="iconbtn" data-x>✕</button></header>
+      <div class="body">
+        <p class="small" style="margin-top:0">Each person signs in with their own <b>User ID</b> and password. Their name shows on every reply they send. <b>Admin</b> can manage accounts, AI settings and updates. Once you create the first account, the old shared staff password stops working (your owner password still works).</p>
+        ${list.length ? `<table class="utable"><tr><th>Name</th><th>User ID</th><th>Role</th><th>Last sign-in</th><th></th></tr>
+          ${list.map(u=>`<tr class="${u.active?'':'off'}"><td><b>${esc(u.name)}</b>${u.active?'':' <span class="small">(off)</span>'}</td><td>${esc(u.username)}</td>
+            <td><span class="role ${u.role}">${u.role}</span></td><td class="small">${u.lastLogin?new Date(u.lastLogin).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Never'}</td>
+            <td style="text-align:right;white-space:nowrap">
+              <button class="mini" data-pw="${u.id}">Reset password</button>
+              <button class="mini" data-role="${u.id}">${u.role==='admin'?'Make staff':'Make admin'}</button>
+              <button class="mini" data-act="${u.id}">${u.active?'Switch off':'Switch on'}</button>
+              <button class="mini red" data-del="${u.id}">Delete</button></td></tr>`).join('')}</table>` : '<div class="empty" style="padding:16px">No accounts yet. Add your team below.</div>'}
+        <div class="addu">
+          <div class="full" style="font-weight:700">➕ Add a team member</div>
+          <input id="nuName" placeholder="Full name (shown on replies)">
+          <input id="nuUser" placeholder="User ID (e.g. priya)" autocapitalize="off">
+          <input id="nuPass" placeholder="Password (min 6)" value="${genPw()}">
+          <select id="nuRole"><option value="staff">Staff — replies to customers</option><option value="admin">Admin — full control</option></select>
+          <button class="btn full" data-add>Create account</button>
+        </div>
+      </div>
+      <footer><button class="btn ghost" data-x>Close</button></footer></div>`;
+  };
+  const load = async () => { try { list = await api('/api/users'); draw(); } catch(e){ toast(e.message); } };
+  bg.onclick = async e => {
+    const t = e.target;
+    if (t===bg || t.closest('[data-x]')) return bg.remove();
+    const u = id => list.find(x=>x.id===id);
+    try {
+      if (t.closest('[data-add]')) {
+        const body = { name:$('nuName').value, username:$('nuUser').value, password:$('nuPass').value, role:$('nuRole').value };
+        const r = await api('/api/users',{method:'POST', body});
+        await load(); shareLogin(r.name, r.username, body.password);
+      } else if (t.dataset.pw) {
+        const pw = prompt(`New password for ${u(t.dataset.pw).name} (min 6 characters):`, genPw()); if (!pw) return;
+        await api('/api/users/'+t.dataset.pw,{method:'POST', body:{password:pw}}); await load(); shareLogin(u(t.dataset.pw).name, u(t.dataset.pw).username, pw);
+      } else if (t.dataset.role) {
+        const x = u(t.dataset.role); await api('/api/users/'+x.id,{method:'POST', body:{role: x.role==='admin'?'staff':'admin'}}); await load();
+      } else if (t.dataset.act) {
+        const x = u(t.dataset.act); await api('/api/users/'+x.id,{method:'POST', body:{active: !x.active}}); await load(); toast(x.active?'Account switched off — signed out everywhere':'Account switched on');
+      } else if (t.dataset.del) {
+        const x = u(t.dataset.del); if (!confirm(`Delete ${x.name}'s account? They will be signed out. Their past replies keep their name.`)) return;
+        await api('/api/users/'+x.id,{method:'DELETE'}); await load();
+      }
+    } catch(err){ toast(err.message); }
+  };
+  document.body.appendChild(bg); draw(); load();
+}
+function genPw(){ const c='abcdefghjkmnpqrstuvwxyz23456789'; let s=''; for(let i=0;i<8;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
+function shareLogin(name, user, pw){
+  const text = `Aestmo Brand Support login for ${name}\nOpen: ${location.origin}\nUser ID: ${user}\nPassword: ${pw}`;
+  navigator.clipboard?.writeText(text).catch(()=>{});
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML = `<div class="modal" style="max-width:420px"><header><b>✅ Login ready</b><button class="iconbtn" data-x>✕</button></header>
+    <div class="body"><p class="small" style="margin-top:0">Copied — paste it to ${esc(name)} on WhatsApp. They can change the password later from their menu.</p>
+    <pre style="background:#f7f8fc;border:1px solid var(--line);border-radius:12px;padding:12px;white-space:pre-wrap;font-family:inherit">${esc(text)}</pre></div>
+    <footer><button class="btn" data-x>Done</button></footer></div>`;
+  bg.onclick = e => { if (e.target===bg || e.target.closest('[data-x]')) bg.remove(); };
+  document.body.appendChild(bg);
+}
+function openMyPassword(){
+  closeMenu();
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML = `<div class="modal" style="max-width:400px"><header><b>🔑 Change my password</b><button class="iconbtn" data-x>✕</button></header>
+    <div class="body"><label class="field"><span>Current password</span><input type="password" id="opw"></label>
+    <label class="field"><span>New password (min 6)</span><input type="password" id="npw"></label></div>
+    <footer><button class="btn ghost" data-x>Cancel</button><button class="btn" data-save>Save</button></footer></div>`;
+  bg.onclick = async e => {
+    if (e.target===bg || e.target.closest('[data-x]')) return bg.remove();
+    if (e.target.closest('[data-save]')) { try { await api('/api/my-password',{method:'POST', body:{oldPassword:$('opw').value, newPassword:$('npw').value}}); toast('Password changed'); bg.remove(); } catch(err){ toast(err.message); } }
+  };
+  document.body.appendChild(bg);
 }
 
 boot();
