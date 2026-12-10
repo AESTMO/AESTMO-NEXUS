@@ -142,14 +142,16 @@
   function useAdd(r, w) { try { var d = useDay(); if (USE.d !== d) USE = { d: d, r: 0, w: 0, s: 0, sr: 0, sw: 0 }; USE.r += r || 0; USE.w += w || 0; var t = Date.now(); if (t - (useAdd.t || 0) > 5000) { useAdd.t = t; localStorage.setItem(UK, JSON.stringify(USE)); } } catch (e) {} }
   function useSave(force) { try {
     if (!CL.ready || !USE.d) return; var now = Date.now(), delta = (USE.r - USE.sr) + (USE.w - USE.sw);
-    if (!delta && !force) return; if (!force && now - USE.s < 15 * 60 * 1000) return; if (force && delta < 20 && now - USE.s < 15 * 60 * 1000) return;
+    // normally every 15 minutes; every 30 seconds only while somebody is looking at the admin panel (it keeps meta/usagewatch alive)
+    var wt = DOCS['meta/usagewatch'], gap = (wt && +wt.until > now && +wt.until < now + 5 * 60 * 1000) ? 30 * 1000 : 15 * 60 * 1000;
+    if (!delta && !force) return; if (!force && now - USE.s < gap) return; if (force && delta < 20 && now - USE.s < 15 * 60 * 1000) return;
     var id = ''; try { id = localStorage.getItem('nxPcId') || ''; } catch (e) {} if (!id) return;
     var uid = '', nm = ''; try { uid = (window.nxWhoId && window.nxWhoId()) || ''; nm = (uid && window.nxNameImpl && window.nxNameImpl(uid)) || ''; } catch (e) {}
     USE.s = now; USE.sr = USE.r; USE.sw = USE.w + 1; USE.w += 1;   // this save is itself one write
     try { localStorage.setItem(UK, JSON.stringify(USE)); } catch (e) {}
     cloudPush('usage/' + USE.d + '_' + id, { day: USE.d, id: id, r: USE.r, w: USE.w, uid: uid, name: nm, dev: (window.nxDev ? window.nxDev() : (WEB ? 'Web' : 'PC app')), build: window.NX_BUILD || 0, ts: now });
   } catch (e) {} }
-  setInterval(function () { useSave(false); }, 60000);
+  setInterval(function () { useSave(false); }, 15000);
   window.addEventListener('pagehide', function () { useSave(true); });
   function cloudFlush() {
     if (!CL.db || !CL.ready) return; var F = window.nxFirebase, all = Object.keys(CL.q), keys = all.slice(0, 250);
