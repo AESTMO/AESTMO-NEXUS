@@ -87,6 +87,13 @@ function demoClient() {
     return m;
   };
 
+  // scripted conversation for testing the welcome bot: DEMO_SCRIPT=1
+  ev.say = (num, text) => { const id = num + '@c.us'; const c = chats.get(id); c.seen = false; const m = makeMsg(id, false, text, Math.floor(Date.now() / 1000)); c.msgs.push(m); ev.emit('message_create', m); };
+  if (process.env.DEMO_SCRIPT) {
+    setTimeout(() => ev.say('919812345605', 'Hello'), 3000);
+    setTimeout(() => ev.say('919812345605', '2'), 8000);
+    setTimeout(() => ev.say('919812345605', 'order OD432109876543210999 cover cracked'), 10000);
+  }
   // a new customer message every ~40s so you can see live updates
   const incoming = ['Hello?', 'Any update on my order?', 'Please reply', 'Thanks for the quick help!', 'Which cover fits Samsung M34?'];
   let k = 0;

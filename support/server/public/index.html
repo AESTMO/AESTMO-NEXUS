@@ -196,6 +196,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .wait.ok{background:#eef2ff;color:#4f46e5} .wait.warn{background:#fff4e0;color:#c26a00} .wait.late{background:#ffe4e6;color:#be123c;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 4px rgba(225,29,72,.12)}}
 .ci.late{background:linear-gradient(90deg,rgba(225,29,72,.06),transparent)}
+.tkt{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#ecfdf5;color:#047857;white-space:nowrap}
 .owner{width:20px;height:20px;border-radius:50%;font-size:9px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#94a3b8}
 .owner.me{background:var(--grad)}
 .avail{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#e2e8f0;border-radius:12px;padding:7px 12px;font-weight:600;font-size:12.5px}
@@ -430,6 +431,7 @@ function connectSocket(){
   socket.on('quickReplies', q => quickReplies = q);
   socket.on('signature', () => loadSignature());
   socket.on('team', () => loadTeamSoon());
+  socket.on('ticket', d => { const c = chats.find(x=>x.id===d.chatId); if (c) { c.ticket = d.no; renderChats(); if (current===d.chatId) renderSide(); } });
   socket.on('inboxSettings', d => { status.inbox = d.inbox; renderChats(); });
   socket.on('assigned', d => { if (d.key === status.myKey && d.by !== me.name) { const c = chats.find(x=>x.id===d.chatId); toast(`New chat for you: ${c ? c.name : 'customer'}`); if (!document.hasFocus()) notifyAssigned(c); } });
   socket.on('connect_error', e => { if (/Login/.test(e.message)) { localStorage.removeItem('as_token'); show('login'); } });
@@ -481,7 +483,7 @@ function renderChats(){
       <div class="av" style="background:${avColor(c.id)}">${avHtml(c)}</div>
       <div class="mid">
         <div class="r1"><span class="nm">${esc(c.name)}${c.nameSource==='whatsapp'?'<i>~WhatsApp</i>':''}</span><span class="tm">${fmtTime(c.timestamp)}</span></div>
-        <div class="r2"><span class="sdot s-${stOf(c)}" title="${stOf(c)}"></span><span class="lm">${c.last ? (c.last.fromMe?'You: ':'') + esc(c.last.body) : ''}</span>${c.meta?.label?`<span class="chip">${esc(c.meta.label)}</span>`:''}${isWaiting(c)?`<span class="wait ${waitClass(waitMins(c))}" title="Customer waiting for a reply">⏱ ${fmtWait(waitMins(c))}</span>`:''}${c.meta?.assignedTo?`<span class="owner ${isMine(c)?'me':''}" title="Assigned to ${esc(c.meta.assignedTo)}">${esc(initials(c.meta.assignedTo))}</span>`:''}${c.unreadCount?`<span class="badge">${c.unreadCount}</span>`:''}</div>
+        <div class="r2"><span class="sdot s-${stOf(c)}" title="${stOf(c)}"></span><span class="lm">${c.last ? (c.last.fromMe?'You: ':'') + esc(c.last.body) : ''}</span>${c.ticket?`<span class="tkt">#${esc(c.ticket)}</span>`:''}${c.meta?.label?`<span class="chip">${esc(c.meta.label)}</span>`:''}${isWaiting(c)?`<span class="wait ${waitClass(waitMins(c))}" title="Customer waiting for a reply">⏱ ${fmtWait(waitMins(c))}</span>`:''}${c.meta?.assignedTo?`<span class="owner ${isMine(c)?'me':''}" title="Assigned to ${esc(c.meta.assignedTo)}">${esc(initials(c.meta.assignedTo))}</span>`:''}${c.unreadCount?`<span class="badge">${c.unreadCount}</span>`:''}</div>
       </div>
     </div>`).join('');
   list.slice(0,40).forEach(c => loadAvatar(c));
@@ -535,7 +537,8 @@ async function setMeta(patch){
 const OID_RE = /\b(OD\d{15,21}|\d{3}-\d{7}-\d{7}|\d{12,18}_\d{1,2})\b/g;  // Flipkart, Amazon, Meesho-style
 function linkify(text){
   return esc(text).replace(OID_RE, m => `<span class="oid" title="Click to copy" onclick="copyText('${m}')">${m}</span>`)
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s>])\*([^*\n<]{1,200})\*(?=[\s<.,!?]|$)/g, '$1<b>$2</b>');
 }
 function copyText(t){ navigator.clipboard?.writeText(t).then(()=>toast('Copied '+t)).catch(()=>toast(t)); }
 
@@ -579,6 +582,7 @@ function renderSide(){
       <div class="num">${esc(c.numberText||'')} ${c.number?`<button class="copy" onclick="copyText('${esc(c.number)}')">Copy</button>`:''}</div>
       <div style="margin-top:8px"><span class="src">${srcTxt}</span></div>
     </div>
+    ${c.ticket?`<div class="sec"><label>Open ticket</label><span class="tkt" style="font-size:13px;padding:4px 10px">#${esc(c.ticket)}</span> <span class="small">raised by the welcome bot</span></div>`:''}
     <div class="sec"><label>Customer name</label><input id="sName" placeholder="Type the customer's name" value="${esc(mt.customName||'')}"><div class="small" style="margin-top:5px">Leave empty to use their WhatsApp name automatically.</div></div>
     <div class="sec"><label>Order IDs in chat</label>${ids.length?`<div class="oids">${ids.map(i=>`<span onclick="copyText('${i}')" title="Click to copy">${i}</span>`).join('')}</div>`:'<div class="small">None found yet</div>'}</div>
     <div class="sec"><label>Issue type</label>
@@ -933,11 +937,24 @@ api('/api/rating-settings').then(r => ratingOn = r.enabled).catch(()=>{});
 // ---------- inbox settings (admin) ----------
 async function openInboxSettings(){
   closeMenu();
-  let s, r; try { s = await api('/api/inbox-settings'); r = await api('/api/rating-settings'); } catch(e){ return toast(e.message); }
+  let s, r, bt; try { s = await api('/api/inbox-settings'); r = await api('/api/rating-settings'); bt = await api('/api/bot-settings'); } catch(e){ return toast(e.message); }
   const dn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const bg = document.createElement('div'); bg.className='modal-bg';
   bg.innerHTML = `<div class="modal" style="max-width:640px"><header><b>⚙️ Inbox settings</b><button class="iconbtn" data-x>✕</button></header>
     <div class="body">
+      <div class="setcard"><h4>🤖 Welcome bot & tickets</h4>
+        <label>When should the bot answer?<select id="bMode">
+          <option value="offline" ${bt.mode==='offline'?'selected':''}>Only when nobody from the team is online / Available</option>
+          <option value="always" ${bt.mode==='always'?'selected':''}>For every new conversation</option>
+          <option value="off" ${bt.mode==='off'?'selected':''}>Off</option></select></label>
+        <div class="small" style="margin:6px 0 10px">The bot welcomes the customer, asks the issue, waits for the details (Order ID, photos), then raises a ticket like <b>#T1001</b> and assigns it. When the bot is on, it replaces the separate after-hours message.</div>
+        <label>Welcome message <span class="small">— {name} = customer's first name</span><textarea id="bWel" style="min-height:150px">${esc(bt.welcome)}</textarea></label>
+        <label style="display:block;margin-top:8px">Issue options (in the same order as the numbers, comma separated)<input type="text" id="bOpt" value="${esc((bt.options||[]).join(', '))}"></label>
+        <div class="setgrid" style="margin-top:8px">
+          <label>Ticket message when assigned to someone online <span class="small">{ticket} {issue} {agent}</span><textarea id="bAs">${esc(bt.ticketAssigned)}</textarea></label>
+          <label>Ticket message when nobody is online<textarea id="bWait">${esc(bt.ticketWaiting)}</textarea></label>
+          <label class="full">Extra line outside working hours <span class="small">{opens}</span><textarea id="bClosed" style="min-height:50px">${esc(bt.closedNote)}</textarea></label>
+        </div></div>
       <div class="setcard"><h4>👥 Auto-assign new chats</h4>
         <label class="sw"><input type="checkbox" id="isAuto" ${s.inbox.autoAssign?'checked':''}> Give each new customer chat to the staff member who is online, Available and has the fewest open chats</label>
         <div class="small" style="margin-top:6px">If nobody is online, the chat waits in <b>Unassigned</b>. Anyone who replies to an unassigned chat becomes its owner.</div></div>
@@ -966,6 +983,7 @@ async function openInboxSettings(){
       const days = [...bg.querySelectorAll('[data-day]')].filter(x=>x.checked).map(x=>+x.dataset.day);
       const res = await api('/api/inbox-settings',{method:'POST', body:{ inbox:{ autoAssign:$('isAuto').checked, warnMin:+$('isWarn').value, lateMin:+$('isLate').value }, hours:{ enabled:$('hOn').checked, days, start:$('hStart').value, end:$('hEnd').value, message:$('hMsg').value, cooldownHours:+$('hCool').value } }});
       await api('/api/rating-settings',{method:'POST', body:{ enabled:$('rOn').checked, message:$('rMsg').value, thanksGood:$('rGood').value, thanksBad:$('rBad').value }});
+      await api('/api/bot-settings',{method:'POST', body:{ mode:$('bMode').value, welcome:$('bWel').value, options:$('bOpt').value.split(','), ticketAssigned:$('bAs').value, ticketWaiting:$('bWait').value, closedNote:$('bClosed').value }});
       status.inbox = res.inbox; ratingOn = $('rOn').checked; renderChats(); toast('Settings saved'); bg.remove();
     } catch(err){ toast(err.message); }
   };
@@ -995,7 +1013,7 @@ async function openDashboard(days){
         <div class="kpi"><small>Resolved</small><b>${t.resolved}</b><span>${d.openNow} still open</span></div>
         <div class="kpi"><small>Waiting now</small><b style="color:${d.waitingNow?'#be123c':'inherit'}">${d.waitingNow}</b><span>customers without a reply</span></div>
         <div class="kpi"><small>Rating</small><b>${avgRating ? avgRating + ' ★' : '—'}</b><span>${d.ratings.count} ratings</span></div>
-        <div class="kpi"><small>After-hours replies</small><b>${t.autoReplies}</b><span>sent automatically</span></div>
+        <div class="kpi"><small>Tickets by bot</small><b>${t.tickets||0}</b><span>${t.autoReplies} after-hours replies</span></div>
       </div>
       <div class="dgrid">
         <div class="dcard"><h4>Customers per day</h4><div class="bars">${d.days.map(x=>`<div class="b" title="${x.day}: ${x.chats} customers, ${x.resolved} resolved, avg reply ${fmtM(x.avgReplyMin)}"><em>${x.chats||''}</em><i style="height:${Math.round(x.chats/max*120)}px"></i><span>${dl(x)}</span></div>`).join('')}</div></div>
