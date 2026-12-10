@@ -35,7 +35,7 @@ button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,.fl:focus-wi
 .ap select,.ap input[type=text],.ap input[type=number],#pby{min-height:40px;font-size:15px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .pk{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}.pk:last-child{border-bottom:0}.pk b{font-size:16px}
 .pkbar{height:8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden;margin-top:6px;min-width:180px}.pkbar i{display:block;height:100%;background:var(--ok)}
-body.picker .mgr{display:none !important}body:not(.picker) .pkonly{display:none !important}
+body.picker .mgr{display:none !important}body:not(.picker):not(.hasmine) .pkonly{display:none !important}body:not(.picker) #pkl{margin-bottom:12px}
 body.hht #scam,body.hht #sphotow{display:none !important}
 .ov{position:fixed;inset:0;background:rgba(8,14,28,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:30;overflow:auto}.ov.on{display:flex}
 .ov .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(720px,100%);box-shadow:0 24px 70px rgba(0,0,0,.35)}
@@ -142,7 +142,9 @@ const isMgr=()=>{if(!ME)return true;const u=USERS[ME];if(!u)return !UREADY?false
 const binNum=b=>{const m=String(b).match(/\d+/);return m?+m[0]:NaN};
 const inAsg=(a,bin)=>(a.from===''&&a.to==='')||(binNum(bin)>=(a.from===''?-Infinity:+a.from)&&binNum(bin)<=(a.to===''?Infinity:+a.to));
 const asgOf=(u,bin)=>(u.asg||[]).find(a=>inAsg(a,bin));
-const vis=(u,i)=>isMgr()||(u.asg||[]).some(a=>a.uid===ME&&inAsg(a,u.plan[i].bin));
+let MYONLY=false;   // a manager who was given bins can open just his own part
+const mineRow=(u,i)=>(u.asg||[]).some(a=>a.uid===ME&&inAsg(a,u.plan[i].bin));
+const vis=(u,i)=>(isMgr()&&!MYONLY)||mineRow(u,i);
 const byOf=(u,p)=>{const a=asgOf(u,p.bin);return a?a.name:(p.by||u.by)};
 const who=()=>ME||'mgr';
 const upKey=u=>upId(u).slice(3);
@@ -161,6 +163,7 @@ const SAVED={};   // doc id -> JSON last written/seen, so only real changes are 
 const dl=(async()=>{try{return await HOST.claude.use('downloads')}catch(e){return null}})();
 const upId=u=>'up_'+String(u.id).replace(/[^0-9a-z]/gi,'_');
 const setSync=(t,ok)=>{const e=$('sync');e.textContent=t;e.className='sync'+(ok?' ok':'')};
+setInterval(()=>{if(!READY)return;const c=cloudSt();if(c==='off')setSync('Cloud offline — other devices do not get this',false);else if(c==='wait')setSync('Sending to the cloud…',false);else if(c==='on')setSync('Saved to cloud',true)},2000);
 function put(id,obj){if(!DB)return;const j=JSON.stringify(obj);if(SAVED[id]===j)return;SAVED[id]=j;try{const p=DB.doc('qim/'+id).set(obj);if(p&&p.catch)p.catch(()=>{delete SAVED[id];setSync('Not saved — check the internet')})}catch(e){}}
 function del(id){if(!DB)return;delete SAVED[id];try{const p=DB.doc('qim/'+id).delete();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function metaDoc(){return INV?{name:INV.name,h:INV.h,sku:INV.sku,sh:INV.sh,av:INV.av,tt:INV.tt,n:BASE.length,ver:VER,fold:FOLD,at:Date.now()}:{none:true,at:Date.now()}}
@@ -287,13 +290,18 @@ $('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
 
 /* ---------- table ---------- */
 const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+' at '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})};
-function drawPick(){const el=$('pkl');if(!UREADY||!READY){el.innerHTML='<div class="empty">Loading…</div>';return}
-  const L=UP.filter(u=>!u.rev&&!u.lock&&(u.asg||[]).some(a=>a.uid===ME));
-  el.innerHTML=L.length?L.map(u=>{const R=u.plan.map((p,i)=>i).filter(i=>vis(u,i)),tot=R.reduce((a,i)=>a+u.plan[i].q,0),dn=R.reduce((a,i)=>a+(u.mode==='scan'?u.plan[i].s:(u.ticks[i]?u.plan[i].q:0)),0);
+function drawPick(){const el=$('pkl'),mg=isMgr();if(!UREADY||!READY){el.innerHTML='<div class="empty">Loading…</div>';return}
+  const L=UP.filter(u=>!u.rev&&(u.asg||[]).some(a=>a.uid===ME));document.body.classList.toggle('hasmine',mg&&L.length>0);if(mg&&!L.length){el.innerHTML='';return}
+  const mineR=(u)=>u.plan.map((p,i)=>i).filter(i=>mineRow(u,i));
+  el.innerHTML=(mg?'<div class="pk" style="padding:10px 16px"><b>Your own picking</b><span class="sm">Bins given to you — opens only your part</span></div>':'')+(L.length?L.map(u=>{const R=mineR(u),tot=R.reduce((a,i)=>a+u.plan[i].q,0),dn=R.reduce((a,i)=>a+(u.mode==='scan'?u.plan[i].s:(u.ticks[i]?u.plan[i].q:0)),0);
     const bins=(u.asg||[]).filter(a=>a.uid===ME).map(a=>a.from===''&&a.to===''?'all bins':'Bin '+a.from+' – '+a.to).join(', ');
-    return `<div class="pk" data-id="${esc(u.id)}"><div style="flex:1 1 240px"><b>${esc(u.file)}</b><div class="sm">${esc(bins)} · ${R.length} SKUs · ${fmt(dn)} / ${fmt(tot)} pcs</div><div class="pkbar"><i style="width:${tot?dn*100/tot:0}%"></i></div></div><button class="${dn>=tot&&tot?'':'pri'}" data-a="match" style="min-height:48px;padding:0 22px;font-size:16px">${dn>=tot&&tot?'✓ Done — open':'Start picking'}</button></div>`}).join(''):'<div class="empty">No picking list is given to you right now. When the manager assigns bins to you, the list appears here by itself.</div>'}
-$('pkl').onclick=e=>{const b=e.target.closest('button[data-a=match]');if(!b)return;const u=UP.find(x=>String(x.id)===b.closest('.pk').dataset.id);if(u)openMatch(u)};
-function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isMgr());if(!isMgr()){drawPick();return}
+    return `<div class="pk" data-id="${esc(u.id)}"><div style="flex:1 1 240px"><b>${esc(u.file)}</b><div class="sm">${esc(bins)} · ${R.length} SKUs · ${fmt(dn)} / ${fmt(tot)} pcs</div><div class="pkbar"><i style="width:${tot?dn*100/tot:0}%"></i></div></div><button class="${dn>=tot&&tot?'':'pri'}" data-a="match" style="min-height:48px;padding:0 22px;font-size:16px"${u.lock?' disabled':''}>${u.lock?'Inventory was changed':dn>=tot&&tot?'✓ Done — open':'Start picking'}</button></div>`}).join(''):'<div class="empty">No picking list is given to you right now. When the manager assigns bins to you, the list appears here by itself.</div>')
+   +(mg?'':`<div class="sm" style="padding:10px 16px;border-top:1px solid var(--line)">Signed in as <b>${esc(uName(ME)||ME)}</b> · ${UP.filter(u=>!u.rev).length} picking list${UP.filter(u=>!u.rev).length===1?'':'s'} in the cloud, ${L.length} given to you · ${esc(cloudTxt())}${nxB()}</div>`)}
+const nxB=()=>{try{return HOST.NX_BUILD?' · build '+HOST.NX_BUILD:''}catch(e){return ''}};
+const cloudSt=()=>{try{return HOST.document.body.dataset.cloud||''}catch(e){return ''}};
+const cloudTxt=()=>({on:'cloud connected',wait:'cloud is still sending / connecting',off:'CLOUD OFFLINE — lists cannot arrive'}[cloudSt()]||'cloud state unknown');
+$('pkl').onclick=e=>{const b=e.target.closest('button[data-a=match]');if(!b)return;const u=UP.find(x=>String(x.id)===b.closest('.pk').dataset.id);if(u){MYONLY=true;openMatch(u)}};
+function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isMgr());drawPick();if(!isMgr())return;
   if(!UP.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${READY?'No uploads yet. Load the inventory, then use “Add Quick Inventory Manager Upload File”.':'Loading from the cloud…'}</td></tr>`;return}
   tb.innerHTML=UP.map(u=>`<tr data-id="${esc(u.id)}">
   <td><span class="fn">⬇ ${esc(u.file)}</span><div class="sm">${u.mode==='scan'?`Scanned ${fmt(u.picked)} / ${fmt(u.planQ)} pcs`:`${fmt(u.picked)} / ${fmt(u.asked)} pcs`}</div></td>
@@ -306,7 +314,7 @@ function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isM
 $('tbody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const tr=b.closest('tr');const u=UP.find(x=>String(x.id)===tr.dataset.id);if(!u)return;const a=b.dataset.a;
   document.querySelectorAll('.menu.on').forEach(m=>{if(m!==b.nextElementSibling)m.classList.remove('on')});
   const planRows=()=>[['S. No.','Master SKU','Remove','Bin','Picked By'],...u.plan.map((p,i)=>[i+1,p.sku,p.q,p.bin,byOf(u,p)])];
-  if(a==='match'){openMatch(u);return}
+  if(a==='match'){MYONLY=false;openMatch(u);return}
   if(a==='asg'){openAsg(u);return}
   if(a==='menu'){b.nextElementSibling.classList.toggle('on');return}
   if(a==='mx')minusXlsx(u);
