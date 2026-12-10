@@ -43,12 +43,14 @@ body.hht #scam,body.hht #sphotow{display:none !important}
 .ul label{display:flex;gap:8px;align-items:center;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}.ul label.on{border-color:var(--or);background:var(--orl)}.ul input{width:19px;height:19px;accent-color:var(--or)}
 .sp{width:100%;min-width:0}.sp td,.sp th{padding:8px 10px}.sp input{width:92px;min-height:36px;font-size:15px;text-align:center;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
 .sync{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--orl);color:var(--or)}.sync.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.alb{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:10px 0 0;padding:12px 16px;border-radius:14px;border:2px solid var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}.alb .t{flex:1 1 300px;min-width:0}.alb .t b{font-size:17px}.alb .t div{font-size:14px;margin-top:3px}.alb .sh{color:var(--bad);font-weight:700}
 </style></head><body>
 <header class="band" style="padding-bottom:6px"><div class="wrap top">
 <div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span></div></div>
 <div class="acts mgr"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)"> Minus only on scan</label><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
 </div></header>
 
+<div class="wrap" id="al"></div>
 <section class="band" style="padding-block:8px"><div class="wrap">
 <div class="card inv mgr"><div><h2>Inventory</h2><div class="meta" id="im">No inventory loaded — upload the inventory CSV first (Sku, Shelf, Available Stock).</div></div>
 <div class="acts"><label class="fl"><span class="btn pri">Upload inventory CSV</span><input type="file" id="if" accept=".csv,.xlsx,.xls"></label><button id="itpl">⬇ Inventory template</button><button id="idl" disabled>⬇ Updated inventory</button><button id="iel" disabled>⬇ Minus Excel (all)</button><button id="irm" disabled>Remove inventory</button></div></div>
@@ -154,13 +156,31 @@ const who=()=>ME||'mgr';
 const upKey=u=>upId(u).slice(3);
 const prId=(u,w)=>'pr_'+upKey(u)+'__'+w;
 const myProg=u=>{const P=PROG[upKey(u)]||(PROG[upKey(u)]={});return P[who()]||(P[who()]={s:{},t:{}})};
-const putProg=(u,w)=>{const m=(PROG[upKey(u)]||{})[w||who()];if(m)put(prId(u,w||who()),{s:m.s||{},t:m.t||{}})};
+const putProg=(u,w)=>{const m=(PROG[upKey(u)]||{})[w||who()];if(m)put(prId(u,w||who()),m.f?{s:m.s||{},t:m.t||{},f:m.f}:{s:m.s||{},t:m.t||{}})};
 /* scanned counts and ticks are kept per picker, then added up here - so several pickers can work on one list at the same time */
 function derive(u){const P=PROG[upKey(u)]||{},n=u.plan.length,T=new Array(n).fill(false);
   if(u.mode==='scan'){const S=u.plan.map(p=>+p.s0||0);for(const w in P){const m=P[w].s||{};for(const i in m)if(+i<n)S[i]+=+m[i]||0}
     u.picked=0;const D={};u.plan.forEach((p,i)=>{p.s=Math.min(p.q,S[i]);u.picked+=p.s;if(p.s)D[p.i]=(D[p.i]||0)+p.s;T[i]=p.s>=p.q});u.deltas=Object.keys(D).map(k=>[+k,D[k]])}
   else{for(const w in P){const m=P[w].t||{};for(const i in m)if(m[i]&&+i<n)T[i]=true}(u.ticks0||[]).forEach((x,i)=>{if(x&&i<n)T[i]=true})}
   u.ticks=T}
+/* PICKING FINISHED -> alert for the manager. A list is finished when every account it was given to has scanned all its rows, or pressed Finish */
+function finState(u){const A=u.asg||[];if(u.rev||!u.plan.length||!A.length)return null;const P=PROG[upKey(u)]||{};let all=true;
+  const dq=i=>u.mode==='scan'?u.plan[i].s:(u.ticks&&u.ticks[i]?u.plan[i].q:0);
+  const L=A.map(a=>{const R=u.plan.map((p,i)=>i).filter(i=>inAsg(a,u.plan[i].bin)),tot=R.reduce((x,i)=>x+u.plan[i].q,0),dn=R.reduce((x,i)=>x+dq(i),0);const fin=(tot>0&&dn>=tot)||!!(P[a.uid]&&P[a.uid].f);if(!fin)all=false;return {name:a.name,tot,dn,fin}});
+  if(u.plan.some((p,i)=>!asgOf(u,p.bin)&&dq(i)<p.q))all=false;   // bins nobody was given are still open
+  return {all,L}}
+const needAl=u=>{const f=finState(u);return f&&f.all&&u.picked>0&&!(u.mxAt&&u.mxQ===u.picked)?f:null};
+const ALSEEN={},ALHIDE={};
+function drawAl(){const el=$('al');if(!el)return;let n=0;
+  if(!isMgr()||!READY||!UREADY)el.innerHTML='';
+  else{const L=UP.map(u=>[u,needAl(u)]).filter(x=>x[1]);n=L.length;
+    for(const k in ALSEEN)if(!L.some(x=>String(x[0].id)===k)){delete ALSEEN[k];delete ALHIDE[k]}
+    const fresh=L.filter(x=>!ALSEEN[x[0].id]);fresh.forEach(x=>{ALSEEN[x[0].id]=1});
+    el.innerHTML=L.filter(x=>!ALHIDE[x[0].id]).map(([u,f])=>{const sh=u.planQ-u.picked;
+      return `<div class="alb" data-id="${esc(u.id)}"><div class="t"><b>✅ Picking finished — ${esc(u.file)}</b><div>${f.L.map(a=>`${esc(a.name)} <b>${fmt(a.dn)}/${fmt(a.tot)}</b>${a.dn<a.tot?` <span class="sh">(${fmt(a.tot-a.dn)} not found)</span>`:' ✓'}`).join(' · ')}</div><div>${sh>0?`<span class="sh">${fmt(sh)} pcs were not scanned</span> — the Minus file has only the scanned pcs.`:'All pcs scanned.'} Download the Minus file now.</div></div><button class="pri" data-al="mx" style="min-height:46px;padding:0 20px;font-size:16px">⬇ Minus Excel</button><button data-al="open">Open list</button><button data-al="x">Later</button></div>`}).join('');
+    if(fresh.length){beep(true);try{if(HOST!==window&&HOST.toast)HOST.toast('Picking finished: '+fresh.map(x=>x[0].file).join(', ')+' — Minus file is ready (Quick Inventory Manager)','info')}catch(e){}}}
+  try{if(HOST!==window)HOST.document.querySelectorAll('button[data-tab="qim"]').forEach(b=>{if(n)b.dataset.al=n;else delete b.dataset.al})}catch(e){}}
+function markFin(u){if(!u||!(u.asg||[]).some(a=>a.uid===ME))return false;const m=myProg(u);if(!m.f){m.f=Date.now();putProg(u)}return true}
 /* what is written for an upload: the list itself - not the running counts (those live in the per-picker records) */
 function ser(u){const o=JSON.parse(JSON.stringify(u));delete o.ticks;if(o.mode==='scan'){o.plan.forEach(p=>{p.s=0});o.picked=0;o.deltas=[]}return o}
 const SAVED={};   // doc id -> JSON last written/seen, so only real changes are sent
@@ -202,7 +222,7 @@ function fromCloud(docs){const D={};docs.forEach(d=>{const v=d.data();if(v)D[d.i
   const mid=MU?upId(MU):null,aid=AU?upId(AU):null;
   UP=Object.keys(D).filter(k=>k.startsWith('up_')).map(k=>D[k]).sort((a,b)=>b.at-a.at);
   for(const k in PROG)delete PROG[k];
-  Object.keys(D).filter(k=>k.startsWith('pr_')).forEach(k=>{const [uk,w]=k.slice(3).split('__');(PROG[uk]||(PROG[uk]={}))[w]={s:Object.assign({},D[k].s),t:Object.assign({},D[k].t)}});
+  Object.keys(D).filter(k=>k.startsWith('pr_')).forEach(k=>{const [uk,w]=k.slice(3).split('__');(PROG[uk]||(PROG[uk]={}))[w]={s:Object.assign({},D[k].s),t:Object.assign({},D[k].t),f:D[k].f||0}});
   for(const u of UP){if(u.v!==2){if(u.mode==='scan')u.plan.forEach(p=>{p.s0=+p.s||0});else if(u.ticks)u.ticks0=u.ticks;u.v=2}derive(u)}   // (lists saved by the first version kept their counts inside the list)
   rebuild();READY=true;if(aid){AU=UP.find(u=>upId(u)===aid)||null;if(AU)drawAsg();else $('ap').classList.remove('on')}setSync('Saved to cloud',true);
   if(mid){MU=UP.find(u=>upId(u)===mid)||null;if(MU&&!isMgr()&&!MU.plan.some((p,i)=>vis(MU,i)))MU=null;   // my bins were taken away
@@ -318,7 +338,7 @@ const nxB=()=>{try{return HOST.NX_BUILD?' · build '+HOST.NX_BUILD:''}catch(e){r
 const cloudSt=()=>{try{return HOST.document.body.dataset.cloud||''}catch(e){return ''}};
 const cloudTxt=()=>({on:'cloud connected',wait:'cloud is still sending / connecting',off:'CLOUD OFFLINE — lists cannot arrive'}[cloudSt()]||'cloud state unknown');
 $('pkl').onclick=e=>{const b=e.target.closest('button[data-a=match]');if(!b)return;const u=UP.find(x=>String(x.id)===b.closest('.pk').dataset.id);if(u){MYONLY=true;openMatch(u)}};
-function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isMgr());drawPick();if(!isMgr())return;
+function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isMgr());drawPick();drawAl();if(!isMgr())return;
   if(!UP.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${READY?'No uploads yet. Load the inventory, then use “Add Quick Inventory Manager Upload File”.':'Loading from the cloud…'}</td></tr>`;return}
   tb.innerHTML=UP.map(u=>`<tr data-id="${esc(u.id)}">
   <td><span class="fn">⬇ ${esc(u.file)}</span><div class="sm">${u.mode==='scan'?`Scanned ${fmt(u.picked)} / ${fmt(u.planQ)} pcs`:`${fmt(u.picked)} / ${fmt(u.asked)} pcs`}</div></td>
@@ -432,7 +452,12 @@ function showMissing(title){const u=MU;if(!u)return 0;const P=pend(u);const el=$
 function hideMissing(){if(MU&&!pend(MU).length)$('miss').style.display='none'}
 function warnBin(b){if(!b||!MU)return;const P=pend(MU,b);if(!P.length)return;
   fb(`⚠ Bin ${b}: ${P.length} SKU chhut gaya — ${P.map(i=>MU.plan[i].sku+' ('+leftQ(MU,i)+')').join(', ')}`,false)}
-$('sfin').onclick=()=>{if(!MU)return;if(!showMissing('Finish check'))fb('✓ All scanned — nothing missed',true)};
+$('sfin').onclick=()=>{if(!MU)return;const u=MU,pk=(!isMgr()||MYONLY)&&(u.asg||[]).some(a=>a.uid===ME),n=showMissing('Finish check');
+  if(!n){if(pk)markFin(u);fb(pk?'✓ All scanned — the manager has been told':'✓ All scanned — nothing missed',true);draw();return}
+  if(pk&&!myProg(u).f)$('miss').insertAdjacentHTML('beforeend','<div style="margin-top:10px"><button class="pri" id="sfsend" style="min-height:46px">Finish anyway — tell the manager these were not found</button></div>')};
+$('miss').addEventListener('click',e=>{if(e.target.id!=='sfsend'||!MU)return;if(markFin(MU)){e.target.remove();fb('✓ Finished — the manager has been told what was not found',true);draw()}});
+$('al').onclick=e=>{const b=e.target.closest('button[data-al]');if(!b)return;const id=b.closest('.alb').dataset.id,u=UP.find(x=>String(x.id)===id);if(!u)return;const a=b.dataset.al;
+  if(a==='x'){ALHIDE[id]=1;drawAl()}else if(a==='open'){MYONLY=false;openMatch(u)}else minusXlsx(u)};
 /* split "SKUSKUSKU" (scanner fired again before submit) into separate SKUs */
 function splitCodes(v){const skus=[...new Set(MU.plan.map(p=>p.sku.trim()))].sort((a,b)=>b.length-a.length);const out=[];let rest=v.trim();
   while(rest){const lo=rest.toLowerCase();const hit=skus.find(sk=>lo.startsWith(sk.toLowerCase()));if(!hit)return out.length?[...out,rest]:[v.trim()];out.push(hit);rest=rest.slice(hit.length).trim()}return out}
@@ -520,7 +545,7 @@ $('sphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 /* ---------- minus excel (Inventory Entries REMOVE) ---------- */
 function minusRows(list){const m=new Map();for(const u of list)if(!u.rev)for(const p of u.plan){const d=u.mode==='scan'?p.s:p.q;if(!d)continue;const k=key(p.sku)+'|'+p.bin;const x=m.get(k)||{sku:p.sku,bin:p.bin,q:0,by:byOf(u,p)};x.q+=d;m.set(k,x)}
   return [['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)'],...[...m.values()].sort((a,b)=>(+a.bin||0)-(+b.bin||0)).map(e=>[e.sku,e.q,isNum(e.bin)?+e.bin:e.bin,'REMOVE','GOOD','','Picked by '+e.by])]}
-function minusXlsx(u){if(!u.picked){msg('Nothing scanned yet for '+u.file);return}saveXlsx(`${u.by}_minus_${stamp()}.xlsx`,minusRows([u]),[50,10,8,16,14,14,22])}
+function minusXlsx(u){if(!u.picked){msg('Nothing scanned yet for '+u.file);return}saveXlsx(`${u.by}_minus_${stamp()}.xlsx`,minusRows([u]),[50,10,8,16,14,14,22]);if(isMgr()){u.mxAt=Date.now();u.mxQ=u.picked;save();drawAl()}}
 $('smx').onclick=()=>{if(!MU)return;showMissing('Excel has only scanned pcs');minusXlsx(MU)};
 $('sq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('scan').focus()}});
 /* ---------- sample templates ---------- */
