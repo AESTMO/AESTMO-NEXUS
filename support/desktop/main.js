@@ -1,6 +1,6 @@
 // Aestmo Support for Windows: the live support inbox (support.aestmo.com) in its own window.
 // The inbox itself runs on the server, so every PC sees the same chats live and gets new features without reinstalling.
-const { app, BrowserWindow, shell, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, shell, Menu, Tray, nativeImage, ipcMain, Notification } = require('electron');
 const path = require('path');
 const URL_APP = 'https://support.aestmo.com/';
 const ORIGIN = new URL(URL_APP).origin;
@@ -12,6 +12,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
   app.on('second-instance', showWin);
   app.whenReady().then(() => { create(); makeTray(); });
+  ipcMain.on('aestmo-show', showWin);
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => {});        // keep running in the tray
 }
@@ -27,8 +28,9 @@ function create() {
   win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 380, minHeight: 500, show: false,
     backgroundColor: '#0f172a', title: 'Aestmo Brand Support', icon: path.join(__dirname, 'icon.png'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'persist:aestmo-support' }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'persist:aestmo-support', preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false }
   });
+  win.webContents.session.setPermissionRequestHandler((wc, perm, cb) => cb(['notifications', 'media', 'clipboard-sanitized-write'].includes(perm)));
   win.once('ready-to-show', () => { win.show(); win.maximize(); });
   setTimeout(() => { try { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); } catch (e) {} }, 5000);
 

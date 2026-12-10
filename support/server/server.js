@@ -42,6 +42,17 @@ if (!config.ai) config.ai = {
   geminiApiKey: '',
   instructions: 'We are Aestmo, a brand of high quality mobile phone cases and back covers. We sell on Flipkart, Amazon and Meesho. Orders are usually dispatched within 24 hours. Returns and refunds are raised by the customer from the app they ordered on (My Orders). For a wrong or damaged item, ask for the Order ID, a photo of the product received and a photo of the packet label, then promise to arrange a replacement or refund.'
 };
+if (!config.inbox) config.inbox = { autoAssign: true, warnMin: 15, lateMin: 30 };
+if (!config.hours) config.hours = {
+  enabled: true, days: [1, 2, 3, 4, 5, 6], start: '10:00', end: '19:00', cooldownHours: 12,
+  message: 'Thanks for contacting Aestmo Brand Support! 🙏 Our team is available Monday to Saturday, 10 AM to 7 PM. We have received your message and will reply {opens}.'
+};
+if (!config.rating) config.rating = {
+  enabled: true,
+  message: 'Thank you for contacting Aestmo Brand Support! 🙏\nHow was our help today? Please reply with a number from 1 to 5 ⭐ (5 = excellent).',
+  thanksGood: 'Thank you so much for your feedback! 💙 Team Aestmo',
+  thanksBad: 'Thank you for telling us. We are sorry we fell short - our team lead will look into it. 🙏'
+};
 if (!config.signature) config.signature = { enabled: true, style: 'bottom', team: 'Aestmo Brand Support' };
 saveJson('config.json', config);
 
@@ -201,6 +212,11 @@ async function serializeChat(c) {
     numberText: phoneOf(id) ? fmtNumber(phoneOf(id)) : 'Number hidden by WhatsApp',
     isGroup: !!c.isGroup,
     unreadCount: c.unreadCount || 0,
+    waitingSince: (() => {
+      if (c.lastMessage && c.lastMessage.fromMe) { if (waitMap[id] && replyLog[c.lastMessage.id && c.lastMessage.id._serialized] !== 'Auto-reply') clearWaiting(id); return waitMap[id] || null; }
+      if (c.lastMessage && !waitMap[id] && c.lastMessage.timestamp) setWaiting(id, c.lastMessage.timestamp * 1000);
+      return waitMap[id] || null;
+    })(),
     timestamp: c.timestamp || 0,
     last,
     meta: meta[id] || { status: 'open' }
@@ -271,16 +287,171 @@ async function restartWhatsApp(old) {
   setTimeout(() => { restarting = false; waState = 'starting'; emitStatus(); startWhatsApp(); }, 5000);
 }
 
+
+// ---------- waiting timer ----------
+// waitMap[chatId] = time (ms) of the first customer message that has no reply yet
+const waitMap = loadJson('waiting.json', {});
+function setWaiting(chatId, ts) { if (!waitMap[chatId]) { waitMap[chatId] = ts; saveJson('waiting.json', waitMap); } }
+function clearWaiting(chatId) { if (waitMap[chatId]) { delete waitMap[chatId]; saveJson('waiting.json', waitMap); } }
+
+// ---------- who is online / available ----------
+const away = new Set(loadJson('away.json', []));   // userIds / names marked Away
+function staffKey(st) { return st.userId || ('name:' + st.name); }
+function onlineStaff() {
+  const m = new Map();
+  if (!io) return [];
+  for (const [, sock] of io.of('/').sockets) {
+    const st = sock.data && sock.data.staff; if (!st) continue;
+    const k = staffKey(st); if (!m.has(k)) m.set(k, { key: k, userId: st.userId || null, name: st.name, admin: !!st.admin, away: away.has(k) });
+  }
+  return [...m.values()];
+}
+function openLoad(key) { return Object.values(meta).filter(x => x.assignedKey === key && x.status !== 'resolved').length; }
+function assignChat(chatId, st, by) {
+  const m = meta[chatId] || { status: 'open' };
+  m.assignedKey = st.key || staffKey(st); m.assignedTo = st.name; m.assignedBy = by || 'auto'; m.assignedAt = Date.now();
+  meta[chatId] = m; saveJson('chat-meta.json', meta);
+  io.emit('meta', { chatId, meta: m });
+  io.emit('assigned', { chatId, key: m.assignedKey, name: m.assignedTo, by: m.assignedBy });
+}
+function autoAssign(chatId) {
+  if (!config.inbox || !config.inbox.autoAssign) return;
+  const m = meta[chatId] || {};
+  if (m.assignedKey && m.status !== 'resolved') return;              // already has an owner
+  let pool = onlineStaff().filter(x => !x.away);
+  const staffOnly = pool.filter(x => !x.admin);
+  if (staffOnly.length) pool = staffOnly;                             // prefer staff, admins only if no staff online
+  if (!pool.length) return;                                           // nobody online -> stays in Unassigned
+  pool.sort((a, b) => openLoad(a.key) - openLoad(b.key) || Math.random() - 0.5);
+  assignChat(chatId, pool[0], 'auto');
+}
+
+// ---------- working hours auto-reply ----------
+function istNow() { const d = new Date(Date.now() + 5.5 * 3600 * 1000); return { day: d.getUTCDay(), mins: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
+function toMins(hhmm) { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
+function fmtTime(mins) { const h = Math.floor(mins / 60), m = mins % 60; return `${((h + 11) % 12) + 1}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'AM' : 'PM'}`; }
+function isOpenNow() {
+  const h = config.hours || {}; const n = istNow();
+  return (h.days || []).includes(n.day) && n.mins >= toMins(h.start) && n.mins < toMins(h.end);
+}
+function nextOpenText() {
+  const h = config.hours || {}; const n = istNow(); const st = toMins(h.start);
+  const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  for (let i = 0; i < 8; i++) {
+    const day = (n.day + i) % 7; if (!(h.days || []).includes(day)) continue;
+    if (i === 0 && n.mins >= st) continue;
+    const when = i === 0 ? 'today' : i === 1 ? 'tomorrow' : 'on ' + names[day];
+    return `${when} after ${fmtTime(st)}`;
+  }
+  return 'as soon as we are back';
+}
+const lastAuto = loadJson('auto-replied.json', {});
+const REPLY_TYPES = ['chat', 'image', 'video', 'audio', 'ptt', 'document', 'sticker', 'location', 'vcard'];
+async function maybeAutoReply(m, chatId) {
+  const h = config.hours || {};
+  if (!h.enabled || !h.message || isOpenNow()) return;
+  if (!REPLY_TYPES.includes(m.type)) return;
+  const cool = (h.cooldownHours || 12) * 3600 * 1000;
+  if (lastAuto[chatId] && Date.now() - lastAuto[chatId] < cool) return;
+  try {   // never auto-reply to companies/bots (Meesho, Flipkart, banks...)
+    if (wa.getContactById) { const ct = await wa.getContactById(chatId); if (ct && (ct.isEnterprise || ct.isMe)) return; }
+  } catch {}
+  lastAuto[chatId] = Date.now(); saveJson('auto-replied.json', lastAuto);
+  try {
+    const text = h.message.replace(/\{opens\}/g, nextOpenText());
+    const sent = await wa.sendMessage(chatId, text);
+    const id = sent.id._serialized; replyLog[id] = 'Auto-reply'; saveJson('reply-log.json', replyLog);
+    io.emit('sentBy', { id, name: 'Auto-reply' });
+    console.log('After-hours auto-reply sent to', chatId); dayRec().autoReplies++; saveStats();
+  } catch (e) { console.log('Auto-reply failed:', e.message); }
+}
+
+// ---------- stats for the dashboard ----------
+const stats = loadJson('stats.json', { days: {} });
+function dayKey(ts) { return new Date((ts || Date.now()) + 5.5 * 3600 * 1000).toISOString().slice(0, 10); }
+function dayRec(ts) {
+  const k = dayKey(ts);
+  if (!stats.days[k]) {
+    stats.days[k] = { chats: {}, msgsIn: 0, replies: 0, firstReplies: 0, replyMs: 0, resolved: 0, autoReplies: 0, labels: {}, staff: {}, ratings: { sum: 0, count: 0, dist: [0, 0, 0, 0, 0, 0] } };
+    const keys = Object.keys(stats.days).sort(); while (keys.length > 120) delete stats.days[keys.shift()];
+  }
+  return stats.days[k];
+}
+function staffRec(d, name) { return d.staff[name] || (d.staff[name] = { replies: 0, firstReplies: 0, replyMs: 0, resolved: 0, rSum: 0, rCount: 0 }); }
+function saveStats() { saveJson('stats.json', stats); }
+function statIn(chatId) { const d = dayRec(); d.msgsIn++; d.chats[chatId] = 1; saveStats(); }
+function statReply(name, waitedMs) {
+  const d = dayRec(); d.replies++; const s = staffRec(d, name); s.replies++;
+  if (waitedMs != null && waitedMs >= 0 && waitedMs < 3 * 24 * 3600 * 1000) { d.firstReplies++; d.replyMs += waitedMs; s.firstReplies++; s.replyMs += waitedMs; }
+  saveStats();
+}
+function statResolved(name, label) { const d = dayRec(); d.resolved++; staffRec(d, name).resolved++; const l = label || 'Not set'; d.labels[l] = (d.labels[l] || 0) + 1; saveStats(); }
+function statRating(n, staffName) {
+  const d = dayRec(); d.ratings.sum += n; d.ratings.count++; d.ratings.dist[n]++;
+  if (staffName) { const s = staffRec(d, staffName); s.rSum += n; s.rCount++; }
+  saveStats();
+}
+
+// ---------- rating after a chat is resolved ----------
+const ratingAsk = loadJson('rating-ask.json', {});   // chatId -> { at, staff }
+async function askRating(chatId, staffName) {
+  const r = config.rating || {};
+  if (!r.enabled || !r.message || !wa || waState !== 'ready') return;
+  const prev = ratingAsk[chatId];
+  if (prev && Date.now() - prev.at < 3 * 24 * 3600 * 1000) return;     // max once per 3 days per customer
+  try {
+    const sent = await wa.sendMessage(chatId, r.message);
+    replyLog[sent.id._serialized] = 'Rating request'; saveJson('reply-log.json', replyLog);
+    io.emit('sentBy', { id: sent.id._serialized, name: 'Rating request' });
+    ratingAsk[chatId] = { at: Date.now(), staff: staffName, answered: false }; saveJson('rating-ask.json', ratingAsk);
+  } catch (e) { console.log('Rating request failed:', e.message); }
+}
+function parseRating(body) {
+  const t = String(body || '').trim();
+  if (/^[1-5]$/.test(t)) return +t;
+  if (/^[1-5]\s*(\/\s*5|star|stars|⭐+)?$/i.test(t)) return +t[0];
+  const stars = (t.match(/⭐/g) || []).length;
+  if (stars >= 1 && stars <= 5 && t.replace(/⭐|\s/g, '') === '') return stars;
+  return 0;
+}
+// returns true if the message was a rating answer (then it is NOT treated as a new support request)
+function handleRatingReply(m, chatId) {
+  const a = ratingAsk[chatId];
+  if (!a || a.answered || Date.now() - a.at > 48 * 3600 * 1000) return false;
+  const n = parseRating(m.body); if (!n) return false;
+  a.answered = true; a.rating = n; saveJson('rating-ask.json', ratingAsk);
+  statRating(n, a.staff);
+  const mt = meta[chatId] || {}; mt.rating = n; mt.ratedAt = Date.now(); meta[chatId] = mt; saveJson('chat-meta.json', meta);
+  io.emit('meta', { chatId, meta: mt });
+  const r = config.rating || {};
+  const txt = n >= 4 ? r.thanksGood : r.thanksBad;
+  if (txt) wa.sendMessage(chatId, txt).then(sent => { replyLog[sent.id._serialized] = 'Rating request'; saveJson('reply-log.json', replyLog); }).catch(() => {});
+  return true;
+}
+
 function hookEvents(client) {
   client.on('message_create', (m) => {
     const chatId = m.fromMe ? m.to : m.from;
     if (!isCustomerChatId(chatId)) return;
     const s = serializeMsg(m);
-    // New customer message re-opens a resolved chat
-    if (!m.fromMe && meta[chatId] && meta[chatId].status === 'resolved') {
-      meta[chatId].status = 'open'; meta[chatId].updatedAt = Date.now(); saveJson('chat-meta.json', meta);
-      io.emit('meta', { chatId, meta: meta[chatId] });
+    if (m.fromMe) {
+      if (replyLog[s.id] !== 'Auto-reply' && !(m.body && config.hours && m.body === (config.hours.message || '').replace(/\{opens\}/g, nextOpenText()))) clearWaiting(chatId);
+    } else {
+      if (handleRatingReply(m, chatId)) { s.waitingSince = waitMap[chatId] || null; io.emit('message', s); return; }
+      if (REPLY_TYPES.includes(m.type)) statIn(chatId);
+      setWaiting(chatId, (m.timestamp || Date.now() / 1000) * 1000);
+      // New customer message re-opens a resolved chat (and frees it for a new owner)
+      if (meta[chatId] && meta[chatId].status === 'resolved') {
+        meta[chatId].status = 'open'; meta[chatId].updatedAt = Date.now();
+        delete meta[chatId].assignedKey; delete meta[chatId].assignedTo;
+        saveJson('chat-meta.json', meta);
+        io.emit('meta', { chatId, meta: meta[chatId] });
+      }
+      if (!meta[chatId]) meta[chatId] = { status: 'open' };
+      autoAssign(chatId);
+      maybeAutoReply(m, chatId);
     }
+    s.waitingSince = waitMap[chatId] || null;
     io.emit('message', s);
   });
   client.on('message_ack', (m, ack) => {
@@ -452,7 +623,7 @@ app.post('/api/logout-staff', (req, res) => {
 });
 
 app.get('/health', (req, res) => res.json({ ok: true, whatsapp: waState }));
-app.get('/api/status', (req, res) => res.json({ hasAccounts: users.length > 0, version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO, staff: req.staff, labels: config.labels }));
+app.get('/api/status', (req, res) => res.json({ myKey: staffKey(req.staff), inbox: config.inbox, hasAccounts: users.length > 0, version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO, staff: req.staff, labels: config.labels }));
 
 app.get('/api/chats', async (req, res) => {
   if (!requireReady(res)) return;
@@ -508,6 +679,9 @@ app.post('/api/chats/:id/send', async (req, res) => {
     // auto-move open -> pending (waiting for customer)
     const m = meta[req.params.id] || { status: 'open' };
     if (m.status === 'open') { m.status = 'pending'; }
+    if (!m.assignedKey) { m.assignedKey = staffKey(req.staff); m.assignedTo = req.staff.name; m.assignedBy = req.staff.name; m.assignedAt = Date.now(); }
+    statReply(req.staff.name, waitMap[req.params.id] ? Date.now() - waitMap[req.params.id] : null);
+    clearWaiting(req.params.id);
     m.lastReplyBy = req.staff.name; m.updatedAt = Date.now();
     meta[req.params.id] = m; saveJson('chat-meta.json', meta);
     io.emit('meta', { chatId: req.params.id, meta: m });
@@ -540,7 +714,18 @@ app.get('/api/avatar/:id', async (req, res) => {
 
 app.post('/api/chats/:id/meta', (req, res) => {
   const cur = meta[req.params.id] || { status: 'open' };
-  const { status, label, note, assignedTo, customName } = req.body || {};
+  const { status, label, note, assignedTo, customName, assignKey } = req.body || {};
+  const wasResolved = cur.status === 'resolved';
+  if (assignKey !== undefined) {
+    if (!assignKey) { delete cur.assignedKey; delete cur.assignedTo; }
+    else {
+      const u = users.find(x => x.id === assignKey);
+      const on = onlineStaff().find(x => x.key === assignKey);
+      cur.assignedKey = assignKey; cur.assignedTo = u ? u.name : on ? on.name : String(assignKey).replace(/^name:/, '');
+      cur.assignedBy = req.staff.name; cur.assignedAt = Date.now();
+      io.emit('assigned', { chatId: req.params.id, key: cur.assignedKey, name: cur.assignedTo, by: req.staff.name });
+    }
+  }
   if (customName !== undefined) cur.customName = String(customName).trim().slice(0, 60);
   if (status !== undefined) cur.status = status;
   if (label !== undefined) cur.label = label;
@@ -549,6 +734,11 @@ app.post('/api/chats/:id/meta', (req, res) => {
   cur.updatedBy = req.staff.name; cur.updatedAt = Date.now();
   meta[req.params.id] = cur; saveJson('chat-meta.json', meta);
   io.emit('meta', { chatId: req.params.id, meta: cur });
+  if (status === 'resolved' && !wasResolved) {
+    clearWaiting(req.params.id);
+    statResolved(cur.assignedTo || req.staff.name, cur.label);
+    if (req.body.askRating !== false) askRating(req.params.id, cur.assignedTo || req.staff.name);
+  }
   res.json(cur);
 });
 
@@ -641,6 +831,77 @@ app.post('/api/signature', (req, res) => {
   res.json(config.signature);
 });
 
+
+// team list for the "assign to" menu + who's online
+app.get('/api/team', (req, res) => {
+  const on = onlineStaff();
+  const list = users.filter(u => u.active !== false).map(u => ({ key: u.id, name: u.name, role: u.role, online: on.some(o => o.key === u.id), away: away.has(u.id), open: openLoad(u.id) }));
+  for (const o of on) if (!o.userId) list.push({ key: o.key, name: o.name, role: o.admin ? 'admin' : 'staff', online: true, away: o.away, open: openLoad(o.key) });
+  res.json({ me: staffKey(req.staff), list });
+});
+app.post('/api/my-status', (req, res) => {
+  const k = staffKey(req.staff);
+  if (req.body && req.body.away) away.add(k); else away.delete(k);
+  saveJson('away.json', [...away]); io.emit('team', {});
+  res.json({ away: away.has(k) });
+});
+app.get('/api/inbox-settings', (req, res) => res.json({ inbox: config.inbox, hours: config.hours, openNow: isOpenNow(), nextOpen: nextOpenText() }));
+app.post('/api/inbox-settings', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  const { inbox, hours } = req.body || {};
+  if (inbox) {
+    if (inbox.autoAssign !== undefined) config.inbox.autoAssign = !!inbox.autoAssign;
+    if (inbox.warnMin) config.inbox.warnMin = Math.max(1, Math.min(600, +inbox.warnMin || 15));
+    if (inbox.lateMin) config.inbox.lateMin = Math.max(2, Math.min(1440, +inbox.lateMin || 30));
+  }
+  if (hours) {
+    const h = config.hours;
+    if (hours.enabled !== undefined) h.enabled = !!hours.enabled;
+    if (Array.isArray(hours.days)) h.days = hours.days.map(Number).filter(d => d >= 0 && d <= 6);
+    if (/^\d{1,2}:\d{2}$/.test(hours.start || '')) h.start = hours.start;
+    if (/^\d{1,2}:\d{2}$/.test(hours.end || '')) h.end = hours.end;
+    if (hours.message !== undefined && String(hours.message).trim()) h.message = String(hours.message).slice(0, 1000);
+    if (hours.cooldownHours) h.cooldownHours = Math.max(1, Math.min(72, +hours.cooldownHours || 12));
+  }
+  saveJson('config.json', config); io.emit('inboxSettings', { inbox: config.inbox });
+  res.json({ inbox: config.inbox, hours: config.hours, openNow: isOpenNow(), nextOpen: nextOpenText() });
+});
+
+
+// dashboard numbers (admin)
+app.get('/api/dashboard', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  const n = Math.max(1, Math.min(90, +req.query.days || 7));
+  const out = { days: [], totals: { chats: 0, msgsIn: 0, replies: 0, firstReplies: 0, replyMs: 0, resolved: 0, autoReplies: 0 }, staff: {}, labels: {}, ratings: { sum: 0, count: 0, dist: [0, 0, 0, 0, 0, 0] } };
+  const allChats = {};
+  for (let i = n - 1; i >= 0; i--) {
+    const k = dayKey(Date.now() - i * 86400000); const d = stats.days[k];
+    const row = { day: k, chats: d ? Object.keys(d.chats).length : 0, msgsIn: d ? d.msgsIn : 0, replies: d ? d.replies : 0, resolved: d ? d.resolved : 0, avgReplyMin: d && d.firstReplies ? Math.round(d.replyMs / d.firstReplies / 60000) : null };
+    out.days.push(row);
+    if (!d) continue;
+    Object.assign(allChats, d.chats);
+    for (const f of ['msgsIn', 'replies', 'firstReplies', 'replyMs', 'resolved', 'autoReplies']) out.totals[f] += d[f] || 0;
+    for (const [l, c] of Object.entries(d.labels)) out.labels[l] = (out.labels[l] || 0) + c;
+    out.ratings.sum += d.ratings.sum; out.ratings.count += d.ratings.count; d.ratings.dist.forEach((v, j) => out.ratings.dist[j] += v);
+    for (const [name, s] of Object.entries(d.staff)) {
+      const t = out.staff[name] || (out.staff[name] = { replies: 0, firstReplies: 0, replyMs: 0, resolved: 0, rSum: 0, rCount: 0 });
+      for (const f of Object.keys(t)) t[f] += s[f] || 0;
+    }
+  }
+  out.totals.chats = Object.keys(allChats).length;
+  out.waitingNow = Object.keys(waitMap).length;
+  out.openNow = Object.values(meta).filter(x => x.status !== 'resolved').length;
+  res.json(out);
+});
+app.get('/api/rating-settings', (req, res) => res.json(config.rating));
+app.post('/api/rating-settings', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  const b = req.body || {};
+  if (b.enabled !== undefined) config.rating.enabled = !!b.enabled;
+  for (const f of ['message', 'thanksGood', 'thanksBad']) if (b[f] !== undefined && String(b[f]).trim()) config.rating[f] = String(b[f]).slice(0, 600);
+  saveJson('config.json', config); res.json(config.rating);
+});
+
 app.get('/api/quick-replies', (req, res) => res.json(quickReplies));
 app.post('/api/quick-replies', (req, res) => {
   if (!Array.isArray(req.body)) return res.status(400).json({ error: 'Bad data' });
@@ -687,10 +948,13 @@ const server = http.createServer(app);
 io = new Server(server);
 io.use((socket, next) => {
   const t = socket.handshake.auth && socket.handshake.auth.token;
-  if (sessions.get(t)) return next();
+  const st = sessions.get(t);
+  if (st) { socket.data.staff = st; return next(); }
   next(new Error('Login required'));
 });
 io.on('connection', (socket) => {
+  io.emit('team', {});
+  socket.on('disconnect', () => io.emit('team', {}));
   socket.emit('status', { version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO });
 });
 

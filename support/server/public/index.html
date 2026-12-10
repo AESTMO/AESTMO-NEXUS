@@ -192,6 +192,46 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .sigset input,.sigset select{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;background:#fff}
 .sigset .full{grid-column:1/-1}
 .sigprev{grid-column:1/-1;background:var(--out);color:#fff;border-radius:14px 14px 4px 14px;padding:9px 12px;white-space:pre-wrap;font-size:13px;justify-self:end;max-width:85%}
+.wait{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;white-space:nowrap}
+.wait.ok{background:#eef2ff;color:#4f46e5} .wait.warn{background:#fff4e0;color:#c26a00} .wait.late{background:#ffe4e6;color:#be123c;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(225,29,72,.12)}}
+.ci.late{background:linear-gradient(90deg,rgba(225,29,72,.06),transparent)}
+.owner{width:20px;height:20px;border-radius:50%;font-size:9px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#94a3b8}
+.owner.me{background:var(--grad)}
+.avail{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#e2e8f0;border-radius:12px;padding:7px 12px;font-weight:600;font-size:12.5px}
+.avail .dot{width:9px;height:9px;border-radius:50%;background:#34d399}
+.avail.away .dot{background:#f59e0b}
+.hdrwait{margin-left:6px}
+.stars{color:#f5b301;letter-spacing:1px}
+.setgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.setgrid .full{grid-column:1/-1}
+.setcard{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;background:#fbfcff}
+.setcard h4{margin:0 0 10px;font-size:14px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.setcard input[type=text],.setcard input[type=time],.setcard input[type=number],.setcard textarea,.setcard select{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;background:#fff}
+.setcard textarea{min-height:70px;resize:vertical}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days label{border:1.5px solid var(--line);border-radius:9px;padding:5px 10px;font-size:12.5px;font-weight:600;cursor:pointer;background:#fff;display:flex;gap:5px;align-items:center}
+.sw{display:flex;gap:8px;align-items:center;font-weight:600}
+.dash{max-width:1100px!important}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:linear-gradient(180deg,#fff,#f8f9fd)}
+.kpi small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}
+.kpi b{display:block;font-size:24px;color:var(--ink);margin-top:4px}
+.kpi span{font-size:11.5px;color:var(--muted)}
+.dgrid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+.dcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
+.dcard h4{margin:0 0 12px;font-size:13px;color:var(--ink)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:150px;padding-top:6px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.bars .b i{display:block;width:100%;max-width:34px;background:var(--grad);border-radius:6px 6px 2px 2px;min-height:2px}
+.bars .b span{font-size:10px;color:var(--muted);white-space:nowrap}
+.bars .b em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--ink)}
+.hbar{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px}
+.hbar .l{width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .t{flex:1;background:#f1f3f9;border-radius:99px;height:10px;overflow:hidden}
+.hbar .t i{display:block;height:100%;background:var(--grad);border-radius:99px}
+.hbar .v{width:34px;text-align:right;font-weight:700}
+@media (max-width:800px){ .dgrid{grid-template-columns:1fr} .setgrid{grid-template-columns:1fr} }
 .lightbox{position:fixed;inset:0;background:rgba(11,23,48,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .lightbox img{max-width:92%;max-height:92%;border-radius:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;z-index:40;font-size:13px;box-shadow:var(--sh2)}
@@ -245,14 +285,17 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
     <div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect x="5.5" y="1.8" width="13" height="20.4" rx="3.2" stroke="url(#g1)" stroke-width="1.6"/><path d="M8.6 17.2 12 7.4l3.4 9.8M9.8 13.6h4.4" stroke="#e8edff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7.4" r="1.3" fill="#d4a84b"/></svg></div><div class="brandtxt"><b>AESTMO</b><span>Brand Support</span></div></div>
     <div class="pill" id="waPill"><span class="dot"></span><span class="txt" id="waTxt">Connecting</span></div>
     <div class="sp"></div>
+    <button class="avail" id="availBtn" title="When you are Away, new chats are not given to you"><span class="dot"></span><span id="availTxt">Available</span></button>
     <button class="tb" id="menuBtn"><span class="me" id="meAv"></span><span id="staffName"></span> ▾</button>
     <div class="menu hidden" id="menu">
       <div class="info" id="menuInfo"></div>
       <button onclick="openQuickReplies()">⚡ Edit quick replies</button>
       <button id="aiSetBtn" onclick="openAiSettings()">✨ AI reply settings</button>
+      <button id="dashBtn" onclick="openDashboard()">📊 Dashboard</button>
+      <button id="inboxSetBtn" onclick="openInboxSettings()">⚙️ Inbox settings (auto-assign, hours, rating)</button>
       <button id="usersBtn" onclick="openUsers()">👥 Staff accounts</button>
       <button id="myPwBtn" onclick="openMyPassword()">🔑 Change my password</button>
-      <button onclick="toggleNotif()">🔔 <span id="notifTxt">Turn on desktop alerts</span></button>
+      <button onclick="toggleNotif()">🔔 <span id="notifTxt">Windows alerts</span></button>
       <button id="updBtn" onclick="updateApp()">⬆️ Update app to newest version</button>
       <button id="waLogoutBtn" onclick="waLogout()">📵 Disconnect WhatsApp</button>
       <button onclick="staffLogout()">↩ Sign out</button>
@@ -349,10 +392,13 @@ async function boot(){
   $('waLogoutBtn').classList.toggle('hidden', !me.admin);
   $('aiSetBtn').classList.toggle('hidden', !me.admin);
   $('usersBtn').classList.toggle('hidden', !me.admin);
+  $('dashBtn').classList.toggle('hidden', !me.admin);
+  $('inboxSetBtn').classList.toggle('hidden', !me.admin);
+  loadTeam();
   $('myPwBtn').classList.toggle('hidden', !me.userId);
   $('updBtn').classList.toggle('hidden', !me.admin || status.demo);
   quickReplies = await api('/api/quick-replies').catch(()=>[]);
-  loadSignature();
+  loadSignature(); setTimeout(offerAlerts, 1500);
   connectSocket();
 }
 
@@ -383,6 +429,9 @@ function connectSocket(){
   socket.on('meta', ({chatId, meta}) => { const c = chats.find(x=>x.id===chatId); if (c){ c.meta = meta; renderChats(); if (current===chatId){ renderHeader(); renderSide(); } } });
   socket.on('quickReplies', q => quickReplies = q);
   socket.on('signature', () => loadSignature());
+  socket.on('team', () => loadTeamSoon());
+  socket.on('inboxSettings', d => { status.inbox = d.inbox; renderChats(); });
+  socket.on('assigned', d => { if (d.key === status.myKey && d.by !== me.name) { const c = chats.find(x=>x.id===d.chatId); toast(`New chat for you: ${c ? c.name : 'customer'}`); if (!document.hasFocus()) notifyAssigned(c); } });
   socket.on('connect_error', e => { if (/Login/.test(e.message)) { localStorage.removeItem('as_token'); show('login'); } });
   socket.on('connect', () => { $('waTxt') && status.state==='ready' && ($('waTxt').textContent = $('waTxt').textContent.replace('Reconnecting… ','')); if (status.state==='ready') loadChats(); });
   socket.on('disconnect', () => { $('waPill').classList.remove('ok'); $('waTxt').textContent = 'Reconnecting… '; });
@@ -400,9 +449,14 @@ function avHtml(c){ const url = avatarCache[c.id]; return url ? `<img src="${esc
 function fmtTime(ts){ if(!ts) return ''; const d=new Date(ts*1000), n=new Date(); if(d.toDateString()===n.toDateString()) return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); const y=new Date(n); y.setDate(n.getDate()-1); if(d.toDateString()===y.toDateString()) return 'Yesterday'; return d.toLocaleDateString([], {day:'2-digit',month:'short'}); }
 function stOf(c){ return (c.meta && c.meta.status) || 'open'; }
 
+function isMine(c){ return c.meta && c.meta.assignedKey && c.meta.assignedKey === status.myKey; }
+function isWaiting(c){ return c.waitingSince && stOf(c) !== 'resolved'; }
+function waitMins(c){ return Math.max(0, Math.floor((Date.now() - c.waitingSince) / 60000)); }
+function waitClass(m){ const ib = status.inbox || {}; return m >= (ib.lateMin||30) ? 'late' : m >= (ib.warnMin||15) ? 'warn' : 'ok'; }
+function fmtWait(m){ return m < 60 ? m + 'm' : m < 1440 ? Math.floor(m/60) + 'h ' + (m%60) + 'm' : Math.floor(m/1440) + 'd'; }
 function renderTabs(){
-  const cnt = { all: chats.length, unread: chats.filter(c=>c.unreadCount>0).length, open: chats.filter(c=>stOf(c)==='open').length, pending: chats.filter(c=>stOf(c)==='pending').length, resolved: chats.filter(c=>stOf(c)==='resolved').length };
-  const names = { all:'All', unread:'Unread', open:'Open', pending:'Pending', resolved:'Resolved' };
+  const cnt = { mine: chats.filter(c=>isMine(c) && stOf(c)!=='resolved').length, unassigned: chats.filter(c=>!c.meta?.assignedKey && stOf(c)!=='resolved').length, waiting: chats.filter(isWaiting).length, all: chats.length, unread: chats.filter(c=>c.unreadCount>0).length, open: chats.filter(c=>stOf(c)==='open').length, pending: chats.filter(c=>stOf(c)==='pending').length, resolved: chats.filter(c=>stOf(c)==='resolved').length };
+  const names = { mine:'My chats', unassigned:'Unassigned', waiting:'⏱ Waiting', all:'All', unread:'Unread', open:'Open', pending:'Pending', resolved:'Resolved' };
   $('tabs').innerHTML = Object.keys(names).map(k=>`<button class="${filter===k?'on':''}" data-f="${k}">${names[k]} <small>${cnt[k]}</small></button>`).join('');
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; filter = b.dataset.f; renderChats(); };
@@ -413,17 +467,21 @@ function renderChats(){
   const q = $('q').value.trim().toLowerCase();
   let list = chats.filter(c => {
     if (filter==='unread' && !c.unreadCount) return false;
+    if (filter==='mine' && !(isMine(c) && stOf(c)!=='resolved')) return false;
+    if (filter==='unassigned' && (c.meta?.assignedKey || stOf(c)==='resolved')) return false;
+    if (filter==='waiting' && !isWaiting(c)) return false;
     if (['open','pending','resolved'].includes(filter) && stOf(c)!==filter) return false;
     if (q && !(c.name.toLowerCase().includes(q) || (c.meta?.customName||'').toLowerCase().includes(q) || c.number.includes(q.replace(/\D/g,'')||'§') || (c.last && c.last.body.toLowerCase().includes(q)) || (c.meta?.note||'').toLowerCase().includes(q))) return false;
     return true;
   });
-  if (!list.length) { $('chats').innerHTML = `<div class="empty">No chats here</div>`; return; }
+  if (filter==='waiting') list.sort((a,b)=>a.waitingSince-b.waitingSince);
+  if (!list.length) { $('chats').innerHTML = `<div class="empty">${filter==='mine'?'No chats assigned to you right now 🎉':filter==='waiting'?'Nobody is waiting. Great job! 🎉':'No chats here'}</div>`; return; }
   $('chats').innerHTML = list.map(c => `
-    <div class="ci ${c.id===current?'on':''} ${c.unreadCount?'unread':''}" data-id="${esc(c.id)}">
+    <div class="ci ${c.id===current?'on':''} ${c.unreadCount?'unread':''} ${isWaiting(c)&&waitClass(waitMins(c))==='late'?'late':''}" data-id="${esc(c.id)}">
       <div class="av" style="background:${avColor(c.id)}">${avHtml(c)}</div>
       <div class="mid">
         <div class="r1"><span class="nm">${esc(c.name)}${c.nameSource==='whatsapp'?'<i>~WhatsApp</i>':''}</span><span class="tm">${fmtTime(c.timestamp)}</span></div>
-        <div class="r2"><span class="sdot s-${stOf(c)}" title="${stOf(c)}"></span><span class="lm">${c.last ? (c.last.fromMe?'You: ':'') + esc(c.last.body) : ''}</span>${c.meta?.label?`<span class="chip">${esc(c.meta.label)}</span>`:''}${c.unreadCount?`<span class="badge">${c.unreadCount}</span>`:''}</div>
+        <div class="r2"><span class="sdot s-${stOf(c)}" title="${stOf(c)}"></span><span class="lm">${c.last ? (c.last.fromMe?'You: ':'') + esc(c.last.body) : ''}</span>${c.meta?.label?`<span class="chip">${esc(c.meta.label)}</span>`:''}${isWaiting(c)?`<span class="wait ${waitClass(waitMins(c))}" title="Customer waiting for a reply">⏱ ${fmtWait(waitMins(c))}</span>`:''}${c.meta?.assignedTo?`<span class="owner ${isMine(c)?'me':''}" title="Assigned to ${esc(c.meta.assignedTo)}">${esc(initials(c.meta.assignedTo))}</span>`:''}${c.unreadCount?`<span class="badge">${c.unreadCount}</span>`:''}</div>
       </div>
     </div>`).join('');
   list.slice(0,40).forEach(c => loadAvatar(c));
@@ -462,11 +520,11 @@ function renderHeader(){
   const c = chats.find(x=>x.id===current); if(!c) return;
   $('cName').textContent = c.name;
   const srcTxt = { staff:'Name set by team', saved:'Saved contact', whatsapp:'WhatsApp name', number:'Name unknown' }[c.nameSource] || '';
-  $('cNum').innerHTML = (c.numberText && c.numberText !== c.name ? esc(c.numberText) + ' ' : '') + (srcTxt ? `<span class="src">${srcTxt}</span>` : '');
+  $('cNum').innerHTML = (c.numberText && c.numberText !== c.name ? esc(c.numberText) + ' ' : '') + (srcTxt ? `<span class="src">${srcTxt}</span>` : '') + (isWaiting(c) ? `<span class="wait ${waitClass(waitMins(c))} hdrwait">⏱ waiting ${fmtWait(waitMins(c))}</span>` : '');
   $('cAv').innerHTML = avHtml(c); $('cAv').style.background = avColor(c.id);
   [...$('cSeg').children].forEach(b => b.classList.toggle('on', b.dataset.s === stOf(c)));
 }
-$('cSeg').onclick = e => { const b = e.target.closest('button'); if (b) setMeta({ status: b.dataset.s }); };
+$('cSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; setMeta({ status: b.dataset.s }); if (b.dataset.s==='resolved' && ratingOn) toast('Resolved ✓ — rating request sent to the customer'); };
 
 async function setMeta(patch){
   const c = chats.find(x=>x.id===current); if(!c) return;
@@ -525,21 +583,22 @@ function renderSide(){
     <div class="sec"><label>Order IDs in chat</label>${ids.length?`<div class="oids">${ids.map(i=>`<span onclick="copyText('${i}')" title="Click to copy">${i}</span>`).join('')}</div>`:'<div class="small">None found yet</div>'}</div>
     <div class="sec"><label>Issue type</label>
       <select id="sLabel"><option value="">— Not set —</option>${labels.map(l=>`<option ${mt.label===l?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
-    <div class="sec"><label>Assigned to</label><input id="sAssign" placeholder="Staff name" value="${esc(mt.assignedTo||'')}"></div>
+    <div class="sec"><label>Assigned to</label><select id="sAssign"><option value="">— Unassigned —</option>${team.list.map(t=>`<option value="${esc(t.key)}" ${mt.assignedKey===t.key?'selected':''}>${t.online?(t.away?'🟠':'🟢'):'⚪'} ${esc(t.name)}${t.key===status.myKey?' (me)':''}</option>`).join('')}${mt.assignedKey && !team.list.some(t=>t.key===mt.assignedKey)?`<option selected value="${esc(mt.assignedKey)}">${esc(mt.assignedTo||'')}</option>`:''}</select>${mt.assignedBy?`<div class="small" style="margin-top:5px">${mt.assignedBy==='auto'?'Given automatically':'Assigned by '+esc(mt.assignedBy)}</div>`:''}</div>
+    ${mt.rating?`<div class="sec"><label>Customer rating</label><span class="stars">${'★'.repeat(mt.rating)}${'☆'.repeat(5-mt.rating)}</span> <b>${mt.rating}/5</b></div>`:''}
     <div class="sec"><label>Internal note (customer can't see)</label><textarea id="sNote" placeholder="e.g. Replacement sent, AWB 1234…">${esc(mt.note||'')}</textarea></div>
     <div class="sec small">${mt.lastReplyBy?`Last reply by <b>${esc(mt.lastReplyBy)}</b><br>`:''}${mt.updatedBy?`Updated by ${esc(mt.updatedBy)} · ${new Date(mt.updatedAt).toLocaleString()}`:''}</div>`;
   $('sName').onchange = async e => { await setMeta({ customName: e.target.value.trim() }); await loadChats(); renderHeader(); renderSide(); toast('Customer name saved'); };
   $('sLabel').onchange = e => setMeta({ label: e.target.value });
-  $('sAssign').onchange = e => setMeta({ assignedTo: e.target.value });
+  $('sAssign').onchange = e => setMeta({ assignKey: e.target.value });
   $('sNote').onchange = e => { setMeta({ note: e.target.value }); toast('Note saved'); };
 }
 
 // ---------- live messages ----------
-function onMessage(m){
-  let c = chats.find(x=>x.id===m.chatId);
-  if (!c) { loadChats(); }
+async function onMessage(m){
+  let c = chats.find(x=>x.id===m.chatId), isNew = false;
+  if (!c) { isNew = true; await loadChats(); c = chats.find(x=>x.id===m.chatId); }
   else {
-    c.last = { body: m.body || (m.hasMedia?'📎 Media':''), fromMe: m.fromMe }; c.timestamp = m.timestamp;
+    c.last = { body: m.body || (m.hasMedia?'📎 Media':''), fromMe: m.fromMe }; c.timestamp = m.timestamp; c.waitingSince = m.waitingSince;
     if (!m.fromMe && current !== m.chatId) c.unreadCount = (c.unreadCount||0) + 1;
     chats.sort((a,b)=>b.timestamp-a.timestamp);
   }
@@ -548,26 +607,63 @@ function onMessage(m){
     if (!m.fromMe) api(`/api/chats/${encodeURIComponent(current)}/seen`,{method:'POST'}).catch(()=>{});
   }
   renderChats(); updateTitle();
-  if (!m.fromMe) notify(c ? c.name : 'New customer', m.body || 'Sent a file');
+  if (!m.fromMe) notifyMessage(c, m, isNew);
 }
 
+// ---------- sound + Windows notifications ----------
 let audioCtx;
-function beep(){ try{ audioCtx = audioCtx || new AudioContext(); const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.value=880; g.gain.value=.06; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+.15);}catch{} }
-function notify(title, body){
-  if (document.hasFocus() && current) { beep(); return; }
+function beep(){ try{ audioCtx = audioCtx || new AudioContext(); const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.value=880; g.gain.value=.06; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+.15); setTimeout(()=>{ const o2=audioCtx.createOscillator(); o2.frequency.value=1175; o2.connect(g); o2.start(); o2.stop(audioCtx.currentTime+.15); },170);}catch{} }
+const isDesktopApp = !!window.aestmoDesktop || /Electron/i.test(navigator.userAgent);
+// alert scope: 'off' | 'mine' (my chats + new/unassigned) | 'all'
+function alertScope(){ const v = localStorage.getItem('as_alerts'); if (v) return v; return isDesktopApp ? 'mine' : (localStorage.getItem('as_notif')==='1' ? 'mine' : 'off'); }
+function wantsAlert(c){
+  const sc = alertScope(); if (sc === 'off' || !c) return false;
+  if (sc === 'all') return true;
+  return !c.meta?.assignedKey || isMine(c);
+}
+function notifyMessage(c, m, isNew){
+  const focusedHere = document.hasFocus() && current === m.chatId;
+  if (!wantsAlert(c) || focusedHere) { if (document.hasFocus() && !focusedHere && c && (isMine(c) || !c.meta?.assignedKey)) beep(); return; }
   beep();
-  if (localStorage.getItem('as_notif')==='1' && 'Notification' in window && Notification.permission==='granted') {
-    const n = new Notification(title, { body: String(body).slice(0,120) }); n.onclick = () => window.focus();
-  }
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const name = c ? c.name : 'Customer';
+  const body = m.body ? String(m.body).slice(0,140) : (m.type==='image' ? '📷 Photo' : m.type==='ptt'||m.type==='audio' ? '🎤 Voice message' : m.type==='video' ? '🎬 Video' : '📎 File');
+  const title = isNew || (c && c.unreadCount <= 1 && !c.meta?.assignedKey) ? `🆕 New chat — ${name}` : isMine(c) ? `💬 ${name} (your chat)` : `💬 ${name}`;
+  try {
+    const n = new Notification(title, { body, tag: m.chatId, renotify: true, icon: '/icon.png', silent: true });
+    n.onclick = () => { try { window.aestmoDesktop && window.aestmoDesktop.show(); } catch {} window.focus(); if (c) openChat(c.id); n.close(); };
+  } catch {}
 }
-function toggleNotif(){
+function notifyAssigned(c){
+  if (alertScope()==='off' || !('Notification' in window) || Notification.permission!=='granted') return;
+  try { const n = new Notification(`👤 Chat given to you — ${c ? c.name : 'customer'}`, { body: c && c.last ? c.last.body : 'Open Aestmo Brand Support to reply', tag: 'as-'+(c?c.id:''), icon:'/icon.png', silent:true });
+    n.onclick = () => { try { window.aestmoDesktop && window.aestmoDesktop.show(); } catch {} window.focus(); if (c) openChat(c.id); n.close(); }; } catch {}
+}
+async function ensurePermission(){
+  if (!('Notification' in window)) return false;
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') { toast('Notifications are blocked in this browser. Allow them from the 🔒 icon in the address bar.'); return false; }
+  return (await Notification.requestPermission()) === 'granted';
+}
+async function toggleNotif(){
   closeMenu();
-  if (localStorage.getItem('as_notif')==='1'){ localStorage.removeItem('as_notif'); toast('Desktop alerts off'); updNotifTxt(); return; }
-  if (!('Notification' in window)) return toast('This browser has no desktop alerts');
-  Notification.requestPermission().then(p => { if (p==='granted'){ localStorage.setItem('as_notif','1'); toast('Desktop alerts on'); } else toast('Alerts blocked in browser settings'); updNotifTxt(); });
+  const order = ['mine','all','off'], cur = alertScope(), next = order[(order.indexOf(cur)+1)%3];
+  if (next !== 'off' && !(await ensurePermission())) return;
+  localStorage.setItem('as_alerts', next); updNotifTxt();
+  toast({ mine:'🔔 Alerts for your chats and new chats', all:'🔔 Alerts for every customer message', off:'🔕 Windows alerts off' }[next]);
 }
-function updNotifTxt(){ $('notifTxt').textContent = localStorage.getItem('as_notif')==='1' ? 'Turn off desktop alerts' : 'Turn on desktop alerts'; }
+function updNotifTxt(){ $('notifTxt').textContent = 'Windows alerts: ' + ({ mine:'my + new chats', all:'all chats', off:'off' }[alertScope()]) + ' (click to change)'; }
 updNotifTxt();
+// first time after sign-in: offer to turn alerts on
+function offerAlerts(){
+  if (!('Notification' in window) || Notification.permission !== 'default' || localStorage.getItem('as_alerts_asked')) return;
+  if (isDesktopApp) { Notification.requestPermission(); return; }
+  localStorage.setItem('as_alerts_asked','1');
+  const d = document.createElement('div'); d.className='upd';
+  d.innerHTML = '🔔 Get a Windows notification when a customer messages? <button id="alOn">Turn on</button><button style="background:transparent;padding:6px" onclick="this.parentNode.remove()">✕</button>';
+  document.body.appendChild(d);
+  d.querySelector('#alOn').onclick = async () => { d.remove(); if (await ensurePermission()) { localStorage.setItem('as_alerts','mine'); updNotifTxt(); toast('🔔 Alerts on'); } };
+}
 
 // ---------- composer ----------
 const txt = $('txt');
@@ -598,6 +694,7 @@ async function send(){
     m.sentBy = me.name;
     if (!messages.find(x=>x.id===m.id)) { messages.push(m); renderMsgs(); }
     else { const ex = messages.find(x=>x.id===m.id); ex.sentBy = me.name; renderMsgs(); }
+    const cc = chats.find(x=>x.id===current); if (cc) { cc.waitingSince = null; renderChats(); renderHeader(); }
     txt.value=''; txt.style.height='auto'; attachment=null; hideAttach();
   } catch(e){ toast('Not sent: ' + e.message); }
   $('sendBtn').disabled = false; txt.focus();
@@ -823,6 +920,97 @@ function renderSignBtn(){
   b.title = signOn ? `Customer will see:\n\n${sigPreview('Your message…', sig.myName||'')}\n\nClick to send this message without your name.` : 'Your name will NOT be added. Click to add it again.';
 }
 $('signBtn').onclick = () => { signOn = !signOn; renderSignBtn(); };
+
+// ---------- team, availability, live timer ----------
+let team = { me:null, list:[] }, ratingOn = true, tmT;
+async function loadTeam(){ try { team = await api('/api/team'); } catch {} renderAvail(); if (current) renderSide(); }
+function loadTeamSoon(){ clearTimeout(tmT); tmT = setTimeout(loadTeam, 800); }
+function renderAvail(){ const meT = team.list.find(t=>t.key===status.myKey); const awayNow = meT ? meT.away : false; $('availBtn').classList.toggle('away', awayNow); $('availTxt').textContent = awayNow ? 'Away' : 'Available'; }
+$('availBtn').onclick = async () => { const awayNow = $('availBtn').classList.contains('away'); try { await api('/api/my-status',{method:'POST', body:{away: !awayNow}}); await loadTeam(); toast(!awayNow ? 'You are Away — no new chats will be given to you' : 'You are Available — new chats can come to you'); } catch(e){ toast(e.message); } };
+setInterval(() => { if (!$('app').classList.contains('hidden')) { renderChats(); if (current) renderHeader(); } }, 30000);
+api('/api/rating-settings').then(r => ratingOn = r.enabled).catch(()=>{});
+
+// ---------- inbox settings (admin) ----------
+async function openInboxSettings(){
+  closeMenu();
+  let s, r; try { s = await api('/api/inbox-settings'); r = await api('/api/rating-settings'); } catch(e){ return toast(e.message); }
+  const dn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML = `<div class="modal" style="max-width:640px"><header><b>⚙️ Inbox settings</b><button class="iconbtn" data-x>✕</button></header>
+    <div class="body">
+      <div class="setcard"><h4>👥 Auto-assign new chats</h4>
+        <label class="sw"><input type="checkbox" id="isAuto" ${s.inbox.autoAssign?'checked':''}> Give each new customer chat to the staff member who is online, Available and has the fewest open chats</label>
+        <div class="small" style="margin-top:6px">If nobody is online, the chat waits in <b>Unassigned</b>. Anyone who replies to an unassigned chat becomes its owner.</div></div>
+      <div class="setcard"><h4>⏱ Waiting timer</h4><div class="setgrid">
+        <label>Orange after (minutes)<input type="number" id="isWarn" value="${s.inbox.warnMin}"></label>
+        <label>Red after (minutes)<input type="number" id="isLate" value="${s.inbox.lateMin}"></label></div></div>
+      <div class="setcard"><h4>🌙 Auto-reply outside working hours <span class="small" style="font-weight:600">(now: ${s.openNow?'🟢 open':'🌙 closed'})</span></h4>
+        <label class="sw" style="margin-bottom:10px"><input type="checkbox" id="hOn" ${s.hours.enabled?'checked':''}> Send an automatic reply when customers message outside working hours</label>
+        <div class="days" style="margin-bottom:10px">${dn.map((d,i)=>`<label><input type="checkbox" data-day="${i}" ${s.hours.days.includes(i)?'checked':''}> ${d}</label>`).join('')}</div>
+        <div class="setgrid">
+          <label>Opens at<input type="time" id="hStart" value="${s.hours.start}"></label>
+          <label>Closes at<input type="time" id="hEnd" value="${s.hours.end}"></label>
+          <label class="full">Message <span class="small">— <b>{opens}</b> becomes e.g. "tomorrow after 10 AM"</span><textarea id="hMsg">${esc(s.hours.message)}</textarea></label>
+          <label>Send to the same customer at most once every (hours)<input type="number" id="hCool" value="${s.hours.cooldownHours}"></label>
+        </div><div class="small" style="margin-top:6px">Times are India time. Company accounts (Meesho, Flipkart, banks…) never get the auto-reply.</div></div>
+      <div class="setcard"><h4>⭐ Rating after a chat is resolved</h4>
+        <label class="sw" style="margin-bottom:10px"><input type="checkbox" id="rOn" ${r.enabled?'checked':''}> When staff press <b>Resolved</b>, ask the customer to rate us 1–5</label>
+        <label>Question<textarea id="rMsg">${esc(r.message)}</textarea></label>
+        <div class="setgrid" style="margin-top:8px"><label>Thank-you for 4–5<textarea id="rGood">${esc(r.thanksGood)}</textarea></label><label>Reply for 1–3<textarea id="rBad">${esc(r.thanksBad)}</textarea></label></div></div>
+    </div>
+    <footer><button class="btn ghost" data-x>Cancel</button><button class="btn" data-save>Save settings</button></footer></div>`;
+  bg.onclick = async e => {
+    if (e.target===bg || e.target.closest('[data-x]')) return bg.remove();
+    if (!e.target.closest('[data-save]')) return;
+    try {
+      const days = [...bg.querySelectorAll('[data-day]')].filter(x=>x.checked).map(x=>+x.dataset.day);
+      const res = await api('/api/inbox-settings',{method:'POST', body:{ inbox:{ autoAssign:$('isAuto').checked, warnMin:+$('isWarn').value, lateMin:+$('isLate').value }, hours:{ enabled:$('hOn').checked, days, start:$('hStart').value, end:$('hEnd').value, message:$('hMsg').value, cooldownHours:+$('hCool').value } }});
+      await api('/api/rating-settings',{method:'POST', body:{ enabled:$('rOn').checked, message:$('rMsg').value, thanksGood:$('rGood').value, thanksBad:$('rBad').value }});
+      status.inbox = res.inbox; ratingOn = $('rOn').checked; renderChats(); toast('Settings saved'); bg.remove();
+    } catch(err){ toast(err.message); }
+  };
+  document.body.appendChild(bg);
+}
+
+// ---------- dashboard (admin) ----------
+async function openDashboard(days){
+  closeMenu(); days = days || 7;
+  let d; try { d = await api('/api/dashboard?days='+days); } catch(e){ return toast(e.message); }
+  document.querySelectorAll('.modal-bg.dashbg').forEach(x=>x.remove());
+  const t = d.totals, avgReply = t.firstReplies ? Math.round(t.replyMs / t.firstReplies / 60000) : null;
+  const avgRating = d.ratings.count ? (d.ratings.sum / d.ratings.count).toFixed(1) : null;
+  const max = Math.max(1, ...d.days.map(x=>x.chats));
+  const fmtM = m => m==null ? '—' : m < 60 ? m + ' min' : (m/60).toFixed(1) + ' h';
+  const labels = Object.entries(d.labels).sort((a,b)=>b[1]-a[1]); const lmax = Math.max(1, ...labels.map(x=>x[1]));
+  const staff = Object.entries(d.staff).sort((a,b)=>b[1].replies-a[1].replies);
+  const dl = x => { const dt = new Date(x.day+'T00:00:00'); return days<=7 ? dt.toLocaleDateString([], {weekday:'short'}) : dt.getDate()+'/'+(dt.getMonth()+1); };
+  const bg = document.createElement('div'); bg.className='modal-bg dashbg';
+  bg.innerHTML = `<div class="modal dash"><header><b>📊 Brand Support dashboard</b>
+      <div class="seg" style="margin-right:8px">${[1,7,30].map(n=>`<button class="${n===days?'on':''}" data-days="${n}">${n===1?'Today':n+' days'}</button>`).join('')}</div>
+      <button class="iconbtn" data-x>✕</button></header>
+    <div class="body">
+      <div class="kpis">
+        <div class="kpi"><small>Customers</small><b>${t.chats}</b><span>${t.msgsIn} messages received</span></div>
+        <div class="kpi"><small>Avg first reply</small><b>${fmtM(avgReply)}</b><span>${t.firstReplies} chats answered</span></div>
+        <div class="kpi"><small>Resolved</small><b>${t.resolved}</b><span>${d.openNow} still open</span></div>
+        <div class="kpi"><small>Waiting now</small><b style="color:${d.waitingNow?'#be123c':'inherit'}">${d.waitingNow}</b><span>customers without a reply</span></div>
+        <div class="kpi"><small>Rating</small><b>${avgRating ? avgRating + ' ★' : '—'}</b><span>${d.ratings.count} ratings</span></div>
+        <div class="kpi"><small>After-hours replies</small><b>${t.autoReplies}</b><span>sent automatically</span></div>
+      </div>
+      <div class="dgrid">
+        <div class="dcard"><h4>Customers per day</h4><div class="bars">${d.days.map(x=>`<div class="b" title="${x.day}: ${x.chats} customers, ${x.resolved} resolved, avg reply ${fmtM(x.avgReplyMin)}"><em>${x.chats||''}</em><i style="height:${Math.round(x.chats/max*120)}px"></i><span>${dl(x)}</span></div>`).join('')}</div></div>
+        <div class="dcard"><h4>Top issue types (resolved chats)</h4>${labels.length ? labels.map(([l,c])=>`<div class="hbar"><span class="l">${esc(l)}</span><span class="t"><i style="width:${Math.round(c/lmax*100)}%"></i></span><span class="v">${c}</span></div>`).join('') : '<div class="small">Set the <b>Issue type</b> on chats and resolve them to see this.</div>'}</div>
+      </div>
+      <div class="dcard" style="margin-top:14px"><h4>Staff performance</h4>
+        ${staff.length ? `<table class="utable"><tr><th>Staff</th><th>Replies</th><th>Avg first reply</th><th>Resolved</th><th>Rating</th></tr>
+        ${staff.map(([n,s])=>`<tr><td><b>${esc(n)}</b></td><td>${s.replies}</td><td>${fmtM(s.firstReplies?Math.round(s.replyMs/s.firstReplies/60000):null)}</td><td>${s.resolved}</td><td>${s.rCount?(s.rSum/s.rCount).toFixed(1)+' ★ <span class="small">('+s.rCount+')</span>':'—'}</td></tr>`).join('')}</table>` : '<div class="small">No replies yet in this period.</div>'}
+      </div>
+      ${d.ratings.count ? `<div class="dcard" style="margin-top:14px"><h4>Ratings</h4>${[5,4,3,2,1].map(n=>`<div class="hbar"><span class="l">${'★'.repeat(n)}</span><span class="t"><i style="width:${Math.round(d.ratings.dist[n]/d.ratings.count*100)}%"></i></span><span class="v">${d.ratings.dist[n]}</span></div>`).join('')}</div>` : ''}
+      <p class="small" style="margin-bottom:0">Counting started when this dashboard was added. Numbers are India time.</p>
+    </div></div>`;
+  bg.onclick = e => { if (e.target===bg || e.target.closest('[data-x]')) return bg.remove(); const b = e.target.closest('[data-days]'); if (b) openDashboard(+b.dataset.days); };
+  document.body.appendChild(bg);
+}
 
 boot();
 </script>
