@@ -26,7 +26,7 @@ function create() {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 380, minHeight: 500, show: false,
-    backgroundColor: '#0f172a', title: 'Aestmo Support', icon: path.join(__dirname, 'icon.png'),
+    backgroundColor: '#0f172a', title: 'Aestmo Brand Support', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'persist:aestmo-support' }
   });
   win.once('ready-to-show', () => { win.show(); win.maximize(); });
@@ -51,7 +51,7 @@ function create() {
     const m = /^\((\d+)\)/.exec(title); const n = m ? +m[1] : 0;
     if (n > unread && !win.isFocused()) win.flashFrame(true);
     unread = n;
-    if (tray) tray.setToolTip(n ? `Aestmo Support - ${n} unread chat${n > 1 ? 's' : ''}` : 'Aestmo Support');
+    if (tray) tray.setToolTip(n ? `Aestmo Brand Support - ${n} unread chat${n > 1 ? 's' : ''}` : 'Aestmo Brand Support');
   });
   win.on('focus', () => win.flashFrame(false));
   // closing the window keeps the app in the tray so new-message alerts still come
@@ -62,9 +62,9 @@ function create() {
 
 function makeTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 16, height: 16 }));
-  tray.setToolTip('Aestmo Support');
+  tray.setToolTip('Aestmo Brand Support');
   const build = () => Menu.buildFromTemplate([
-    { label: 'Open Aestmo Support', click: showWin },
+    { label: 'Open Aestmo Brand Support', click: showWin },
     { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
       click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked }) },
     { type: 'separator' },

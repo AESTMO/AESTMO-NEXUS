@@ -53,7 +53,8 @@ function demoClient() {
       to: fromMe ? chatId : '919999999999@c.us',
       fromMe, body: isImg ? 'Photo of the cover I received' : body,
       type: isImg ? 'image' : 'chat', hasMedia: isImg, timestamp: ts, ack: fromMe ? 3 : 0,
-      downloadMedia: async () => new MessageMedia('image/svg+xml', IMG, 'photo.svg')
+      downloadMedia: async () => new MessageMedia('image/svg+xml', IMG, 'photo.svg'),
+      _data: fromMe ? {} : { notifyName: chatId.startsWith('919812345603') ? 'Vikram Singh' : '' }
     };
     return m;
   }

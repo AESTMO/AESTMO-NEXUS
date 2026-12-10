@@ -11,6 +11,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
+const APP_VERSION = (() => { try { return require('crypto').createHash('md5').update(fs.readFileSync(path.join(__dirname, 'server.js')) + fs.readFileSync(path.join(__dirname, 'public', 'index.html'))).digest('hex').slice(0, 8); } catch { return 'dev'; } })();
 const DEMO = process.argv.includes('--demo') || process.env.DEMO === '1';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -84,6 +85,7 @@ function isCustomerChatId(id) {
 
 function serializeMsg(m) {
   const id = m.id && m.id._serialized ? m.id._serialized : m.id;
+  if (!m.fromMe && m._data && m._data.notifyName) rememberName(m.from, m._data.notifyName);
   msgCache.set(id, m);
   if (msgCache.size > 3000) msgCache.delete(msgCache.keys().next().value);
   return {
@@ -101,14 +103,54 @@ function serializeMsg(m) {
   };
 }
 
+// ---------- customer names ----------
+// Priority: name typed by staff > name saved in the support phone > the customer's own WhatsApp name > number
+const waNames = loadJson('names.json', {});        // chatId -> customer's WhatsApp profile name (pushname)
+let contacts = new Map(), contactsAt = 0;
+async function refreshContacts(force) {
+  if (!wa || !wa.getContacts || waState !== 'ready') return;
+  if (!force && Date.now() - contactsAt < 5 * 60 * 1000) return;
+  contactsAt = Date.now();
+  try {
+    const list = await wa.getContacts();
+    const m = new Map();
+    for (const ct of list) if (ct && ct.id) m.set(ct.id._serialized, { name: ct.name || '', pushname: ct.pushname || '', verified: ct.verifiedName || '' });
+    contacts = m;
+  } catch (e) { console.log('Contacts error:', e.message); }
+}
+function rememberName(chatId, notifyName) {
+  if (!chatId || !notifyName) return;
+  const n = String(notifyName).trim().slice(0, 60);
+  if (n && waNames[chatId] !== n) { waNames[chatId] = n; saveJson('names.json', waNames); }
+}
+function fmtNumber(user) {
+  if (!user) return '';
+  if (/^91\d{10}$/.test(user)) return '+91 ' + user.slice(2, 7) + ' ' + user.slice(7);
+  return '+' + user;
+}
+function resolveName(id, chatName) {
+  const mt = meta[id] || {}; const ct = contacts.get(id) || {};
+  const isNum = (x) => !x || /^[+\d\s()-]+$/.test(x);
+  if (mt.customName) return { name: mt.customName, source: 'staff' };
+  if (ct.name && !isNum(ct.name)) return { name: ct.name, source: 'saved' };
+  if (chatName && !isNum(chatName)) return { name: chatName, source: 'saved' };
+  const push = ct.pushname || waNames[id] || ct.verified;
+  if (push && !isNum(push)) return { name: push, source: 'whatsapp' };
+  return { name: fmtNumber(id.split('@')[0]), source: 'number' };
+}
+
 async function serializeChat(c) {
   const id = c.id._serialized;
   let last = null;
   if (c.lastMessage) last = { body: c.lastMessage.body || (c.lastMessage.hasMedia ? '📎 Media' : ''), fromMe: !!c.lastMessage.fromMe, type: c.lastMessage.type };
+  if (c.lastMessage && !c.lastMessage.fromMe && c.lastMessage._data) rememberName(id, c.lastMessage._data.notifyName);
+  const nm = resolveName(id, c.name);
   return {
     id,
-    name: c.name || (c.id.user ? '+' + c.id.user : id),
+    name: nm.name,
+    nameSource: nm.source,
     number: c.id.user || '',
+    numberText: fmtNumber(c.id.user || ''),
     isGroup: !!c.isGroup,
     unreadCount: c.unreadCount || 0,
     timestamp: c.timestamp || 0,
@@ -119,7 +161,7 @@ async function serializeChat(c) {
 
 let io;
 function emitStatus() {
-  io && io.emit('status', { state: waState, qr: waQr, me: waMe, demo: DEMO });
+  io && io.emit('status', { version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO });
 }
 
 async function startWhatsApp() {
@@ -262,9 +304,9 @@ async function suggestReplies(chatId, staffHint) {
   const msgs = (await chat.fetchMessages({ limit: 30 })).filter(m => !['e2e_notification', 'notification_template', 'revoked'].includes(m.type));
   if (!msgs.length) throw new Error('No messages in this chat yet');
   const m = meta[chatId] || {};
-  const name = chat.name && !/^\+?\d[\d\s]+$/.test(chat.name) ? chat.name : '';
+  const rn = resolveName(chatId, chat.name); const name = rn.source === 'number' ? '' : rn.name;
   const qr = quickReplies.map(q => `- ${q.title}: ${q.text}`).join('\n');
-  const system = `You are a customer support assistant for Aestmo. You write WhatsApp replies that a staff member will check and send.
+  const system = `You write WhatsApp replies for AESTMO BRAND SUPPORT - the official support team of the Aestmo brand itself (the company that makes the covers). We are NOT Flipkart, Amazon or Meesho customer care; customers bought our brand's products on those apps and are now talking directly to the brand. Speak as the brand team ("we at Aestmo"), warm, premium and caring, and make the customer feel the brand takes personal responsibility. A staff member will check and send your reply.
 About the business and policies:
 ${config.ai.instructions || ''}
 
@@ -276,6 +318,8 @@ Rules:
 - Short, polite, friendly, like a real WhatsApp message (1-3 sentences). At most one emoji.
 - Never invent order status, tracking numbers, dates, prices or promises that are not in the chat or the policies above. If information is missing, ask the customer for it (e.g. Order ID, photo).
 - Answer the customer's latest unanswered message.
+- Use the customer's first name when known (only if it looks like a real name).
+- Never say you are Flipkart, Amazon or Meesho support. If something can only be done in their app (e.g. raising a return), explain that clearly as the brand.
 - Return 3 different options: [0] the best complete reply, [1] a shorter one, [2] a different approach (e.g. asking for details or apologising more).`;
   const user = `Customer: ${name || 'unknown name'} (+${(chat.id && chat.id.user) || ''})
 Issue type set by staff: ${m.label || 'not set'}
@@ -340,11 +384,12 @@ app.post('/api/logout-staff', (req, res) => {
 });
 
 app.get('/health', (req, res) => res.json({ ok: true, whatsapp: waState }));
-app.get('/api/status', (req, res) => res.json({ state: waState, qr: waQr, me: waMe, demo: DEMO, staff: req.staff, labels: config.labels }));
+app.get('/api/status', (req, res) => res.json({ version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO, staff: req.staff, labels: config.labels }));
 
 app.get('/api/chats', async (req, res) => {
   if (!requireReady(res)) return;
   try {
+    await refreshContacts(req.query.refresh === '1');
     const chats = await wa.getChats();
     const list = [];
     for (const c of chats) {
@@ -424,7 +469,8 @@ app.get('/api/avatar/:id', async (req, res) => {
 
 app.post('/api/chats/:id/meta', (req, res) => {
   const cur = meta[req.params.id] || { status: 'open' };
-  const { status, label, note, assignedTo } = req.body || {};
+  const { status, label, note, assignedTo, customName } = req.body || {};
+  if (customName !== undefined) cur.customName = String(customName).trim().slice(0, 60);
   if (status !== undefined) cur.status = status;
   if (label !== undefined) cur.label = label;
   if (note !== undefined) cur.note = String(note).slice(0, 2000);
@@ -461,6 +507,25 @@ app.post('/api/quick-replies', (req, res) => {
   res.json(quickReplies);
 });
 
+// Admin: download the newest version from GitHub and restart (WhatsApp stays logged in)
+app.post('/api/admin/update', async (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin can update' });
+  if (process.platform === 'win32') return res.status(400).json({ error: 'Update from GitHub works on the cloud server only' });
+  const { execSync } = require('child_process');
+  try {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'as-upd-'));
+    execSync(`curl -fsSL https://codeload.github.com/AESTMO/AESTMO-NEXUS/tar.gz/refs/heads/main | tar xz -C "${tmp}" --strip-components=3 --wildcards '*/support/server'`, { timeout: 120000 });
+    if (!fs.existsSync(path.join(tmp, 'server.js'))) throw new Error('Download incomplete');
+    const oldPkg = fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8');
+    execSync(`cp -r "${tmp}"/. "${__dirname}"/ && rm -rf "${tmp}"`);
+    if (fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8') !== oldPkg) execSync('npm install --omit=dev --no-audit --no-fund', { cwd: __dirname, env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' }, timeout: 300000 });
+    res.json({ ok: true });
+    console.log('Updated by', req.staff.name, '- restarting');
+    io.emit('serverRestart', {});
+    setTimeout(async () => { try { if (wa && wa.pupBrowser) await wa.pupBrowser.close(); } catch {} process.exit(0); }, 1500);
+  } catch (e) { res.status(500).json({ error: 'Update failed: ' + e.message }); }
+});
+
 app.post('/api/wa-logout', async (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin can log out WhatsApp' });
   const old = wa;
@@ -478,7 +543,7 @@ io.use((socket, next) => {
   next(new Error('Login required'));
 });
 io.on('connection', (socket) => {
-  socket.emit('status', { state: waState, qr: waQr, me: waMe, demo: DEMO });
+  socket.emit('status', { version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO });
 });
 
 // never die silently: log it, and let the service manager restart us cleanly
@@ -489,7 +554,7 @@ const PORT = process.env.PORT || config.port || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
-  console.log('\n  Aestmo Support is running' + (DEMO ? ' (DEMO MODE)' : ''));
+  console.log('\n  Aestmo Brand Support is running' + (DEMO ? ' (DEMO MODE)' : ''));
   console.log(`  On this PC:        http://localhost:${PORT}`);
   ips.forEach(ip => console.log(`  Other PCs / phones: http://${ip}:${PORT}`));
   console.log('\n  Keep this window open. Closing it stops the app.\n');
