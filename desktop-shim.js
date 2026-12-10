@@ -329,6 +329,8 @@
     };
   }
   window.nxImportBackup = importBackup;
+  // every record of the app, for the admin panel's backup download (waits for the history collections that load in the background)
+  window.nxAllDocs = async function () { try { if (GATE) await Promise.all(Object.keys(GATE).filter(function (k) { return GATE[k] && typeof GATE[k].then === 'function'; }).map(function (k) { return GATE[k]; })); } catch (e) {} return DOCS; };
 
   window.nxDesktop = { folder: N.getFolder, pickFolder: N.pickFolder, openFolder: N.openFolder, list: N.list, read: N.read, write: N.write };
 

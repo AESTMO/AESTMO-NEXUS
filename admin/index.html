@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Aestmo Nexus — Admin</title>
+<link rel="icon" href="../icon-180.png">
+<script src="../vendor/firebase-bundle.js"></script>
+<script src="../desktop-shim.js"></script>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--ink:#0e1524;--sub:#5b6577;--line:#e3e7ef;--nav:#0b1730;--nav2:#13244a;--pri:#2a6fb8;--pri2:#1f5a99;--ok:#15803d;--bad:#dc2626;--warn:#b45309}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:500 14px/1.45 Inter,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:9px;padding:9px 14px;background:var(--pri);color:#fff;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--pri2)}.btn.g{background:#fff;color:var(--ink);border:1.5px solid var(--line)}.btn.g:hover{background:#f6f8fc}
+.btn.r{background:var(--bad)}.btn.s{padding:6px 10px;font-size:12.5px;border-radius:8px}.btn:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=password],input[type=number],input[type=email],input[type=date],select{width:100%;padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;background:#fff}
+input:focus,select:focus{outline:2px solid rgba(42,111,184,.35);border-color:var(--pri)}
+label.f{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:10px 0 4px}
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#0b1730,#1b3a6e);padding:18px;z-index:50}
+#login .box{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:380px;box-shadow:0 24px 70px rgba(0,0,0,.4)}
+#login .lg{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+#login .lg img{width:46px;height:46px;border-radius:12px}
+.seg{display:flex;background:#eef1f6;border-radius:10px;padding:3px;margin:8px 0 4px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:8px;font-weight:700;cursor:pointer;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(15,23,42,.15)}
+.err{color:var(--bad);font-weight:600;min-height:20px;margin-top:8px}
+#app{display:none;min-height:100%}
+aside{position:fixed;left:0;top:0;bottom:0;width:232px;background:linear-gradient(180deg,var(--nav),var(--nav2));color:#c9d4ea;padding:16px 12px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+aside .brand{display:flex;gap:10px;align-items:center;padding:4px 6px 14px;color:#fff;font-weight:800;font-size:16px}
+aside .brand img{width:36px;height:36px;border-radius:10px}aside .brand small{display:block;font-size:11px;font-weight:600;opacity:.65}
+aside button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:inherit;padding:10px 12px;border-radius:10px;font-weight:600;cursor:pointer;text-align:left}
+aside button:hover{background:rgba(255,255,255,.07)}aside button.on{background:rgba(74,144,226,.24);color:#fff}
+aside .foot{margin-top:auto;font-size:12px;opacity:.8;padding:10px 6px 0;border-top:1px solid rgba(255,255,255,.1)}
+aside .foot a{color:#9ec5ff}
+main{margin-left:232px;padding:22px 26px 60px;max-width:1280px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.top h1{font-size:22px}.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#eef1f6;color:var(--sub)}
+.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}.pill.warn{background:#fef3c7;color:#92400e}.pill.b{background:#dbeafe;color:#1e40af}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h3{font-size:15px;margin-bottom:10px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}.stat b{display:block;font-size:26px}.stat span{color:var(--sub);font-size:12.5px;font-weight:600}
+table{width:100%;border-collapse:collapse}th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--sub);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:hover td{background:#fafbfe}
+.tw{overflow:auto}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}.row .gr{flex:1 1 180px}
+.muted{color:var(--sub)}.small{font-size:12.5px}
+.chk{display:inline-flex;gap:6px;align-items:center;margin:3px 12px 3px 0;font-size:13px}
+#drawer{position:fixed;inset:0;background:rgba(8,14,28,.55);display:none;z-index:40}
+#drawer .pan{position:absolute;right:0;top:0;bottom:0;width:min(560px,100%);background:#fff;padding:20px 22px 30px;overflow:auto;box-shadow:-18px 0 50px rgba(0,0,0,.25)}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;display:none;z-index:60;max-width:92vw}
+.sec{display:none}.sec.on{display:block}
+.cred{background:#f0f7ff;border:1.5px dashed #7fb0e6;border-radius:12px;padding:12px;margin:10px 0;font-size:14px}
+.cred code{font:700 15px ui-monospace,Consolas,monospace;background:#fff;padding:2px 7px;border-radius:6px;border:1px solid var(--line)}
+#nxCloud{left:auto !important;right:12px !important}
+#nxImportBtn,#nxFolderBtn,#nxUpd{display:none !important}
+@media (max-width:820px){aside{position:static;width:auto;flex-direction:row;flex-wrap:wrap}aside .brand{width:100%;padding-bottom:6px}aside button{width:auto}aside .foot{display:none}main{margin-left:0;padding:16px}}
+</style>
+</head>
+<body>
+<div id="login"><div class="box">
+  <div class="lg"><img src="../icon-180.png" alt=""><div><h2>Admin panel</h2><div class="muted small">Aestmo Nexus</div></div></div>
+  <div class="seg" id="lgSeg"><button type="button" class="on" data-m="owner">Owner</button><button type="button" data-m="staff">Admin staff</button></div>
+  <div id="lgStaff" style="display:none"><label class="f">User ID</label><input type="text" id="lgId" autocomplete="username"></div>
+  <label class="f">Password</label><input type="password" id="lgPw" autocomplete="current-password">
+  <div class="err" id="lgErr"></div>
+  <button class="btn" id="lgGo" style="width:100%;justify-content:center" disabled>Connecting…</button>
+  <p class="muted small" style="margin:12px 0 0">Only the owner and staff the owner marked as admin can open this panel.</p>
+</div></div>
+
+<div id="app">
+<aside>
+  <div class="brand"><img src="../icon-180.png" alt=""><div>Aestmo Nexus<small>Admin panel</small></div></div>
+  <button data-s="over" class="on">Overview</button>
+  <button data-s="staff">Staff &amp; permissions</button>
+  <button data-s="act">Login &amp; work record</button>
+  <button data-s="feat">Features</button>
+  <button data-s="set">App settings</button>
+  <button data-s="bak">Backup &amp; data</button>
+  <div class="foot"><div id="whoami"></div><a href="#" id="signout">Sign out</a> · <a href="../" target="_blank" rel="noopener">Open Nexus</a></div>
+</aside>
+<main>
+  <section class="sec on" id="s-over">
+    <div class="top"><h1>Overview</h1><span class="sp"></span><span class="pill" id="ovBuild"></span></div>
+    <div class="grid" id="ovStats"></div>
+    <div class="card"><h3>Online right now</h3><div class="tw"><table><thead><tr><th>Person</th><th>Status</th><th>Device</th><th>Build</th><th>Last seen</th></tr></thead><tbody id="ovOnline"></tbody></table></div></div>
+    <div class="card"><h3>Latest activity</h3><div class="tw"><table><thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Detail</th><th>Device</th></tr></thead><tbody id="ovAct"></tbody></table></div></div>
+  </section>
+
+  <section class="sec" id="s-staff">
+    <div class="top"><h1>Staff &amp; permissions</h1><span class="sp"></span><input type="text" id="stQ" placeholder="Search name, ID, job…" style="max-width:240px"><button class="btn" id="stAdd">+ New staff</button></div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Login code goes to</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div></div>
+  </section>
+
+  <section class="sec" id="s-act">
+    <div class="top"><h1>Login &amp; work record</h1><span class="sp"></span><button class="btn g" id="acCsv">⬇ Download (CSV)</button></div>
+    <div class="card"><div class="row">
+      <select id="acWho" style="max-width:200px"></select>
+      <select id="acKind" style="max-width:190px"><option value="">All actions</option><option value="login">Sign in / sign out</option><option value="admin">Admin changes</option><option value="work">Work actions</option></select>
+      <select id="acDev" style="max-width:160px"><option value="">All devices</option></select>
+      <input type="date" id="acDay" style="max-width:170px">
+      <input type="text" id="acQ" class="gr" placeholder="Search…">
+    </div><p class="muted small" style="margin:8px 0 0">The app keeps the last 14 days. Device and build are recorded from build 51 onwards.</p></div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Time</th><th>Person</th><th>Action</th><th>Detail</th><th>Device</th><th>Build</th></tr></thead><tbody id="acRows"></tbody></table></div><div class="muted small" id="acCount" style="margin-top:8px"></div></div>
+  </section>
+
+  <section class="sec" id="s-feat">
+    <div class="top"><h1>Features</h1><span class="sp"></span><input type="text" id="ftQ" placeholder="Search a feature…" style="max-width:240px"></div>
+    <div class="card"><p class="muted small" style="margin:0 0 10px">This switches a feature for <b>everyone</b>. To change it for one person, open that person under Staff &amp; permissions.</p><div id="ftList"></div></div>
+  </section>
+
+  <section class="sec" id="s-set">
+    <div class="top"><h1>App settings</h1></div>
+    <div class="card"><h3>Sign-in</h3>
+      <label class="chk"><input type="checkbox" id="seOtp"> Ask staff for an email code when they sign in</label>
+      <div class="row" style="margin-top:8px"><div style="width:230px"><label class="f">Website: sign out after (minutes without use)</label><input type="number" id="seIdle" min="5" max="720"></div>
+      <div style="width:230px"><label class="f">Phone / PC / HHT app: new code every (days)</label><input type="number" id="seDays" min="1" max="90"></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="seSave">Save sign-in settings</button><span class="muted small">Reaches every device within a moment.</span></div>
+    </div>
+    <div class="card"><h3>New staff start as</h3><div class="row"><select id="seDef" style="max-width:320px"></select><button class="btn g" id="seDefSave">Save</button></div></div>
+    <div class="card" id="seOwnerCard"><h3>Owner password</h3><div class="row"><div style="width:230px"><label class="f">New password</label><input type="password" id="seP1" autocomplete="new-password"></div><div style="width:230px"><label class="f">Type it again</label><input type="password" id="seP2" autocomplete="new-password"></div></div><div class="row" style="margin-top:12px"><button class="btn" id="sePwSave">Change owner password</button></div><p class="muted small" style="margin:8px 0 0">Same password as the Admin lock inside Nexus.</p></div>
+  </section>
+
+  <section class="sec" id="s-bak">
+    <div class="top"><h1>Backup &amp; data</h1></div>
+    <div class="card"><h3>Download a full backup</h3><p class="muted small" style="margin:0 0 10px">One file with every record: inventory, ledger, staff, settings, history. Keep it somewhere safe.</p><div class="row"><button class="btn" id="bkGo">⬇ Download full backup</button><span class="muted small" id="bkMsg"></span></div><div class="tw" style="margin-top:12px"><table><thead><tr><th>Data</th><th>Records</th></tr></thead><tbody id="bkCounts"></tbody></table></div></div>
+    <div class="card" id="bkRestoreCard"><h3>Restore from a backup file</h3><p class="small" style="margin:0 0 10px;color:var(--bad);font-weight:600">Careful: records with the same name are replaced by the file's copy on every device. Work done after the backup was taken can be lost.</p><div class="row"><input type="file" id="bkFile" accept=".gz,.json,.nxbak" style="max-width:320px"><input type="text" id="bkWord" placeholder="Type RESTORE to confirm" style="max-width:220px"><button class="btn r" id="bkRestore">Restore</button></div><div class="muted small" id="bkRMsg" style="margin-top:8px"></div></div>
+    <div class="card"><h3>Staff list</h3><button class="btn g" id="bkUsers">⬇ Staff list (CSV)</button></div>
+  </section>
+</main>
+</div>
+<div id="drawer"><div class="pan" id="pan"></div></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i);};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+var ROLES={manager:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],staff:['inv','ledger','scan','hht','returns'],viewer:['inv'],developer:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],owner:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools']};
+var RNAME={manager:'Manager',staff:'Staff',viewer:'Viewer (Inventory only)',owner:'Owner level (all features)',developer:'Developer',custom:'Custom'};
+var SECT=[['inv','Inventory'],['ledger','Ledger'],['scan','Scan'],['hht','HHT'],['reorder','Reorder'],['returns','Returns'],['reviews','Reviews'],['upload','Upload tools'],['tools','Labels & tools']];
+var MAIN=[],F=[],db=null,users={},acts=[],pres=[],feat={st:{},soon:[],sw:{}},cfg={},defRole='staff',me=null;   // me: {owner:true} or {uid}
+var isOwner=function(){return !!(me&&me.owner);};
+var toastT=0;function toast(t,bad){var e=$('toast');e.textContent=t;e.style.background=bad?'#b91c1c':'#111827';e.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){e.style.display='none';},3800);}
+function when(ts){if(!ts)return '—';var d=new Date(ts),n=new Date(),same=d.toDateString()===n.toDateString();return (same?'Today':d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'}))+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
+function ago(ts){if(!ts)return '—';var s=Math.max(0,Date.now()-ts)/1000;return s<60?'just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':Math.floor(s/86400)+' d ago';}
+function nameOf(u){return u?(u.label||u.name||u.loginId||u.id):'';}
+function myName(){return isOwner()?'Owner':nameOf(users[me.uid]);}
+function log(a,d){try{db.collection('activity').add({uid:isOwner()?'owner':me.uid,name:myName(),job:'Admin panel',action:a,detail:d||'',ts:Date.now(),dev:'Admin panel',build:0});}catch(e){}}
+async function sha(salt,pw){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pw));return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return b.toString(16).padStart(2,'0');}).join('');}
+async function pbk(pw,saltHex){var salt=Uint8Array.from(saltHex.match(/../g).map(function(h){return parseInt(h,16);}));var key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:150000,hash:'SHA-256'},key,256));}
+function randPw(){var a='abcdefghjkmnpqrstuvwxyz23456789',o='';crypto.getRandomValues(new Uint8Array(8)).forEach(function(x){o+=a[x%a.length];});return o;}
+function csv(rows,name){var t=rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(',');}).join('\r\n');dl(new Blob(['﻿'+t],{type:'text/csv'}),name);}
+function dl(blob,name){var a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},4000);}
+
+/* ---------- the feature list comes from Nexus itself, so this panel never falls behind ---------- */
+async function loadLists(){try{var t=await (await fetch('../index.html',{cache:'no-cache'})).text();var grab=function(nm){var i=t.indexOf('const '+nm+'=[');if(i<0)return [];var j=t.indexOf('\n  ];',i);return (new Function('return '+t.slice(i+('const '+nm+'=').length,j+5).replace(/;\s*$/,'')))();};MAIN=grab('MAIN');F=grab('F');}catch(e){MAIN=[];F=[];}}
+
+/* ---------- sign in ---------- */
+var mode='owner',fails=0,lockUntil=0;
+$('lgSeg').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[].forEach.call($('lgSeg').children,function(x){x.classList.toggle('on',x===b);});$('lgStaff').style.display=mode==='staff'?'block':'none';$('lgErr').textContent='';});
+$('lgPw').addEventListener('keydown',function(e){if(e.key==='Enter')$('lgGo').click();});
+$('lgGo').addEventListener('click',async function(){var er=$('lgErr');er.textContent='';if(Date.now()<lockUntil){er.textContent='Too many tries — wait half a minute.';return;}
+  var pw=$('lgPw').value;if(!pw){er.textContent='Enter the password.';return;}
+  try{
+    if(mode==='owner'){var d=await db.doc('meta/resetpw').get();if(!d.exists){er.textContent='No owner password is set yet. Open Nexus → Config → Users & access once and set it.';return;}var rec=d.data();if((await pbk(pw,rec.salt))!==rec.hash)return bad();me={owner:true};}
+    else{var id=$('lgId').value.trim().toLowerCase();var u=Object.keys(users).map(function(k){return users[k];}).filter(function(x){return String(x.loginId||'').toLowerCase()===id;})[0];
+      if(!u||!u.hash||(await sha(u.salt,pw))!==u.hash)return bad();if(u.blocked){er.textContent='This account is paused.';return;}if(!(u.adm||u.role==='developer')){er.textContent='This account is not allowed to open the admin panel. Ask the owner.';return;}me={uid:u.id};}
+    try{sessionStorage.setItem('nxadm',JSON.stringify(me));}catch(e){} $('lgPw').value='';log('Admin panel: signed in','');enter();
+  }catch(e){er.textContent='Could not check: '+(e&&e.message||e);}
+  function bad(){fails++;if(fails>=5){fails=0;lockUntil=Date.now()+30000;}er.textContent='Wrong '+(mode==='owner'?'password.':'user ID or password.');}
+});
+$('signout').addEventListener('click',function(e){e.preventDefault();try{sessionStorage.removeItem('nxadm');}catch(x){}location.reload();});
+function enter(){$('login').style.display='none';$('app').style.display='block';$('whoami').textContent='Signed in: '+myName();$('seOwnerCard').style.display=isOwner()?'':'none';$('bkRestoreCard').style.display=isOwner()?'':'none';drawAll();}
+
+/* ---------- navigation ---------- */
+document.querySelector('aside').addEventListener('click',function(e){var b=e.target.closest('button[data-s]');if(!b)return;[].forEach.call(document.querySelectorAll('aside button[data-s]'),function(x){x.classList.toggle('on',x===b);});[].forEach.call(document.querySelectorAll('.sec'),function(s){s.classList.toggle('on',s.id==='s-'+b.dataset.s);});});
+function drawAll(){if(!me)return;drawOver();drawStaff();drawAct();drawFeat();drawSet();drawBak();}
+
+/* ---------- overview ---------- */
+function lastIn(uid){for(var i=0;i<acts.length;i++){if(acts[i].uid===uid&&acts[i].action==='Signed in')return acts[i].ts;}return 0;}
+function drawOver(){var U=Object.keys(users).map(function(k){return users[k];}),today=new Date();today.setHours(0,0,0,0);
+  var on=pres.filter(function(p){return p.st!=='offline'&&Date.now()-p.ts<5*60*1000;});
+  var st=[[U.length,'Staff accounts'],[U.filter(function(u){return u.blocked;}).length,'Paused accounts'],[on.length,'Online now'],[acts.filter(function(a){return a.action==='Signed in'&&a.ts>=+today;}).length,'Sign-ins today'],[acts.filter(function(a){return a.ts>=+today;}).length,'Actions today']];
+  $('ovStats').innerHTML=st.map(function(x){return '<div class="stat"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';}).join('');
+  var rows=pres.slice().sort(function(a,b){return b.ts-a.ts;}).slice(0,40).map(function(p){var live=p.st!=='offline'&&Date.now()-p.ts<5*60*1000;return '<tr><td><b>'+esc(p.name||p.uid)+'</b></td><td><span class="pill '+(live?'ok':'')+'">'+(live?(p.st==='away'?'Away':'Online'):'Offline')+'</span></td><td>'+esc(p.dev||'—')+'</td><td>'+(p.build?esc(p.build):'—')+'</td><td class="muted">'+ago(p.ts)+'</td></tr>';});
+  $('ovOnline').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">Nobody has been seen yet.</td></tr>';
+  $('ovAct').innerHTML=acts.slice(0,12).map(function(a){return '<tr><td class="muted" style="white-space:nowrap">'+when(a.ts)+'</td><td><b>'+esc(a.name||a.uid)+'</b></td><td>'+esc(a.action)+'</td><td class="muted">'+esc(a.detail)+'</td><td>'+esc(a.dev||'—')+'</td></tr>';}).join('')||'<tr><td colspan="5" class="muted">No activity yet.</td></tr>';
+}
+fetch('../version.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){$('ovBuild').textContent='Latest build: '+v.build;window.__latest=v.build;}).catch(function(){});
+
+/* ---------- staff ---------- */
+$('stQ').addEventListener('input',drawStaff);
+function drawStaff(){var q=$('stQ').value.trim().toLowerCase();var U=Object.keys(users).map(function(k){return users[k];}).filter(function(u){return !q||(nameOf(u)+' '+(u.loginId||'')+' '+(u.job||'')).toLowerCase().indexOf(q)>=0;}).sort(function(a,b){return nameOf(a).localeCompare(nameOf(b));});
+  $('stRows').innerHTML=U.map(function(u){var li=lastIn(u.id);return '<tr><td><b>'+esc(nameOf(u))+'</b>'+(u.job?'<div class="muted small">'+esc(u.job)+'</div>':'')+'</td><td>'+esc(u.loginId||'—')+'</td><td>'+esc(RNAME[u.role]||u.role||'Custom')+(u.adm?' <span class="pill b">Admin</span>':'')+'</td><td class="small">'+(u.email?esc(u.email):'<span class="muted">Company Gmail</span>')+'</td><td><span class="pill '+(u.blocked?'bad':'ok')+'">'+(u.blocked?'Paused':'Active')+'</span></td><td class="muted small">'+(li?when(li):'—')+'</td><td><button class="btn g s" data-edit="'+esc(u.id)+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="7" class="muted">No staff found.</td></tr>';}
+$('stRows').addEventListener('click',function(e){var b=e.target.closest('[data-edit]');if(b)openUser(b.dataset.edit);});
+$('stAdd').addEventListener('click',function(){openUser(null);});
+function closeDrawer(){$('drawer').style.display='none';$('pan').innerHTML='';}
+$('drawer').addEventListener('click',function(e){if(e.target===$('drawer'))closeDrawer();});
+function featBoxes(deny){return MAIN.filter(function(m){return m[0]!=='dash';}).map(function(m){var ss=F.filter(function(f){return f[0]===m[0]&&f[1]!=='btn:guide';});if(!ss.length)return '';return '<div style="margin:10px 0 2px;font-weight:800;font-size:12px;color:var(--pri)">'+esc(m[1])+'</div>'+ss.map(function(f){return '<label class="chk"><input type="checkbox" data-fk="'+esc(f[1])+'"'+(deny.indexOf(f[1])>=0?'':' checked')+'> '+esc(f[2])+'</label>';}).join('');}).join('');}
+function openUser(id){var u=id?users[id]:null,isNew=!u;u=u||{role:defRole,allow:(ROLES[defRole]||ROLES.staff).slice(),deny:[]};var al=u.allow||[],dn=u.deny||[];
+  $('pan').innerHTML='<div class="row"><h2 style="flex:1">'+(isNew?'New staff':esc(nameOf(u)))+'</h2><button class="btn g s" id="dClose">Close</button></div>'+
+  '<div id="dCred"></div>'+
+  '<label class="f">Name</label><input type="text" id="dName" value="'+esc(u.label||'')+'">'+
+  '<div class="row"><div class="gr"><label class="f">User ID (for sign-in)</label><input type="text" id="dId" value="'+esc(u.loginId||'')+'" autocapitalize="off"></div><div class="gr"><label class="f">Job / department</label><input type="text" id="dJob" value="'+esc(u.job||'')+'"></div></div>'+
+  '<label class="f">Gmail for the login code (empty = company Gmail)</label><input type="email" id="dMail" value="'+esc(u.email||'')+'" placeholder="name@gmail.com">'+
+  '<label class="f">Role</label><select id="dRole">'+['staff','manager','viewer','owner','developer','custom'].map(function(r){return '<option value="'+r+'"'+((u.role||'custom')===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('')+'</select>'+
+  '<label class="f">Main sections this person can open</label><div id="dAllow">'+SECT.map(function(s){return '<label class="chk"><input type="checkbox" data-al="'+s[0]+'"'+(al.indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>';}).join('')+'</div>'+
+  '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Every button and option ('+F.length+')</summary><div id="dDeny">'+(F.length?featBoxes(dn):'<p class="muted small">The feature list could not be loaded.</p>')+'</div></details>'+
+  (isOwner()?'<label class="chk" style="margin-top:14px"><input type="checkbox" id="dAdm"'+(u.adm?' checked':'')+'> <b>Can open this admin panel</b></label>':'')+
+  '<div class="row" style="margin-top:16px"><button class="btn" id="dSave">'+(isNew?'Create staff':'Save changes')+'</button>'+
+  (isNew?'':'<button class="btn g" id="dPw">New password</button><button class="btn g" id="dBlock">'+(u.blocked?'Restore access':'Pause access')+'</button><button class="btn r" id="dDel">Delete</button>')+'</div><div class="err" id="dErr"></div>';
+  $('drawer').style.display='block';$('dClose').onclick=closeDrawer;
+  $('dRole').onchange=function(){var r=$('dRole').value;if(ROLES[r])[].forEach.call($('dAllow').querySelectorAll('[data-al]'),function(c){c.checked=ROLES[r].indexOf(c.dataset.al)>=0;});};
+  $('dAllow').onchange=function(){var a=picked();var hit=Object.keys(ROLES).filter(function(r){return r===$('dRole').value&&ROLES[r].length===a.length&&ROLES[r].every(function(x){return a.indexOf(x)>=0;});})[0];if(!hit)$('dRole').value='custom';};
+  function picked(){return [].filter.call($('dAllow').querySelectorAll('[data-al]'),function(c){return c.checked;}).map(function(c){return c.dataset.al;});}
+  function cred(title,lid,pw){$('dCred').innerHTML='<div class="cred"><b>'+esc(title)+'</b><div style="margin-top:6px">User ID: <code>'+esc(lid)+'</code> &nbsp; Password: <code>'+esc(pw)+'</code></div><div class="muted small" style="margin-top:6px">Give these to the person now — the password is not shown again.</div></div>';}
+  $('dSave').onclick=async function(){var er=$('dErr');er.textContent='';var nm=$('dName').value.trim(),lid=$('dId').value.trim().toLowerCase().replace(/\s+/g,''),em=$('dMail').value.trim().toLowerCase();
+    if(!nm){er.textContent='Enter the name.';return;}if(!/^[a-z0-9._-]{3,30}$/.test(lid)){er.textContent='User ID: 3–30 letters, numbers, dot, dash.';return;}
+    if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){er.textContent='Enter a valid email or leave it empty.';return;}
+    if(Object.keys(users).some(function(k){return k!==id&&String(users[k].loginId||'').toLowerCase()===lid;})){er.textContent='That user ID is already taken.';return;}
+    var extra=F.length?[].filter.call($('dDeny').querySelectorAll('[data-fk]'),function(c){return !c.checked;}).map(function(c){return c.dataset.fk;}):dn.slice();
+    var n=Object.assign({},u,{label:nm,loginId:lid,job:$('dJob').value.trim(),email:em,role:$('dRole').value,allow:picked(),deny:extra});if(isOwner())n.adm=!!$('dAdm').checked;
+    try{if(isNew){var pw=randPw();n.id='u_'+lid;if(users[n.id])n.id='u_'+lid+'_'+Date.now().toString(36);n.salt=randPw()+randPw();n.hash=await sha(n.salt,pw);n.created=Date.now();await db.doc('users/'+n.id).set(n);users[n.id]=n;log('Created user',nm+' ('+lid+')');drawStaff();openUser(n.id);cred('Staff created: '+nm,lid,pw);toast('Staff created.');}
+      else{await db.doc('users/'+id).set(n);users[id]=n;log('Admin panel: staff changed',nm);drawStaff();toast('Saved. It applies on their screen within a moment.');}}
+    catch(e){er.textContent='Could not save: '+(e&&e.message||e);}};
+  if(!isNew){
+    $('dPw').onclick=async function(){if(!confirm('Make a new password for '+nameOf(u)+'? The old one stops working.'))return;var pw=randPw(),n=Object.assign({},users[id]);n.salt=randPw()+randPw();n.hash=await sha(n.salt,pw);await db.doc('users/'+id).set(n);users[id]=n;log('New password issued',nameOf(n));cred('New password for '+nameOf(n),n.loginId,pw);};
+    $('dBlock').onclick=async function(){var n=Object.assign({},users[id]);n.blocked=!n.blocked;await db.doc('users/'+id).set(n);users[id]=n;log(n.blocked?'Paused access':'Restored access',nameOf(n));drawStaff();openUser(id);toast(n.blocked?'Access paused.':'Access restored.');};
+    $('dDel').onclick=async function(){if(!confirm('Delete '+nameOf(u)+'? They can no longer sign in. This cannot be undone.'))return;await db.doc('users/'+id).delete();delete users[id];log('Deleted user',nameOf(u));closeDrawer();drawStaff();toast('Deleted.');};
+  }
+}
+
+/* ---------- activity ---------- */
+function kindOf(a){return /^Signed (in|out)|Admin panel: signed in/.test(a.action)?'login':/^(Admin|Created user|Deleted user|Password|New password|Paused|Restored|User ID|Login email)/.test(a.action)?'admin':'work';}
+function actRows(){var w=$('acWho').value,k=$('acKind').value,dv=$('acDev').value,day=$('acDay').value,q=$('acQ').value.trim().toLowerCase();return acts.filter(function(a){if(w&&(a.name||a.uid)!==w)return false;if(k&&kindOf(a)!==k)return false;if(dv&&(a.dev||'')!==dv)return false;if(day){var d=new Date(a.ts),s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(s!==day)return false;}if(q&&((a.name||'')+' '+a.action+' '+(a.detail||'')).toLowerCase().indexOf(q)<0)return false;return true;});}
+function drawAct(){var w=$('acWho'),cur=w.value,names=[];acts.forEach(function(a){var n=a.name||a.uid;if(n&&names.indexOf(n)<0)names.push(n);});names.sort();w.innerHTML='<option value="">Everyone</option>'+names.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>';}).join('');
+  var dv=$('acDev'),cd=dv.value,devs=[];acts.forEach(function(a){if(a.dev&&devs.indexOf(a.dev)<0)devs.push(a.dev);});dv.innerHTML='<option value="">All devices</option>'+devs.sort().map(function(n){return '<option'+(n===cd?' selected':'')+'>'+esc(n)+'</option>';}).join('');
+  var R=actRows();$('acRows').innerHTML=R.slice(0,500).map(function(a){return '<tr><td class="muted" style="white-space:nowrap">'+when(a.ts)+'</td><td><b>'+esc(a.name||a.uid)+'</b>'+(a.job?'<div class="muted small">'+esc(a.job)+'</div>':'')+'</td><td>'+esc(a.action)+'</td><td class="muted">'+esc(a.detail)+'</td><td>'+esc(a.dev||'—')+'</td><td>'+(a.build?esc(a.build):'—')+'</td></tr>';}).join('')||'<tr><td colspan="6" class="muted">Nothing matches.</td></tr>';
+  $('acCount').textContent=R.length+' record'+(R.length===1?'':'s')+(R.length>500?' (showing the newest 500 — the download has all)':'');}
+['acWho','acKind','acDev','acDay'].forEach(function(i){$(i).addEventListener('change',drawAct);});$('acQ').addEventListener('input',drawAct);
+$('acCsv').addEventListener('click',function(){csv([['Time','Person','Job','Action','Detail','Device','Build']].concat(actRows().map(function(a){return [new Date(a.ts).toLocaleString('en-IN'),a.name||a.uid,a.job||'',a.action,a.detail||'',a.dev||'',a.build||''];})),'Nexus-activity-'+new Date().toISOString().slice(0,10)+'.csv');});
+
+/* ---------- features (for everyone) ---------- */
+function stateOf(f){var s=feat.st[f[1]];return s==='off'?'off':s==='soon'?'soon':(s===undefined&&f[5]==='draft')?'off':'live';}
+$('ftQ').addEventListener('input',drawFeat);
+function drawFeat(){var q=$('ftQ').value.trim().toLowerCase();if(!F.length){$('ftList').innerHTML='<p class="muted">The feature list could not be loaded.</p>';return;}
+  $('ftList').innerHTML=MAIN.filter(function(m){return m[0]!=='dash';}).map(function(m){var ss=F.filter(function(f){return f[0]===m[0]&&f[1]!=='btn:guide'&&(!q||(f[2]+' '+m[1]).toLowerCase().indexOf(q)>=0);});if(!ss.length)return '';
+    return '<div style="margin:14px 0 4px;font-weight:800;color:var(--pri)">'+esc(m[1])+'</div><div class="tw"><table><tbody>'+ss.map(function(f){var s=stateOf(f);return '<tr><td>'+esc(f[2])+(f[3]?'<div class="muted small">'+esc(f[3])+'</div>':'')+'</td><td style="width:210px"><select data-ft="'+esc(f[1])+'"><option value="live"'+(s==='live'?' selected':'')+'>Live for everyone</option><option value="off"'+(s==='off'?' selected':'')+'>Hidden</option><option value="soon"'+(s==='soon'?' selected':'')+'>Coming soon (locked)</option></select></td></tr>';}).join('')+'</tbody></table></div>';}).join('');}
+$('ftList').addEventListener('change',async function(e){var t=e.target.closest('[data-ft]');if(!t)return;var st=Object.assign({},feat.st);st[t.dataset.ft]=t.value;var off=F.filter(function(f){var s=st[f[1]];return s==='off'||s==='soon'||(s===undefined&&f[5]==='draft');}).map(function(f){return f[1];});
+  try{await db.doc('meta/features').set({st:st,off:off,soon:feat.soon||[],sw:feat.sw||{},ts:Date.now()});feat.st=st;var f=F.filter(function(x){return x[1]===t.dataset.ft;})[0];log('Admin: feature switch',(f?f[2]:t.dataset.ft)+' → '+t.value);toast('Saved for everyone.');}catch(x){toast('Could not save.',true);}});
+
+/* ---------- settings ---------- */
+function drawSet(){$('seOtp').checked=cfg.otp!==false;$('seIdle').value=+cfg.idleMin||30;$('seDays').value=+cfg.appDays||7;$('seDef').innerHTML=['staff','manager','viewer','owner'].map(function(r){return '<option value="'+r+'"'+(defRole===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('');}
+$('seSave').addEventListener('click',async function(){var idle=Math.min(720,Math.max(5,+$('seIdle').value||30)),days=Math.min(90,Math.max(1,+$('seDays').value||7)),otp=$('seOtp').checked;
+  if(!otp&&!confirm('Switch the login code OFF? Anyone who knows a user ID and password can then sign in without the email code.')){$('seOtp').checked=true;return;}
+  try{cfg={otp:otp,idleMin:idle,appDays:days,ts:Date.now()};await db.doc('meta/appsettings').set(cfg);log('Admin panel: sign-in settings','code '+(otp?'on':'OFF')+', website '+idle+' min, apps '+days+' days');drawSet();toast('Saved.');}catch(e){toast('Could not save.',true);}});
+$('seDefSave').addEventListener('click',async function(){try{defRole=$('seDef').value;await db.doc('meta/usersettings').set({defRole:defRole});toast('Saved.');}catch(e){toast('Could not save.',true);}});
+$('sePwSave').addEventListener('click',async function(){if(!isOwner())return;var a=$('seP1').value,b=$('seP2').value;if(a.length<6){toast('Use at least 6 characters.',true);return;}if(a!==b){toast('The two passwords do not match.',true);return;}
+  try{var salt=hex(crypto.getRandomValues(new Uint8Array(16)));await db.doc('meta/resetpw').set({salt:salt,hash:await pbk(a,salt)});$('seP1').value=$('seP2').value='';log('Admin panel: owner password changed','');toast('Owner password changed.');}catch(e){toast('Could not save.',true);}});
+
+/* ---------- backup ---------- */
+var NAMES={chunks:'Inventory (SKUs)',ledger:'Ledger entries',users:'Staff accounts',activity:'Activity (14 days)',scanhist:'Saved scan batches',printhist:'Print history',workreports:'Work reports',saleslog:'Sales log',reviews:'Reviews',audithist:'Shelf audits',meta:'Settings',finder:'Cover finder',fkrhist:'Returns history',presence:'Online status'};
+async function allDocs(){return window.nxAllDocs?await window.nxAllDocs():{};}
+async function drawBak(){var D=await allDocs(),c={};Object.keys(D).forEach(function(p){var k=p.split('/')[0];c[k]=(c[k]||0)+1;});var keys=Object.keys(c).sort(function(a,b){return c[b]-c[a];});
+  $('bkCounts').innerHTML=keys.map(function(k){return '<tr><td>'+esc(NAMES[k]||k)+'</td><td>'+c[k].toLocaleString('en-IN')+'</td></tr>';}).join('')+'<tr><td><b>Total</b></td><td><b>'+Object.keys(D).length.toLocaleString('en-IN')+'</b></td></tr>';}
+$('bkGo').addEventListener('click',async function(){var m=$('bkMsg');m.textContent='Collecting every record…';$('bkGo').disabled=true;
+  try{var D=await allDocs(),keys=Object.keys(D).filter(function(p){return !/^(presence|locks)\//.test(p);}).sort(),lines=[JSON.stringify({manifest:true,total:keys.length,at:Date.now(),by:myName()})];keys.forEach(function(p){lines.push(JSON.stringify({p:p,d:D[p]}));});
+    var blob=new Blob([lines.join('\n')]),name='Aestmo-Nexus-backup-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.json';
+    try{if(window.CompressionStream){blob=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();name+='.gz';}}catch(e){}
+    dl(blob,name);log('Admin panel: backup downloaded',keys.length+' records');m.textContent='Done — '+keys.length.toLocaleString('en-IN')+' records in '+name;}catch(e){m.textContent='Could not make the backup: '+(e&&e.message||e);}
+  $('bkGo').disabled=false;});
+$('bkRestore').addEventListener('click',async function(){if(!isOwner())return;var m=$('bkRMsg'),f=$('bkFile').files[0];if(!f){m.textContent='Choose the backup file first.';return;}if($('bkWord').value.trim()!=='RESTORE'){m.textContent='Type RESTORE (capital letters) to confirm.';return;}
+  $('bkRestore').disabled=true;m.textContent='Restoring…';try{var r=await window.nxImportBackup(f);for(var w=0;w<600&&window.nxCloud&&window.nxCloud.pending()>0;w++){m.textContent='Uploading to the cloud… '+window.nxCloud.pending()+' left. Keep this page open.';await new Promise(function(z){setTimeout(z,500);});}
+    log('Admin panel: backup restored',f.name+' · '+r.n+' records');m.textContent='Restored '+r.n.toLocaleString('en-IN')+' records'+(r.same?' ('+r.same.toLocaleString('en-IN')+' were already the same)':'')+'.';$('bkWord').value='';drawBak();}catch(e){m.textContent='Restore failed: '+(e&&e.message||e);}
+  $('bkRestore').disabled=false;});
+$('bkUsers').addEventListener('click',function(){csv([['Name','User ID','Job','Role','Login code Gmail','Status','Admin panel','Sections']].concat(Object.keys(users).map(function(k){var u=users[k];return [nameOf(u),u.loginId||'',u.job||'',RNAME[u.role]||u.role||'',u.email||'',u.blocked?'Paused':'Active',u.adm?'Yes':'',(u.allow||[]).join(' ')];})),'Nexus-staff-'+new Date().toISOString().slice(0,10)+'.csv');});
+
+/* ---------- start ---------- */
+(async function(){
+  await loadLists();
+  db=await window.claude.use('db');
+  db.collection('users').onSnapshot(function(sn){var o={};sn.forEach(function(d){var v=d.data();if(v){v=Object.assign({},v);v.id=v.id||d.id;o[v.id]=v;}});users=o;if(me&&!isOwner()&&(!users[me.uid]||users[me.uid].blocked||!(users[me.uid].adm||users[me.uid].role==='developer'))){try{sessionStorage.removeItem('nxadm');}catch(e){}location.reload();return;}if(me){drawStaff();drawOver();}});
+  db.collection('activity').onSnapshot(function(sn){var a=[];sn.forEach(function(d){var v=d.data();if(v&&v.ts)a.push({ts:v.ts,uid:v.uid||'',name:v.name||'',job:v.job||'',action:v.action||'',detail:v.detail||'',dev:v.dev||'',build:v.build||0});});a.sort(function(x,y){return y.ts-x.ts;});acts=a;if(me){drawOver();drawAct();drawStaff();}});
+  db.collection('presence').onSnapshot(function(sn){var a=[];sn.forEach(function(d){var v=d.data();if(v&&v.ts)a.push(v);});pres=a;if(me)drawOver();});
+  db.doc('meta/features').onSnapshot(function(sn){var o=sn&&sn.exists?sn.data():{};feat={st:Object.assign({},o.st||{}),soon:Array.isArray(o.soon)?o.soon:[],sw:Object.assign({},o.sw||{})};(o.off||[]).forEach(function(k){if(feat.st[k]===undefined)feat.st[k]='off';});if(me)drawFeat();});
+  db.doc('meta/appsettings').onSnapshot(function(sn){cfg=sn&&sn.exists?Object.assign({},sn.data()):{};if(me)drawSet();});
+  try{var d=await db.doc('meta/usersettings').get();if(d.exists&&d.data().defRole)defRole=d.data().defRole;}catch(e){}
+  setInterval(function(){if(me)drawOver();},30000);
+  var b=$('lgGo');b.disabled=false;b.textContent='Sign in';
+  try{var s=JSON.parse(sessionStorage.getItem('nxadm')||'null');if(s&&(s.owner||s.uid)){me=s;setTimeout(function(){if(isOwner()||users[me.uid])enter();else{me=null;}},400);}}catch(e){}
+})();
+})();
+</script>
+</body>
+</html>
