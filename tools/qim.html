@@ -52,6 +52,7 @@ body.hht #scam,body.hht #sphotow{display:none !important}
 <section class="band" style="padding-block:8px"><div class="wrap">
 <div class="card inv mgr"><div><h2>Inventory</h2><div class="meta" id="im">No inventory loaded — upload the inventory CSV first (Sku, Shelf, Available Stock).</div></div>
 <div class="acts"><label class="fl"><span class="btn pri">Upload inventory CSV</span><input type="file" id="if" accept=".csv,.xlsx,.xls"></label><button id="itpl">⬇ Inventory template</button><button id="idl" disabled>⬇ Updated inventory</button><button id="iel" disabled>⬇ Minus Excel (all)</button><button id="irm" disabled>Remove inventory</button></div></div>
+<div id="coff" style="display:none;margin:8px 0 0;padding:10px 14px;border-radius:10px;border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent);font-weight:600"></div>
 <div class="msg" id="msg"></div>
 </div></section>
 
@@ -107,7 +108,9 @@ const toCsv=rows=>rows.map(r=>r.map(csvCell).join(',')).join('\n');
 let XL=null;
 function loadXL(){if(XL)return XL;XL=new Promise((ok,no)=>{try{if(HOST.XLSX){ok(HOST.XLSX);return}}catch(e){}const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{XL=null;no()};document.head.appendChild(sc)});return XL}
 async function fileRows(f){const n=f.name.toLowerCase();
-  if(/\.(xlsx|xls)$/.test(n)){const X=await loadXL();const wb=X.read(await f.arrayBuffer(),{type:'array'});
+  if(/\.(xlsx|xls)$/.test(n)){const X=await loadXL();const wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});   // (bytes, not the raw buffer: the Excel reader lives in the Nexus page and does not recognise a buffer made in this frame)
+    return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''}).map(r=>r.map(c=>String(c).trim())).filter(r=>r.some(c=>c!==''))}
+  const hd=new Uint8Array(await f.slice(0,4).arrayBuffer());if(hd[0]===0x50&&hd[1]===0x4B){const X=await loadXL();const wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});   // an Excel file whatever its name says
     return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''}).map(r=>r.map(c=>String(c).trim())).filter(r=>r.some(c=>c!==''))}
   const t=await f.text();
   return t.includes('\t')?t.split(/\r?\n/).map(l=>l.split('\t').map(c=>c.trim())).filter(r=>r.some(c=>c!=='')):csvParse(t).map(r=>r.map(c=>c.trim()))}
@@ -164,7 +167,9 @@ const SAVED={};   // doc id -> JSON last written/seen, so only real changes are 
 const dl=(async()=>{try{return await HOST.claude.use('downloads')}catch(e){return null}})();
 const upId=u=>'up_'+String(u.id).replace(/[^0-9a-z]/gi,'_');
 const setSync=(t,ok)=>{const e=$('sync');e.textContent=t;e.className='sync'+(ok?' ok':'')};
-setInterval(()=>{if(!READY)return;const c=cloudSt();if(c==='off')setSync('Cloud offline — other devices do not get this',false);else if(c==='wait')setSync('Sending to the cloud…',false);else if(c==='on')setSync('Saved to cloud',true)},2000);
+setInterval(()=>{if(!READY)return;const c=cloudSt();if(c==='off')setSync('Cloud offline — other devices do not get this',false);else if(c==='wait')setSync('Sending to the cloud…',false);else if(c==='on')setSync('Saved to cloud',true);
+  const b=$('coff');let t='';try{t=(HOST.document.getElementById('nxCloud')||{}).textContent||''}catch(e){}
+  if(c==='off'){b.style.display='block';b.textContent='⚠ The cloud is not connected ('+t.replace('☁','').trim()+'). What you upload or scan now stays on THIS device only: accounts on other devices will not see it, and it can be lost when this page is opened again. If this stays, the cloud’s free daily limit is probably used up.'}else b.style.display='none'},2000);
 function put(id,obj){if(!DB)return;const j=JSON.stringify(obj);if(SAVED[id]===j)return;SAVED[id]=j;try{const p=DB.doc('qim/'+id).set(obj);if(p&&p.catch)p.catch(()=>{delete SAVED[id];setSync('Not saved — check the internet')})}catch(e){}}
 function del(id){if(!DB)return;delete SAVED[id];try{const p=DB.doc('qim/'+id).delete();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function metaDoc(){return INV?{name:INV.name,h:INV.h,sku:INV.sku,sh:INV.sh,av:INV.av,tt:INV.tt,n:BASE.length,ver:VER,fold:FOLD,at:Date.now()}:{none:true,at:Date.now()}}
@@ -210,10 +215,17 @@ const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.g
 const base=n=>n.replace(/\.[^.]+$/,'');
 
 /* ---------- inventory ---------- */
-function setInv(rows,name){const h=rows[0].map(s=>s.trim());const fi=re=>h.findIndex(s=>re.test(s));
-  const I={h,rows:rows.slice(1),name,sku:fi(/^sku$|master\s*sku/i),sh:fi(/shelf|bin/i),av:fi(/available/i),tt:fi(/total\s*stock/i)};
-  if(I.sku<0)I.sku=fi(/sku/i);if(I.av<0)I.av=fi(/stock|qty|quantity/i);
-  if(I.sku<0||I.sh<0||I.av<0)return false;INV=I;BASE=I.rows.map(r=>r.slice());VER=Date.now().toString(36);FOLD={};INVWAIT=null;return true}
+let INVERR='';
+function setInv(rows,name){INVERR='';
+  // the header row is the first of the top rows that has a SKU column and a shelf / bin column
+  let hi=-1;for(let r=0;r<Math.min(rows.length,20);r++){const c=rows[r];if(c.some(x=>/sku/i.test(x))&&c.some(x=>/shelf|bin|rack|location/i.test(x))){hi=r;break}}
+  if(hi<0){INVERR='No row with a SKU column and a Shelf / Bin column was found. First row of the file: '+(rows[0]||[]).filter(Boolean).slice(0,10).join(' | ');return false}
+  const h=rows[hi].map(s=>String(s).trim());const fi=re=>h.findIndex(s=>re.test(s));
+  const I={h,rows:rows.slice(hi+1),name,sku:fi(/^sku$|master\s*sku/i),sh:fi(/shelf|bin|rack|location/i),av:fi(/available/i),tt:fi(/total\s*stock/i)};
+  if(I.sku<0)I.sku=fi(/sku/i);if(I.av<0)I.av=fi(/^stock$|stock|qty|quantity|pcs/i);
+  if(I.av<0){INVERR='There is no stock column (Available Stock / Stock / Qty). Columns found: '+h.filter(Boolean).join(' | ');return false}
+  if(!I.rows.length){INVERR='The file has a header but no rows.';return false}
+  INV=I;BASE=I.rows.map(r=>r.slice());VER=Date.now().toString(36);FOLD={};INVWAIT=null;return true}
 function drawInv(){const on=!!INV;['idl','irm'].forEach(i=>$(i).disabled=!on);$('iel').disabled=!UP.some(u=>!u.rev&&u.picked);
   if(!on){$('im').textContent=INVWAIT?`Inventory “${INVWAIT.name}” is still coming from the cloud — ${fmt(INVWAIT.got)} of ${fmt(INVWAIT.n)} rows here. If this does not finish, the cloud is not syncing (check the ☁ badge) — upload the inventory file again on this device.`:'No inventory loaded — upload the inventory CSV first (Sku, Shelf, Available Stock).';return}
   const tot=INV.rows.reduce((s,r)=>s+(+r[INV.av]||0),0),sk=new Set(INV.rows.map(r=>key(r[INV.sku]))).size;
@@ -223,9 +235,11 @@ $('if').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)ret
   if(!READY){msg('Still loading from the cloud — try again in a moment.');return}
   if(INV&&UP.some(u=>!u.rev)&&$('if').dataset.c!=='1'){$('if').dataset.c='1';msg('Inventory already has deductions. Choose the file again to replace it (old upload history stays, but cannot be reverted).');return}
   $('if').dataset.c='';
-  try{const rows=await fileRows(f);if(rows.length<2||!setInv(rows,f.name))throw 0;
-    UP.forEach(u=>u.lock=true);saveInvRows();save();drawInv();draw();msg(`Inventory loaded: ${f.name}`,true)}
-  catch(err){msg('Could not read this file — it needs Sku, Shelf and Available Stock columns.')}};
+  let rows;try{rows=await fileRows(f)}catch(err){msg('Could not open '+f.name+' — '+((err&&err.message)||'is it an Excel or CSV file?'));return}
+  if(rows.length<2){msg(f.name+' is empty.');return}
+  if(!setInv(rows,f.name)){msg('This is not an inventory file I can use. '+INVERR+' — it needs Sku, Shelf (or Bin) and Available Stock.');return}
+  try{UP.forEach(u=>u.lock=true);saveInvRows();save();drawInv();draw();msg(`Inventory loaded: ${f.name} — ${fmt(INV.rows.length)} rows. SKU column “${INV.h[INV.sku]}”, shelf column “${INV.h[INV.sh]}”, stock column “${INV.h[INV.av]}”.`,true)}
+  catch(err){msg('Inventory was read but could not be saved: '+((err&&err.message)||err))}};
 $('idl').onclick=()=>saveFile(`inventory-updated_${stamp()}.csv`,toCsv([INV.h,...INV.rows]));
 $('iel').onclick=()=>saveXlsx(`inventory-remove-entries_${stamp()}.xlsx`,minusRows(UP),[50,10,8,16,14,14,22]);
 $('irm').onclick=()=>{const b=$('irm');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to remove';setTimeout(()=>{b.dataset.c='';b.textContent='Remove inventory'},3000);return}
@@ -251,14 +265,16 @@ $('up').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs
   if(!INV){msg('Upload the inventory CSV first — stock is deducted from it.');return}
   const fresh=[];
   for(const f of fs){try{const rows=await fileRows(f);const u=process(f,rows);derive(u);UP.unshift(u);if(u.plan.length)fresh.push(u);
-      msg(!u.plan.length?`${f.name}: no SKU of this file was found in the inventory (${u.errs.length} errors) — check that the right inventory file is loaded and the SKU names match.`:u.mode==='scan'?`${f.name}: picking plan ready (${fmt(u.planQ)} pcs) — stock is minus when each pc is scanned`:`${f.name}: ${fmt(u.picked)} of ${fmt(u.asked)} pcs deducted`+(u.errs.length?` · ${u.errs.length} errors`:''),!u.errs.length)}
-    catch(err){msg('Could not read '+f.name)}}
+      msg(!u.plan.length?`${f.name}: nothing could be planned (${u.errs.length} errors). ${errWhy(u)}`:u.mode==='scan'?`${f.name}: picking plan ready (${fmt(u.planQ)} pcs) — stock is minus when each pc is scanned`:`${f.name}: ${fmt(u.picked)} of ${fmt(u.asked)} pcs deducted`+(u.errs.length?` · ${u.errs.length} errors`:''),!u.errs.length);if(u.plan.length&&u.errs.length)msg($('msg').textContent+` — ${u.errs.length} line${u.errs.length>1?'s':''} with a problem: ${errWhy(u)}`,false)}
+    catch(err){msg('Could not read '+f.name+' — '+((err&&err.message)||err))}}
   save();drawInv();draw();drawNames();
   PQ=PQ.concat(fresh);if(!$('pd').classList.contains('on'))nextPick()};
+function errWhy(u){const g={};u.errs.forEach(e=>{(g[e.why]=g[e.why]||[]).push(e.sku)});
+  return Object.keys(g).map(w=>`${g[w].length} × ${w} (e.g. “${String(g[w][0]).slice(0,45)}”)`).join('; ')+(g['SKU not found in inventory']&&INV?`. The inventory’s SKU column is “${INV.h[INV.sku]}” and looks like “${String((INV.rows[0]||[])[INV.sku]||'').slice(0,45)}” — the names in your list must be written exactly like that.`:'')}
 /* ---------- "who will pick this list?" - asked for every new list; several pickers = the bins are split between them ---------- */
 let PQ=[],PU=null,PSEL=[],PRNG={};
 function nextPick(keep){PU=PQ.shift()||null;if(!PU){$('pd').classList.remove('on');return}
-  if(!Object.keys(USERS).length){PU=null;PQ=[];msg('No staff accounts found — create them in the admin panel first.');return}
+  if(!Object.keys(USERS).length){PU=null;PQ=[];if(keep===true)msg('No staff accounts found — create them in the admin panel first.');return}
   PSEL=[];PRNG={};if(keep===true)(PU.asg||[]).forEach(a=>{if(USERS[a.uid]&&!PSEL.includes(a.uid)){PSEL.push(a.uid);PRNG[a.uid]={from:a.from,to:a.to}}});if(PSEL.length>1&&PSEL.some(id=>PRNG[id].from===''))autoSplit();$('pdm').textContent='';$('pd').classList.add('on');drawPickDlg()}
 function binStats(u){const B={};u.plan.forEach(p=>{const n=binNum(p.bin);if(isNaN(n))return;const b=B[n]||(B[n]={n,q:0,k:0});b.q+=p.q;b.k++});return Object.values(B).sort((a,b)=>a.n-b.n)}
 /* cut the bins (in walking order) into one run per picker with about the same number of pieces */
