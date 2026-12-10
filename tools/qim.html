@@ -3,25 +3,38 @@
 <title>Quick Inventory Manager</title>
 <style>
 /* Quick Inventory Manager — runs inside Aestmo Nexus (tools/qim.html is the source; tools/embed_qim.py puts it into index.html) */
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f8,#0d0f14);--card:light-dark(#fff,#171a22);--ink:light-dark(#1b1f2a,#e9ecf3);--mut:light-dark(#6b7285,#9aa1b3);--line:light-dark(#e6e8ef,#272b37);--or:#ff5f1f;--orl:light-dark(#ffe7dc,#3a2016);--ok:#2fc46a;--bad:light-dark(#d12d24,#ff6b63);--warn:light-dark(#b26b00,#ffc04d)}
+/* colours = the Aestmo Nexus theme (--or / --orl are the brand blue and its soft tint) */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f9,#0a0e16);--card:light-dark(#fff,#121826);--ink:light-dark(#0e1524,#e9eef8);--mut:light-dark(#667085,#8b97ad);--line:light-dark(#e4e8f0,#212b3d);--or:light-dark(#2a6fb8,#4a90e2);--orl:light-dark(#e9f1fb,#132339);--ok:light-dark(#12805c,#2fc46a);--bad:light-dark(#c62f2f,#ff6b63);--warn:light-dark(#b7791f,#ffc04d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Segoe UI,Roboto,sans-serif;overflow-x:clip}
-.band{padding:clamp(12px,2vw,22px) max(2vw,12px)}.wrap{max-width:1500px;margin:0 auto}
-button,.btn{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+body{margin:0;background:transparent;color:var(--ink);font:15px/1.5 Inter,system-ui,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+.band{padding:10px 2px}.wrap{max-width:1500px;margin:0 auto}
+button,.btn{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,.fl:focus-within{outline:3px solid var(--or);outline-offset:2px}
 .add{background:var(--orl);color:var(--or);border-color:transparent}.pri{background:var(--or);color:#fff;border-color:var(--or)}
 .fl{position:relative;overflow:hidden;display:inline-flex;border-radius:6px}.fl input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start}.top h1{margin:0;font-size:clamp(20px,2.4vw,26px);font-weight:600;line-height:1.15}.crumb{font-size:13px;color:var(--mut);margin-top:4px}.crumb b{color:var(--ink);font-weight:500}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px}.inv{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px}.inv h2{margin:0;font-size:17px}.meta{font-size:14px;color:var(--mut)}.acts{display:flex;flex-wrap:wrap;gap:8px}.msg{font-size:14px;margin:8px 2px 0;color:var(--bad)}.msg.ok{color:var(--ok)}
-.tw{overflow-x:auto;padding:0}table{width:100%;border-collapse:collapse;min-width:820px}th{background:var(--or);color:#fff;text-align:left;font-size:12px;font-weight:700;letter-spacing:.02em;padding:13px 14px;white-space:nowrap}td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}tr:last-child td{border-bottom:0}.fn{color:var(--or);font-weight:500;background:none;border:0;padding:0;min-height:0}.st{display:inline-block;background:var(--ok);color:#fff;font-weight:600;font-size:15px;padding:2px 8px;border-radius:3px;white-space:nowrap}.st.e{background:var(--ok)}.st.r{background:var(--mut)}.lk{display:block;margin-top:4px;color:var(--or);background:none;border:0;padding:0;min-height:0;font-size:13px;font-weight:500}.cv{background:light-dark(#eef0f4,#232733);border:0;color:var(--mut);font-weight:500}.bdg{display:inline-block;background:var(--ok);color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;margin-left:8px;white-space:nowrap}.bdg.r{background:var(--mut)}.sm{font-size:13px;color:var(--mut)}.dots{position:relative}.dots>button{border:0;background:none;color:var(--or);font-size:20px;min-height:36px;padding:0 10px}.menu{position:absolute;right:0;top:100%;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgb(0 0 0/.15);min-width:200px;display:none}.menu.on{display:block}.menu button{width:100%;border:0;border-radius:0;justify-content:flex-start;background:none}.menu button:hover{background:var(--orl)}.empty{padding:32px 16px;text-align:center;color:var(--mut)}
-.mp{margin-top:16px;padding:16px;display:none}.mp.on{display:block}.mp h2{margin:0 0 4px;font-size:18px}.mp textarea{width:100%;min-height:200px;font:14px/1.5 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);white-space:pre;overflow-x:auto;margin:8px 0}.mt{min-width:0}.mt th{background:var(--orl);color:var(--ink)}.vd{font-weight:700;font-size:20px;margin:12px 0 6px}.vd.ok{color:var(--ok)}.vd.bad{color:var(--bad)}.tg{font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;white-space:nowrap;background:var(--orl);color:var(--bad)}td.n,th.n{text-align:right;white-space:nowrap}
-.ck{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.ck input[type=search]{flex:1 1 220px;min-height:40px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.prog{font-weight:700}.prog.ok{color:var(--ok)}.tl{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:6px}.tl table{min-width:0}.tl th{background:var(--orl);color:var(--ink);position:sticky;top:0}.tl tr.on td{background:color-mix(in srgb,var(--ok) 12%,transparent)}.tl tr.on td.sk{text-decoration:line-through;color:var(--mut)}.tl td{cursor:pointer;padding:8px 12px}.tl input{width:22px;height:22px;accent-color:var(--ok);cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}.inv{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px}.inv h2{margin:0;font-size:17px}.meta{font-size:14px;color:var(--mut)}.acts{display:flex;flex-wrap:wrap;gap:8px}.msg{font-size:14px;margin:8px 2px 0;color:var(--bad)}.msg.ok{color:var(--ok)}
+.tw{overflow-x:auto;padding:0}table{width:100%;border-collapse:collapse;min-width:820px}th{background:transparent;color:var(--mut);text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:12px 14px;white-space:nowrap;border-bottom:1.5px solid var(--line)}td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}tr:last-child td{border-bottom:0}.fn{color:var(--or);font-weight:500;background:none;border:0;padding:0;min-height:0}.st{display:inline-block;background:var(--ok);color:#fff;font-weight:600;font-size:15px;padding:2px 8px;border-radius:3px;white-space:nowrap}.st.e{background:var(--ok)}.st.r{background:var(--mut)}.lk{display:block;margin-top:4px;color:var(--or);background:none;border:0;padding:0;min-height:0;font-size:13px;font-weight:500}.cv{background:light-dark(#eef0f4,#232733);border:0;color:var(--mut);font-weight:500}.bdg{display:inline-block;background:var(--ok);color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;margin-left:8px;white-space:nowrap}.bdg.r{background:var(--mut)}.sm{font-size:13px;color:var(--mut)}.dots{position:relative}.dots>button{border:0;background:none;color:var(--or);font-size:20px;min-height:36px;padding:0 10px}.menu{position:absolute;right:0;top:100%;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgb(0 0 0/.15);min-width:200px;display:none}.menu.on{display:block}.menu button{width:100%;border:0;border-radius:0;justify-content:flex-start;background:none}.menu button:hover{background:var(--orl)}.empty{padding:32px 16px;text-align:center;color:var(--mut)}
+.mp{margin-top:16px;padding:16px;display:none}.mp.on{display:block}.mp h2{margin:0 0 4px;font-size:18px}.mp textarea{width:100%;min-height:200px;font:14px/1.5 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);white-space:pre;overflow-x:auto;margin:8px 0}.mt{min-width:0}.mt th{background:var(--orl);color:var(--ink);border-bottom:0}.vd{font-weight:700;font-size:20px;margin:12px 0 6px}.vd.ok{color:var(--ok)}.vd.bad{color:var(--bad)}.tg{font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;white-space:nowrap;background:var(--orl);color:var(--bad)}td.n,th.n{text-align:right;white-space:nowrap}
+.ck{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.ck input[type=search]{flex:1 1 220px;min-height:40px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.prog{font-weight:700}.prog.ok{color:var(--ok)}.tl{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:6px}.tl table{min-width:0}.tl th{background:var(--orl);color:var(--ink);position:sticky;top:0;border-bottom:0}.tl tr.on td{background:color-mix(in srgb,var(--ok) 12%,transparent)}.tl tr.on td.sk{text-decoration:line-through;color:var(--mut)}.tl td{cursor:pointer;padding:8px 12px}.tl input{width:22px;height:22px;accent-color:var(--ok);cursor:pointer}
+.shelf{border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:linear-gradient(90deg,var(--orl),color-mix(in srgb,var(--orl) 35%,var(--card)))}
+.shelf .lab{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--mut)}
+.shelf .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.shelf b{font-size:clamp(20px,2.6vw,28px);font-weight:800;line-height:1.2}
+.shelf .bar{flex:1 1 160px;height:8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}.shelf .bar i{display:block;height:100%;width:0;background:var(--or);transition:width .25s}
+.scanrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.scanrow #scan{flex:1 1 280px;min-height:52px;font-size:18px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.scanrow #scan:focus{outline:0;border-color:var(--or);box-shadow:0 0 0 4px color-mix(in srgb,var(--or) 22%,transparent)}
+.scanrow button,.scanrow .btn{min-height:44px}
+.pps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px;font-size:13.5px}
+.pps .chip{min-height:32px;min-width:38px;padding:0 10px;border-radius:99px;justify-content:center}.pps .chip.on{background:var(--or);color:#fff;border-color:var(--or)}
+.pps #sq{width:76px;min-height:34px;font-size:15px;font-weight:700;text-align:center;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
+.camw{display:none;margin-top:10px;position:relative;max-width:520px}.camw video{width:100%;border-radius:12px;background:#000;display:block}.camw button{position:absolute;right:8px;top:8px}
 .sync{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--orl);color:var(--or)}.sync.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
 </style></head><body>
 <header class="band" style="padding-bottom:6px"><div class="wrap top">
-<div><h1>Quick Inventory Manager Upload Files</h1><div class="crumb">Inventory › <b>Quick Inventory Manager</b> &nbsp;<span class="sync" id="sync">Loading…</span></div></div>
+<div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span></div></div>
 <div class="acts"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)"> Minus only on scan</label><input id="pby" list="pbl" placeholder="Picked By (name)" style="min-height:40px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:180px"><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
 </div></header>
 
@@ -34,9 +47,14 @@ button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,.fl:focus-wi
 <section class="band" style="padding-top:8px"><div class="wrap">
 <div class="card tw"><table><thead><tr><th>FILE</th><th>PICKED BY</th><th>UPLOAD DATE &amp; TIME</th><th>STATUS</th><th>PICKING PLAN</th><th>QTY MATCH</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
 <div class="card mp" id="mp"><h2 id="mh">Match qty</h2><div class="sm">One box for everything: scan a bin, then its SKUs. Typing in it filters the list. Tap a row to tick or untick it.</div>
-<div id="scw" style="display:none;margin-top:10px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="scan" autocomplete="off" placeholder="Scan bin / SKU — or type to search" style="flex:1 1 280px;min-height:52px;font-size:18px;padding:0 14px;border:2px solid var(--or);border-radius:8px;background:var(--bg);color:var(--ink)"><span id="sqo"><label style="display:flex;gap:6px;align-items:center;font-weight:600">Qty <input id="sq" type="number" min="1" value="1" inputmode="numeric" style="width:80px;min-height:52px;font-size:20px;text-align:center;border:2px solid var(--or);border-radius:8px;background:var(--bg);color:var(--ink)"></label><label style="display:flex;gap:5px;align-items:center;font-size:14px"><input type="checkbox" id="skeep" style="width:18px;height:18px"> Keep qty</label><label style="display:flex;gap:5px;align-items:center;font-size:14px"><input type="checkbox" id="sfull" style="width:18px;height:18px"> Full qty on scan</label></span><button id="sund">Undo last scan</button><button class="pri" id="smx">⬇ Minus Excel</button><button id="sfin">✔ Finish &amp; check missing</button></div></div>
+<div id="scw" style="display:none;margin-top:10px">
+<div class="shelf"><div class="lab">CURRENT BIN</div><div class="row"><b id="cbin">— scan a bin code —</b><div class="bar"><i id="cbar"></i></div><button id="binx" style="display:none">Change bin</button></div></div>
+<div class="scanrow"><input id="scan" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Click here, then scan — Enter is sent by the scanner"><button class="pri" id="sadd">Add</button><button id="scam">📷 Camera</button><label class="fl"><span class="btn">📷 Scan photo</span><input type="file" id="sphoto" accept="image/*" capture="environment"></label><button id="sund">↩ Undo last</button></div>
+<div class="camw" id="camw"><video id="camv" playsinline muted></video><button id="camx">✕ Close camera</button></div>
+<div class="pps" id="sqo"><span><b>Pieces per scan</b> <span class="sm">(optional)</span></span><span id="chips"></span><span>Custom</span><input id="sq" type="number" min="1" value="1" inputmode="numeric"><span class="sm" id="sqh">Each scan counts 1 piece.</span><input type="checkbox" id="skeep" checked hidden><label style="display:flex;gap:5px;align-items:center;margin-left:auto"><input type="checkbox" id="sfull" style="width:18px;height:18px;accent-color:var(--or)"> Full qty on scan</label></div>
+<div class="acts" style="margin-top:10px"><button class="pri" id="smx">⬇ Minus Excel</button><button id="sfin">✔ Finish &amp; check missing</button></div></div>
 <div class="ck"><span class="prog" id="tp">0 / 0 ticked</span><input type="hidden" id="ts"><button id="tall">Tick all</button><button id="tnone">Untick all</button><label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="thide" style="width:18px;height:18px"> Hide ticked</label></div>
-<div id="miss" style="display:none;margin:0 0 10px;padding:12px 14px;border-radius:8px;border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)"></div><div id="binb" style="display:none;margin:0 0 8px;padding:10px 14px;border-radius:8px;background:var(--orl);font-weight:700;font-size:18px;align-items:center;gap:12px;flex-wrap:wrap"></div><div id="sfb" style="font-weight:700;font-size:18px;margin:0 0 8px;min-height:27px"></div>
+<div id="miss" style="display:none;margin:0 0 10px;padding:12px 14px;border-radius:8px;border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)"></div><div id="sfb" style="font-weight:700;font-size:18px;margin:0 0 8px;min-height:27px"></div>
 <div class="tl"><table><thead><tr><th style="width:44px">✓</th><th class="n">Bin</th><th>Master SKU</th><th class="n">Qty</th><th class="n" id="sch">Scanned</th><th>Picked By</th></tr></thead><tbody id="tbl"></tbody></table></div>
 <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center">Or paste / upload packed list to match</summary>
 <textarea id="mt" spellcheck="false" placeholder="SKU [Tab] Qty — one per line"></textarea>
@@ -54,7 +72,7 @@ const fmt=n=>(+n||0).toLocaleString('en-IN');
 const isNum=s=>/^-?\d+(\.\d+)?$/.test(String(s).trim());
 const msg=(t,ok)=>{$('msg').textContent=t||'';$('msg').className='msg'+(ok?' ok':'')};
 const HOST=(()=>{try{return window.parent&&window.parent!==window&&window.parent.claude?window.parent:window}catch(e){return window}})();   // the Nexus page this screen sits in
-try{const th=HOST.document.documentElement.getAttribute('data-theme');if(th==='dark'||th==='light')document.documentElement.setAttribute('data-theme',th)}catch(e){}
+try{const hd=HOST.document.documentElement,th=()=>{const t=hd.getAttribute('data-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme')};th();if(HOST!==window)new MutationObserver(th).observe(hd,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
 function csvParse(t){const out=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
     if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
@@ -205,7 +223,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.dots'))document.que
 
 /* ---------- qty match ---------- */
 let MU=null,MROWS=[];
-function openMatch(u){MU=u;lastScan=[];BIN=null;$('miss').style.display='none';$('mx').dataset.c='';$('mx').textContent='Close';$('ts').value='';setTimeout(()=>{drawBin();const nb=nextBin();if(nb)fb('Start: go to Bin '+nb+' and scan it',true)},50);const sc=u.mode==='scan'&&!u.rev;$('scw').style.display='block';$('sqo').style.display=sc?'contents':'none';$('smx').style.display=sc?'':'none';$('sund').style.display=sc?'':'none';$('sfb').textContent='';setTimeout(()=>$('scan').focus(),300);$('mp').classList.add('on');$('mh').textContent='Match qty — '+u.file;$('mt').value=u.match?u.match.txt:'';$('mr').innerHTML='';$('mcp').disabled=true;drawTicks();if(u.match)doMatch();$('mp').scrollIntoView({behavior:'smooth',block:'start'})}
+function openMatch(u){MU=u;lastScan=[];BIN=null;$('miss').style.display='none';$('mx').dataset.c='';$('mx').textContent='Close';$('ts').value='';setTimeout(()=>{drawBin();const nb=nextBin();if(nb)fb('Start: go to Bin '+nb+' and scan it',true)},50);const sc=u.mode==='scan'&&!u.rev;$('scw').style.display='block';$('sqo').style.display=sc?'flex':'none';$('smx').style.display=sc?'':'none';$('sund').style.display=sc?'':'none';$('sfb').textContent='';setTimeout(()=>$('scan').focus(),300);$('mp').classList.add('on');$('mh').textContent='Match qty — '+u.file;$('mt').value=u.match?u.match.txt:'';$('mr').innerHTML='';$('mcp').disabled=true;drawTicks();if(u.match)doMatch();$('mp').scrollIntoView({behavior:'smooth',block:'start'})}
 function doMatch(){if(!MU)return;const rows=$('mt').value.split(/\r?\n/).map(l=>l.split(l.includes('\t')?'\t':/\s{2,}|,/).map(c=>c.trim())).filter(r=>r.some(c=>c));
   const fixed=rows.map(r=>r.length>1?r:(()=>{const m=r[0].match(/^(.*?)\s+(\d+)\s*(qty\s*match)?$/i);return m?[m[1],m[2]]:r})());
   const B=readList(fixed).m,A=new Map();for(const p of MU.plan){const k=key(p.sku),e=A.get(k)||{name:p.sku,q:0,bins:[]};e.q+=p.q;if(!e.bins.includes(p.bin))e.bins.push(p.bin);A.set(k,e)}
@@ -237,10 +255,11 @@ const binOf=v=>{const m=String(v).trim().match(/^(?:bin\s*[-:]?\s*|b)?(\d{1,5})$
 const isPlanBin=v=>{const b=binOf(v);return !!(b&&MU&&MU.plan.some(p=>String(p.bin).trim()===b))};
 const rowDone=(u,i)=>u.mode==='scan'&&!u.rev?u.plan[i].s>=u.plan[i].q:!!(u.ticks&&u.ticks[i]);
 function nextBin(){if(!MU)return null;const b=MU.plan.map((p,i)=>i).filter(i=>!rowDone(MU,i)).map(i=>String(MU.plan[i].bin).trim());return b.sort((x,y)=>(+x||0)-(+y||0))[0]||null}
-function drawBin(){const el=$('binb');if(!BIN||!MU){el.style.display='none';return}
+function drawBin(){const c=$('cbin'),bar=$('cbar'),x=$('binx');
+  if(!BIN||!MU){c.textContent='— scan a bin code —';bar.style.width='0';x.style.display='none';return}
   const rows=MU.plan.map((p,i)=>i).filter(i=>String(MU.plan[i].bin).trim()===BIN),left=rows.filter(i=>!rowDone(MU,i)).length;
-  el.style.display='flex';el.innerHTML=`<span>📦 Bin ${esc(BIN)} · ${rows.length-left}/${rows.length} SKUs done — scan SKUs</span><button id="binx" style="min-height:34px">Change bin</button>`;
-  $('binx').onclick=()=>{const ob=BIN;BIN=null;$('ts').value='';drawBin();drawTicks();fb('Scan the next bin',true);warnBin(ob);$('scan').focus()}}
+  c.textContent=`Bin ${BIN} · ${rows.length-left}/${rows.length} SKUs done`;bar.style.width=(rows.length?(rows.length-left)*100/rows.length:0)+'%';x.style.display=''}
+$('binx').onclick=()=>{const ob=BIN;BIN=null;$('ts').value='';drawBin();drawTicks();fb('Scan the next bin',true);warnBin(ob);$('scan').focus()};
 function setBin(b){const ob=BIN&&BIN!==b?BIN:null;BIN=b;$('ts').value=b;drawTicks();drawBin();
   const n=MU.plan.filter((p,i)=>String(p.bin).trim()===b&&!rowDone(MU,i)).length;
   fb(n?`Bin ${b} opened — ${n} SKU${n>1?'s':''} to scan`:`Bin ${b} is already complete`,!!n);if(ob&&pend(MU,ob).length)setTimeout(()=>warnBin(ob),900)}
@@ -273,7 +292,7 @@ $('thide').onchange=drawTicks;
 $('tall').onclick=()=>{if(!MU)return;MU.ticks=MU.plan.map(()=>true);save();drawTicks();draw()};
 $('tnone').onclick=()=>{if(!MU)return;MU.ticks=MU.plan.map(()=>false);save();drawTicks();draw()};
 $('mgo').onclick=doMatch;
-$('mx').onclick=()=>{if(MU&&pend(MU).length&&$('mx').dataset.c!=='1'){showMissing('Not finished');$('mx').dataset.c='1';$('mx').textContent='Close anyway';return}$('mx').dataset.c='';$('mx').textContent='Close';$('miss').style.display='none';$('mp').classList.remove('on');MU=null};
+$('mx').onclick=()=>{if(MU&&pend(MU).length&&$('mx').dataset.c!=='1'){showMissing('Not finished');$('mx').dataset.c='1';$('mx').textContent='Close anyway';return}$('mx').dataset.c='';$('mx').textContent='Close';$('miss').style.display='none';$('mp').classList.remove('on');MU=null;camStop()};
 $('mu').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{$('mt').value=(await fileRows(f)).map(r=>r.join('\t')).join('\n');doMatch()}catch(err){msg('Could not read '+f.name)}};
 $('mcp').onclick=async()=>{try{await navigator.clipboard.writeText('Master SKU\tStatus\tBin\tPlan\tPacked\n'+MROWS.map(r=>[r.name,r.t,r.bin,r.qa,r.qb].join('\t')).join('\n'));$('mcp').textContent='Copied ✓'}catch(err){$('mcp').textContent='Copy blocked'}setTimeout(()=>$('mcp').textContent='Copy mismatches',1500)};
 
@@ -301,7 +320,7 @@ function scanOne(code){const u=MU;if(!u||u.mode!=='scan'||u.rev)return;
   if(n>left){fb(`✗ Only ${left} pcs left for ${u.plan[idx[0]].sku} — you entered ${n}`,false);return}
   const step=[];let need=n,last=idx[0];
   for(const j of idx){const can=u.plan[j].q-u.plan[j].s;if(!can||!need)continue;const t=Math.min(can,need);take(u,j,t);step.push([j,t]);need-=t;last=j}
-  lastScan.push(step);if(!$('skeep').checked)$('sq').value=1;
+  lastScan.push(step);if(!$('skeep').checked)$('sq').value=1;drawChips();
   save();drawInv();drawTicks();draw();
   const p=u.plan[last],done=idx.reduce((a,i)=>a+u.plan[i].s,0),tot=idx.reduce((a,i)=>a+u.plan[i].q,0);
   fb(`✓ ${p.sku} · Bin ${p.bin} · +${n} · ${done}/${tot}`+(u.picked>=u.planQ?' — all scanned! Minus Excel ready':''),true);if(u.picked>=u.planQ)setTimeout(()=>minusXlsx(u),400)}
@@ -319,6 +338,32 @@ const enter=el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubble
 let at1=null,at2=null;
 $('scan').addEventListener('input',()=>{clearTimeout(at2);const v=$('scan').value.trim();$('ts').value=v||BIN||'';drawTicks();if(!v)return;if(isPlanSku(v)||isPlanBin(v))at2=setTimeout(()=>{if($('scan').value.trim())enter($('scan'))},isPlanSku(v)?60:180)});
 
+/* ---------- pieces per scan (same chips as the HHT screen) ---------- */
+function drawChips(){const v=Math.max(1,parseInt($('sq').value)||1);$('chips').innerHTML=[1,5,10,12,24,50].map(n=>`<button type="button" class="chip${n===v?' on':''}" data-n="${n}">${n}</button>`).join(' ');$('sqh').textContent=`Each scan counts ${v} piece${v>1?'s':''}.`}
+$('chips').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;$('sq').value=b.dataset.n;drawChips();$('scan').focus()};
+$('sq').addEventListener('input',drawChips);drawChips();
+$('sadd').onclick=()=>{enter($('scan'));$('scan').focus()};
+/* ---------- camera + photo scan (phones and tablets; uses the same readers as Nexus) ---------- */
+let camS=null,camT=0,camDet=null,camBusy=false,camLast='',camLastT=0;const camCv=document.createElement('canvas');
+async function decode(src,w,h){
+  if(camDet===null){try{camDet='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code','code_128','ean_13','code_39']}):false}catch(e){camDet=false}}
+  if(camDet){try{const r=await camDet.detect(src);if(r&&r[0]&&r[0].rawValue)return r[0].rawValue}catch(e){}}
+  let jq=null;try{jq=HOST.jsQR||window.jsQR}catch(e){} if(!jq)return null;
+  camCv.width=w;camCv.height=h;const x=camCv.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);const d=x.getImageData(0,0,w,h);
+  const r=jq(d.data,w,h,{inversionAttempts:'attemptBoth'});return r&&r.data?r.data:null}
+async function camTick(){const v=$('camv');if(camBusy||!camS||v.readyState<2||!v.videoWidth)return;camBusy=true;
+  let t=null;try{const w=Math.min(720,v.videoWidth);t=await decode(v,w,Math.round(v.videoHeight*w/v.videoWidth))}catch(e){} camBusy=false;
+  const now=Date.now();if(!t){if(now-camLastT>1500)camLast='';return}
+  t=String(t).trim();if(t===camLast){camLastT=now;return}   // the same label counts once until it has been out of view for 1.5 s
+  camLast=t;camLastT=now;scanCode(t)}
+async function camStart(){if(camS){camStop();return}
+  try{camS=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e){camS=null;fb('Camera is not available or not allowed on this device',false);return}
+  $('camw').style.display='block';const v=$('camv');v.srcObject=camS;try{await v.play()}catch(e){} camLast='';camT=setInterval(camTick,160);$('scam').textContent='📷 Stop camera'}
+function camStop(){clearInterval(camT);camT=0;if(camS){try{camS.getTracks().forEach(t=>t.stop())}catch(e){}}camS=null;$('camw').style.display='none';$('scam').textContent='📷 Camera'}
+$('scam').onclick=camStart;$('camx').onclick=camStop;
+$('sphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!MU)return;
+  try{const bm=await createImageBitmap(f);let t=null;for(const mx of [1400,900,600]){const k=Math.min(1,mx/Math.max(bm.width,bm.height));t=await decode(bm,Math.round(bm.width*k),Math.round(bm.height*k));if(t)break}
+    if(t)scanCode(String(t).trim());else fb('No code found in the photo — hold the label flat and closer',false)}catch(err){fb('Could not read this photo',false)}};
 /* ---------- minus excel (Inventory Entries REMOVE) ---------- */
 function minusRows(list){const m=new Map();for(const u of list)if(!u.rev)for(const p of u.plan){const d=u.mode==='scan'?p.s:p.q;if(!d)continue;const k=key(p.sku)+'|'+p.bin;const x=m.get(k)||{sku:p.sku,bin:p.bin,q:0,by:p.by||u.by};x.q+=d;m.set(k,x)}
   return [['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)'],...[...m.values()].sort((a,b)=>(+a.bin||0)-(+b.bin||0)).map(e=>[e.sku,e.q,isNum(e.bin)?+e.bin:e.bin,'REMOVE','GOOD','','Picked by '+e.by])]}
