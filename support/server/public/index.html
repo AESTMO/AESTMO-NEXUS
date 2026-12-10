@@ -339,7 +339,12 @@ async function staffLogout(){
 async function boot(){
   if (!token) return show('login');
   try { const s = await api('/api/status'); me = s.staff; labels = s.labels || []; applyStatus(s); }
-  catch { return; }
+  catch (e) {
+    if (!token) return;                       // 401 -> login screen already shown
+    show('connect'); $('cMsg').textContent = 'The support server is restarting. Reconnecting automatically…';
+    $('qrBox').innerHTML = '<div class="spin" style="width:34px;height:34px;border-width:3px"></div>';
+    setTimeout(boot, 3000); return;
+  }
   $('staffName').textContent = me.name; $('meAv').textContent = initials(me.name);
   $('waLogoutBtn').classList.toggle('hidden', !me.admin);
   $('aiSetBtn').classList.toggle('hidden', !me.admin);
@@ -379,7 +384,8 @@ function connectSocket(){
   socket.on('quickReplies', q => quickReplies = q);
   socket.on('signature', () => loadSignature());
   socket.on('connect_error', e => { if (/Login/.test(e.message)) { localStorage.removeItem('as_token'); show('login'); } });
-  socket.on('connect', () => { if (status.state==='ready') loadChats(); });
+  socket.on('connect', () => { $('waTxt') && status.state==='ready' && ($('waTxt').textContent = $('waTxt').textContent.replace('Reconnecting… ','')); if (status.state==='ready') loadChats(); });
+  socket.on('disconnect', () => { $('waPill').classList.remove('ok'); $('waTxt').textContent = 'Reconnecting… '; });
 }
 
 // ---------- chats ----------
@@ -701,7 +707,10 @@ function showUpdateBanner(){
 async function updateApp(){
   closeMenu();
   if (!confirm('Download the newest Aestmo Brand Support version and restart the server?\n\nChats will pause for about 1 minute. Nobody loses what they are typing, and WhatsApp stays logged in.')) return;
-  try { await api('/api/admin/update', { method:'POST' }); toast('Updating… the app will be back in about a minute'); } catch(e){ toast(e.message); }
+  $('updBtn').disabled = true;
+  try { const r = await api('/api/admin/update', { method:'POST' }); toast(r.already ? 'Already on the newest version — nothing to update' : 'Updating… the app will be back in about a minute'); }
+  catch(e){ toast(e.message); }
+  setTimeout(() => $('updBtn').disabled = false, 60000);
 }
 
 // ---------- staff accounts ----------

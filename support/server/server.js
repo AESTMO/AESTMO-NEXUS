@@ -212,10 +212,18 @@ function emitStatus() {
   io && io.emit('status', { version: APP_VERSION, state: waState, qr: waQr, me: waMe, demo: DEMO });
 }
 
+// After a restart, Chrome can leave a lock behind ("profile in use") - clear it and any orphan Chrome first.
+function cleanupChromeLocks() {
+  const prof = path.join(DATA_DIR, 'wa-session', 'session');
+  if (process.platform !== 'win32') { try { require('child_process').execSync(`pkill -f "${prof}" || true`, { timeout: 5000 }); } catch {} }
+  for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) { try { fs.rmSync(path.join(prof, f), { force: true }); } catch {} }
+}
+
 async function startWhatsApp() {
   if (DEMO) { wa = require('./demo')(); hookEvents(wa); waState = 'ready'; waMe = { name: 'Aestmo (Demo)', number: '919999999999' }; emitStatus(); return; }
 
   const { Client, LocalAuth } = require('whatsapp-web.js');
+  cleanupChromeLocks();
   const client = new Client({
     authTimeoutMs: 180000,
     qrMaxRetries: 0,
@@ -301,8 +309,10 @@ async function gceAuth() {
   return gceToken.value;
 }
 
+let goodModel = null;   // remember the model that worked, try it first next time
 async function callGemini(body) {
-  const models = (config.ai && config.ai.models) || ['gemini-2.5-flash'];
+  let models = (config.ai && config.ai.models) || ['gemini-2.5-flash'];
+  if (goodModel) models = [goodModel, ...models.filter(m => m !== goodModel)];
   let lastErr = 'AI not available';
   for (const model of models) {
     const b = JSON.parse(JSON.stringify(body));
@@ -327,7 +337,7 @@ async function callGemini(body) {
         continue;
       }
       const text = (((d.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || '').join('') || '';
-      if (text) return text;
+      if (text) { goodModel = model; return text; }
       lastErr = 'Empty AI answer';
     } catch (e) { lastErr = e.message; }
   }
@@ -640,15 +650,20 @@ app.post('/api/quick-replies', (req, res) => {
   res.json(quickReplies);
 });
 
+let updating = false;
 // Admin: download the newest version from GitHub and restart (WhatsApp stays logged in)
 app.post('/api/admin/update', async (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin can update' });
   if (process.platform === 'win32') return res.status(400).json({ error: 'Update from GitHub works on the cloud server only' });
   const { execSync } = require('child_process');
+  if (updating) return res.status(409).json({ error: 'An update is already running - please wait a minute' });
+  updating = true;
   try {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'as-upd-'));
     execSync(`curl -fsSL https://codeload.github.com/AESTMO/AESTMO-NEXUS/tar.gz/refs/heads/main | tar xz -C "${tmp}" --strip-components=3 --wildcards '*/support/server'`, { timeout: 120000 });
     if (!fs.existsSync(path.join(tmp, 'server.js'))) throw new Error('Download incomplete');
+    const same = ['server.js', 'demo.js', 'package.json', 'public/index.html'].every(f => { try { return fs.readFileSync(path.join(tmp, f), 'utf8') === fs.readFileSync(path.join(__dirname, f), 'utf8'); } catch { return false; } });
+    if (same) { execSync(`rm -rf "${tmp}"`); updating = false; return res.json({ ok: true, already: true }); }
     const oldPkg = fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8');
     execSync(`cp -r "${tmp}"/. "${__dirname}"/ && rm -rf "${tmp}"`);
     if (fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8') !== oldPkg) execSync('npm install --omit=dev --no-audit --no-fund', { cwd: __dirname, env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' }, timeout: 300000 });
@@ -656,7 +671,7 @@ app.post('/api/admin/update', async (req, res) => {
     console.log('Updated by', req.staff.name, '- restarting');
     io.emit('serverRestart', {});
     setTimeout(async () => { try { if (wa && wa.pupBrowser) await wa.pupBrowser.close(); } catch {} process.exit(0); }, 1500);
-  } catch (e) { res.status(500).json({ error: 'Update failed: ' + e.message }); }
+  } catch (e) { updating = false; res.status(500).json({ error: 'Update failed: ' + e.message }); }
 });
 
 app.post('/api/wa-logout', async (req, res) => {

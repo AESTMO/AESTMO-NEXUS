@@ -40,6 +40,8 @@ function create() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => { if (!inside(url) && !url.startsWith('file:')) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
+  // server restarting (502/503) -> show the waiting page instead of a blank window
+  win.webContents.on('did-navigate', (e, url, code) => { if (code >= 500 && inside(url)) win.loadFile(path.join(__dirname, 'offline.html')); });
   win.webContents.on('did-fail-load', (e, code, desc, url, main) => { if (main && code !== -3) win.loadFile(path.join(__dirname, 'offline.html')); });
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;

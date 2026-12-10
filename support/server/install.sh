@@ -110,6 +110,11 @@ cat > /etc/caddy/Caddyfile <<EOF
 $DOMAIN {
   encode gzip
   reverse_proxy 127.0.0.1:3000
+  handle_errors {
+    header Content-Type "text/html; charset=utf-8"
+    header Cache-Control "no-store"
+    respond "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=4><title>Aestmo Brand Support</title><body style='margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1730;color:#fff;font:600 16px system-ui,Segoe UI,sans-serif;text-align:center'><div><div style='font-size:13px;letter-spacing:.2em;color:#d4a84b'>AESTMO BRAND SUPPORT</div><h2>Restarting, back in a moment…</h2><p style='opacity:.7'>This page refreshes by itself.</p></div>" 503
+  }
 }
 EOF
 systemctl enable caddy >/dev/null
