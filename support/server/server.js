@@ -120,35 +120,51 @@ async function startWhatsApp() {
   if (DEMO) { wa = require('./demo')(); hookEvents(wa); waState = 'ready'; waMe = { name: 'Aestmo (Demo)', number: '919999999999' }; emitStatus(); return; }
 
   const { Client, LocalAuth } = require('whatsapp-web.js');
-  wa = new Client({
+  const client = new Client({
+    authTimeoutMs: 180000,
+    qrMaxRetries: 0,
     authStrategy: new LocalAuth({ dataPath: path.join(DATA_DIR, 'wa-session') }),
     puppeteer: {
       headless: true,
       executablePath: process.env.CHROME_PATH || undefined,
+      protocolTimeout: 300000,
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
     }
   });
 
-  wa.on('qr', async (qr) => {
+  client.on('qr', async (qr) => {
+    if (waState !== 'qr') console.log('WhatsApp QR code ready - scan it in the app');
     waState = 'qr';
     waQr = await QRCode.toDataURL(qr, { width: 300, margin: 1 });
     emitStatus();
   });
-  wa.on('authenticated', () => { waState = 'connecting'; waQr = null; emitStatus(); });
-  wa.on('auth_failure', (m) => { console.log('Auth failure:', m); waState = 'disconnected'; emitStatus(); });
-  wa.on('ready', () => {
+  client.on('authenticated', () => { console.log('WhatsApp QR scanned, logging in...'); waState = 'connecting'; waQr = null; emitStatus(); });
+  client.on('loading_screen', (p, msg) => console.log('WhatsApp loading', p + '%', msg || ''));
+  client.on('change_state', (st) => console.log('WhatsApp state:', st));
+  client.on('auth_failure', (m) => { console.log('Auth failure:', m); waState = 'disconnected'; emitStatus(); restartWhatsApp(client); });
+  client.on('ready', () => {
     waState = 'ready'; waQr = null;
-    try { waMe = { name: wa.info.pushname, number: wa.info.wid.user }; } catch {}
+    try { waMe = { name: client.info.pushname, number: client.info.wid.user }; } catch {}
     console.log('WhatsApp connected as', waMe && waMe.number);
     emitStatus();
   });
-  wa.on('disconnected', (reason) => {
+  client.on('disconnected', (reason) => {
     console.log('WhatsApp disconnected:', reason);
-    waState = 'disconnected'; waMe = null; emitStatus();
-    setTimeout(() => { wa.initialize().catch(e => console.log(e.message)); }, 5000);
+    waState = 'disconnected'; waMe = null; waQr = null; emitStatus();
+    restartWhatsApp(client);
   });
-  hookEvents(wa);
-  wa.initialize().catch(e => { console.log('Start error:', e.message); waState = 'disconnected'; emitStatus(); });
+  wa = client;
+  hookEvents(client);
+  client.initialize().catch(e => { console.log('Start error:', e.message); waState = 'disconnected'; emitStatus(); restartWhatsApp(client); });
+}
+
+// A WhatsApp client can't be started twice: throw the old one away and make a fresh one.
+let restarting = false;
+async function restartWhatsApp(old) {
+  if (restarting) return; restarting = true;
+  console.log('Restarting WhatsApp in 5 seconds...');
+  try { await old.destroy(); } catch (e) {}
+  setTimeout(() => { restarting = false; waState = 'starting'; emitStatus(); startWhatsApp(); }, 5000);
 }
 
 function hookEvents(client) {
@@ -320,9 +336,10 @@ app.post('/api/quick-replies', (req, res) => {
 
 app.post('/api/wa-logout', async (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin can log out WhatsApp' });
-  try { if (wa) await wa.logout(); } catch {}
+  const old = wa;
+  try { if (old) await old.logout(); } catch {}
   waState = 'disconnected'; waMe = null; emitStatus();
-  if (!DEMO) setTimeout(() => wa.initialize().catch(() => {}), 2000);
+  if (!DEMO) restartWhatsApp(old);
   res.json({ ok: true });
 });
 
@@ -336,6 +353,10 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
   socket.emit('status', { state: waState, qr: waQr, me: waMe, demo: DEMO });
 });
+
+// never die silently: log it, and let the service manager restart us cleanly
+process.on('unhandledRejection', (e) => console.log('Unhandled:', e && e.message ? e.message : e));
+process.on('uncaughtException', (e) => { console.log('Crash:', e && e.stack ? e.stack : e); process.exit(1); });
 
 const PORT = process.env.PORT || config.port || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
