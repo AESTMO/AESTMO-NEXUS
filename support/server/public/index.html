@@ -113,6 +113,17 @@ input,textarea,select{font:inherit;color:inherit}
 .attach-prev{position:absolute;bottom:60px;left:10px;right:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 .attach-prev img{width:60px;height:60px;object-fit:cover;border-radius:6px}
 .attach-prev .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-pop{position:absolute;bottom:60px;left:10px;right:10px;max-height:360px;overflow-y:auto;background:#fff;border:1px solid #c4b5fd;border-radius:12px;box-shadow:0 10px 30px rgba(76,29,149,.15);z-index:6;padding:10px}
+.ai-pop .hd{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#6d28d9;font-weight:600;margin-bottom:8px}
+.ai-pop .hd span{flex:1}
+.ai-pop .sg{border:1px solid #ede9fe;background:#faf5ff;border-radius:10px;padding:9px 11px;margin-bottom:7px;cursor:pointer;white-space:pre-wrap;line-height:1.4}
+.ai-pop .sg:hover{border-color:#8b5cf6;background:#f5f3ff}
+.ai-pop .sg small{display:block;color:#7c3aed;font-size:10.5px;font-weight:600;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em}
+.ai-pop .ld{color:#6b7280;padding:14px 4px;display:flex;gap:8px;align-items:center}
+.spin{width:16px;height:16px;border:2px solid #ddd6fe;border-top-color:#7c3aed;border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.aibtn{border:0;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border-radius:99px;padding:0 12px;height:34px;font-size:13px;font-weight:600;align-self:center;white-space:nowrap}
+.aibtn:disabled{opacity:.6}
 .noconv{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--muted);gap:6px;background:#f8fafc}
 .noconv b{font-size:18px;color:var(--text)}
 
@@ -202,6 +213,7 @@ input,textarea,select{font:inherit;color:inherit}
     <div class="menu hidden" id="menu">
       <div class="info" id="menuInfo"></div>
       <button onclick="openQuickReplies()">⚡ Edit quick replies</button>
+      <button id="aiSetBtn" onclick="openAiSettings()">✨ AI reply settings</button>
       <button onclick="toggleNotif()">🔔 <span id="notifTxt">Turn on desktop alerts</span></button>
       <button id="waLogoutBtn" onclick="waLogout()">📵 Disconnect WhatsApp</button>
       <button onclick="staffLogout()">↩ Sign out</button>
@@ -227,9 +239,11 @@ input,textarea,select{font:inherit;color:inherit}
       <div class="msgs" id="msgs"></div>
       <div class="composer">
         <div class="qr-pop hidden" id="qrPop"></div>
+        <div class="ai-pop hidden" id="aiPop"></div>
         <div class="attach-prev hidden" id="attPrev"></div>
         <button class="iconbtn" title="Quick replies ( / )" onclick="toggleQrPop()">⚡</button>
         <button class="iconbtn" title="Attach photo / file" onclick="document.getElementById('file').click()">📎</button>
+        <button class="aibtn" id="aiBtn" title="AI reads the chat and suggests a reply. Tip: type a few words first (e.g. 'refund tomorrow') and AI writes it nicely.">✨ AI reply</button>
         <input type="file" id="file" class="hidden">
         <textarea id="txt" rows="1" placeholder="Type a reply…  ( / = quick replies )"></textarea>
         <button class="send" id="sendBtn" title="Send">➤</button>
@@ -286,6 +300,7 @@ async function boot(){
   catch { return; }
   $('staffName').textContent = me.name;
   $('waLogoutBtn').classList.toggle('hidden', !me.admin);
+  $('aiSetBtn').classList.toggle('hidden', !me.admin);
   quickReplies = await api('/api/quick-replies').catch(()=>[]);
   connectSocket();
 }
@@ -371,7 +386,7 @@ function updateTitle(){ const n = chats.reduce((a,c)=>a+(c.unreadCount?1:0),0); 
 
 // ---------- conversation ----------
 async function openChat(id){
-  current = id; attachment = null; hideAttach();
+  current = id; attachment = null; hideAttach(); $('aiPop').classList.add('hidden'); aiReq++;
   $('noconv').classList.add('hidden'); $('conv').classList.remove('hidden'); $('main').classList.add('inchat');
   if (window.innerWidth > 1100) $('side').classList.remove('hidden');
   renderHeader(); renderSide(); renderChats();
@@ -549,7 +564,7 @@ function hideAttach(){ $('attPrev').classList.add('hidden'); }
 
 // ---------- menu / quick reply editor ----------
 $('menuBtn').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('hidden'); };
-document.addEventListener('click', e => { if (!e.target.closest('#menu')) closeMenu(); if (!e.target.closest('.composer')) $('qrPop').classList.add('hidden'); });
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) closeMenu(); if (!e.target.closest('.composer')) { $('qrPop').classList.add('hidden'); $('aiPop').classList.add('hidden'); } });
 function closeMenu(){ $('menu').classList.add('hidden'); }
 
 function openQuickReplies(){
@@ -578,6 +593,45 @@ async function waLogout(){
   closeMenu();
   if (!confirm('Disconnect this WhatsApp number from Aestmo Support? You will need to scan the QR code again.')) return;
   try { await api('/api/wa-logout',{method:'POST'}); } catch(e){ toast(e.message); }
+}
+
+// ---------- AI suggested replies ----------
+let aiReq = 0;
+$('aiBtn').onclick = () => aiSuggest();
+async function aiSuggest(){
+  if (!current) return;
+  const chatId = current, my = ++aiReq;
+  const hint = txt.value.trim();
+  const pop = $('aiPop'); $('qrPop').classList.add('hidden');
+  pop.innerHTML = `<div class="ld"><div class="spin"></div>${hint ? 'AI is writing your message nicely…' : 'AI is reading the chat…'}</div>`;
+  pop.classList.remove('hidden'); $('aiBtn').disabled = true;
+  try {
+    const r = await api(`/api/chats/${encodeURIComponent(chatId)}/suggest`, { method:'POST', body:{ hint } });
+    if (my !== aiReq || current !== chatId) return;
+    const labels = ['Best reply','Shorter','Another way'];
+    pop.innerHTML = `<div class="hd"><span>✨ Suggested replies — click one to edit & send</span><button class="iconbtn" onclick="aiSuggest()" title="Try again">↻</button><button class="iconbtn" onclick="$('aiPop').classList.add('hidden')">✕</button></div>` +
+      r.replies.map((t,i)=>`<div class="sg" data-i="${i}"><small>${labels[i]||'Option'}</small>${esc(t)}</div>`).join('');
+    pop.querySelectorAll('.sg').forEach(el => el.onclick = () => { txt.value = r.replies[+el.dataset.i]; pop.classList.add('hidden'); txt.dispatchEvent(new Event('input')); txt.focus(); });
+  } catch(e){ if (my === aiReq) pop.innerHTML = `<div class="hd"><span>AI couldn't suggest a reply</span><button class="iconbtn" onclick="$('aiPop').classList.add('hidden')">✕</button></div><div class="small">${esc(e.message)}</div>`; }
+  finally { if (my === aiReq) $('aiBtn').disabled = false; }
+}
+
+async function openAiSettings(){
+  closeMenu();
+  let s; try { s = await api('/api/ai-settings'); } catch(e){ return toast(e.message); }
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML = `<div class="modal"><header><b>✨ AI reply settings</b><button class="iconbtn" data-x>✕</button></header>
+    <div class="body">
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="aiOn" ${s.enabled?'checked':''}> AI reply button on for all staff</label>
+      <div class="small" style="margin-bottom:6px">Tell the AI about Aestmo: policies, delivery times, return rules, what to say and never say. It uses this plus your quick replies.</div>
+      <textarea id="aiIns" style="width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;padding:10px">${esc(s.instructions)}</textarea>
+    </div>
+    <footer><button class="btn ghost" data-x>Cancel</button><button class="btn" data-save>Save</button></footer></div>`;
+  bg.onclick = async e => {
+    if (e.target===bg || e.target.closest('[data-x]')) return bg.remove();
+    if (e.target.closest('[data-save]')) { try { await api('/api/ai-settings',{method:'POST', body:{ enabled: $('aiOn').checked, instructions: $('aiIns').value }}); toast('AI settings saved'); bg.remove(); } catch(err){ toast(err.message); } }
+  };
+  document.body.appendChild(bg);
 }
 
 boot();

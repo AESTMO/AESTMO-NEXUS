@@ -35,6 +35,12 @@ const config = loadJson('config.json', null) || {
   showGroups: false,
   labels: ['Order status', 'Return', 'Wrong item', 'Damaged', 'Refund', 'Exchange', 'Other']
 };
+if (!config.ai) config.ai = {
+  enabled: true,
+  models: ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'],
+  geminiApiKey: '',
+  instructions: 'We are Aestmo, a brand of high quality mobile phone cases and back covers. We sell on Flipkart, Amazon and Meesho. Orders are usually dispatched within 24 hours. Returns and refunds are raised by the customer from the app they ordered on (My Orders). For a wrong or damaged item, ask for the Order ID, a photo of the product received and a photo of the packet label, then promise to arrange a replacement or refund.'
+};
 saveJson('config.json', config);
 
 const meta = loadJson('chat-meta.json', {});          // chatId -> {status,label,note,assignedTo,updatedBy,updatedAt}
@@ -189,6 +195,110 @@ function requireReady(res) {
   return true;
 }
 
+
+// ---------- AI suggested replies (Gemini) ----------
+// On the Google Cloud server it signs in with the server's own Google account (no key needed).
+// Anywhere else, put a Gemini API key in data/config.json -> ai.geminiApiKey
+let gceToken = null, gceProject = null;
+async function gceAuth() {
+  if (gceToken && gceToken.exp > Date.now() + 60000) return gceToken.value;
+  const h = { 'Metadata-Flavor': 'Google' };
+  const base = 'http://metadata.google.internal/computeMetadata/v1/';
+  const ctl = AbortSignal.timeout(3000);
+  const t = await (await fetch(base + 'instance/service-accounts/default/token', { headers: h, signal: ctl })).json();
+  if (!gceProject) gceProject = await (await fetch(base + 'project/project-id', { headers: h, signal: AbortSignal.timeout(3000) })).text();
+  gceToken = { value: t.access_token, exp: Date.now() + (t.expires_in || 3000) * 1000 };
+  return gceToken.value;
+}
+
+async function callGemini(body) {
+  const models = (config.ai && config.ai.models) || ['gemini-2.5-flash'];
+  let lastErr = 'AI not available';
+  for (const model of models) {
+    const b = JSON.parse(JSON.stringify(body));
+    if (model.startsWith('gemini-2.5-flash')) b.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    let url, headers = { 'Content-Type': 'application/json' };
+    if (config.ai.geminiApiKey) {
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(config.ai.geminiApiKey)}`;
+    } else {
+      let token;
+      try { token = await gceAuth(); } catch (e) { throw new Error('AI needs the Google Cloud server, or a Gemini API key in config.json'); }
+      url = `https://aiplatform.googleapis.com/v1/projects/${gceProject}/locations/global/publishers/google/models/${model}:generateContent`;
+      headers.Authorization = 'Bearer ' + token;
+    }
+    try {
+      const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(b), signal: AbortSignal.timeout(45000) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        lastErr = (d.error && d.error.message) || ('HTTP ' + r.status);
+        console.log('AI', model, 'failed:', lastErr.slice(0, 200));
+        if (r.status === 404 || r.status === 400) continue;   // model not available -> try next
+        if (r.status === 403 && /scope|permission|disabled/i.test(lastErr)) break;
+        continue;
+      }
+      const text = (((d.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || '').join('') || '';
+      if (text) return text;
+      lastErr = 'Empty AI answer';
+    } catch (e) { lastErr = e.message; }
+  }
+  throw new Error(lastErr);
+}
+
+function msgLine(m) {
+  const who = m.fromMe ? 'AESTMO' : 'CUSTOMER';
+  let body = m.body || '';
+  if (m.hasMedia) body = `[${m.type === 'image' ? 'photo' : m.type === 'ptt' || m.type === 'audio' ? 'voice note' : m.type}]` + (body ? ' ' + body : '');
+  if (!body) body = `[${m.type}]`;
+  const t = new Date(m.timestamp * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `${who} (${t}): ${body}`;
+}
+
+async function suggestReplies(chatId, staffHint) {
+  if (DEMO && !config.ai.geminiApiKey) {
+    await new Promise(r => setTimeout(r, 900));
+    return ['Sorry for the trouble! Please share your Order ID and a photo of the cover you received, and we will arrange a replacement right away.', 'Sorry about that! Please send your Order ID and a photo so we can fix it.', 'We are really sorry for the mix-up. Could you share a photo of the packet label too? We will sort this out today.'];
+  }
+  const chat = await wa.getChatById(chatId);
+  const msgs = (await chat.fetchMessages({ limit: 30 })).filter(m => !['e2e_notification', 'notification_template', 'revoked'].includes(m.type));
+  if (!msgs.length) throw new Error('No messages in this chat yet');
+  const m = meta[chatId] || {};
+  const name = chat.name && !/^\+?\d[\d\s]+$/.test(chat.name) ? chat.name : '';
+  const qr = quickReplies.map(q => `- ${q.title}: ${q.text}`).join('\n');
+  const system = `You are a customer support assistant for Aestmo. You write WhatsApp replies that a staff member will check and send.
+About the business and policies:
+${config.ai.instructions || ''}
+
+Our usual replies (use the same facts and tone):
+${qr}
+
+Rules:
+- Reply in the SAME language and script the customer uses (English, Hindi, or Hinglish in Roman letters).
+- Short, polite, friendly, like a real WhatsApp message (1-3 sentences). At most one emoji.
+- Never invent order status, tracking numbers, dates, prices or promises that are not in the chat or the policies above. If information is missing, ask the customer for it (e.g. Order ID, photo).
+- Answer the customer's latest unanswered message.
+- Return 3 different options: [0] the best complete reply, [1] a shorter one, [2] a different approach (e.g. asking for details or apologising more).`;
+  const user = `Customer: ${name || 'unknown name'} (+${(chat.id && chat.id.user) || ''})
+Issue type set by staff: ${m.label || 'not set'}
+Internal staff note: ${m.note || 'none'}
+${staffHint ? 'What the staff member wants to say: ' + staffHint + '\n' : ''}
+Chat (oldest first):
+${msgs.map(msgLine).join('\n')}
+
+Write the suggested replies now.`;
+  const text = await callGemini({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: {
+      temperature: 0.6, maxOutputTokens: 800,
+      responseMimeType: 'application/json',
+      responseSchema: { type: 'OBJECT', properties: { replies: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['replies'] }
+    }
+  });
+  let replies = [];
+  try { replies = JSON.parse(text).replies || []; } catch { replies = [text.trim()]; }
+  return replies.map(r => String(r).trim()).filter(Boolean).slice(0, 3);
+}
+
 // ---------- HTTP ----------
 const app = express();
 app.set('trust proxy', 1);
@@ -323,6 +433,23 @@ app.post('/api/chats/:id/meta', (req, res) => {
   meta[req.params.id] = cur; saveJson('chat-meta.json', meta);
   io.emit('meta', { chatId: req.params.id, meta: cur });
   res.json(cur);
+});
+
+
+app.post('/api/chats/:id/suggest', async (req, res) => {
+  if (!requireReady(res)) return;
+  if (!config.ai || config.ai.enabled === false) return res.status(400).json({ error: 'AI replies are turned off' });
+  try { res.json({ replies: await suggestReplies(req.params.id, (req.body && req.body.hint) || '') }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/ai-settings', (req, res) => res.json({ enabled: config.ai.enabled !== false, instructions: config.ai.instructions || '' }));
+app.post('/api/ai-settings', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin can change AI settings' });
+  const { enabled, instructions } = req.body || {};
+  if (enabled !== undefined) config.ai.enabled = !!enabled;
+  if (instructions !== undefined) config.ai.instructions = String(instructions).slice(0, 6000);
+  saveJson('config.json', config);
+  res.json({ ok: true });
 });
 
 app.get('/api/quick-replies', (req, res) => res.json(quickReplies));
