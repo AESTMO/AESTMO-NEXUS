@@ -16,11 +16,13 @@ echo "==> Aestmo Support setup for https://$DOMAIN"
 FIRST=0
 [ -f "$DATA_DIR/config.json" ] || FIRST=1
 
-if [ $FIRST = 1 ]; then
+if [ $FIRST = 1 ] && [ -z "$STAFF_PW$ADMIN_PW" ]; then
   echo
   echo "Choose passwords for the app (you can change them later in $DATA_DIR/config.json)"
   read -r -p "  Staff password: " STAFF_PW < /dev/tty
   read -r -p "  Admin password (only you): " ADMIN_PW < /dev/tty
+fi
+if [ $FIRST = 1 ]; then
   if [ -z "$STAFF_PW" ] || [ -z "$ADMIN_PW" ]; then echo "Passwords cannot be empty"; exit 1; fi
 fi
 
