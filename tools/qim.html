@@ -37,11 +37,16 @@ button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,.fl:focus-wi
 .pkbar{height:8px;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden;margin-top:6px;min-width:180px}.pkbar i{display:block;height:100%;background:var(--ok)}
 body.picker .mgr{display:none !important}body:not(.picker) .pkonly{display:none !important}
 body.hht #scam,body.hht #sphotow{display:none !important}
+.ov{position:fixed;inset:0;background:rgba(8,14,28,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:30;overflow:auto}.ov.on{display:flex}
+.ov .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(720px,100%);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.ov h2{margin:0 0 4px;font-size:19px}.ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:12px 0;max-height:34vh;overflow:auto}
+.ul label{display:flex;gap:8px;align-items:center;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}.ul label.on{border-color:var(--or);background:var(--orl)}.ul input{width:19px;height:19px;accent-color:var(--or)}
+.sp{width:100%;min-width:0}.sp td,.sp th{padding:8px 10px}.sp input{width:92px;min-height:36px;font-size:15px;text-align:center;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
 .sync{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--orl);color:var(--or)}.sync.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
 </style></head><body>
 <header class="band" style="padding-bottom:6px"><div class="wrap top">
 <div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span></div></div>
-<div class="acts mgr"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)"> Minus only on scan</label><select id="pby" title="Who picks this list"></select><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
+<div class="acts mgr"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)"> Minus only on scan</label><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
 </div></header>
 
 <section class="band" style="padding-block:8px"><div class="wrap">
@@ -58,6 +63,13 @@ body.hht #scam,body.hht #sphotow{display:none !important}
 <div class="acts" style="margin:12px 0;align-items:flex-end"><label class="sm">Picker<br><select id="au"></select></label><label class="sm">From bin<br><input type="number" id="af" inputmode="numeric" style="width:110px"></label><label class="sm">To bin<br><input type="number" id="at" inputmode="numeric" style="width:110px"></label><button class="pri" id="aadd">＋ Assign these bins</button><button id="aall">Give the whole list to this picker</button></div>
 <div class="msg" id="amsg" style="margin:0 0 8px"></div>
 <div class="tl" style="max-height:none"><table><thead><tr><th>Picker</th><th class="n">Bins</th><th class="n">SKUs</th><th class="n">Pcs</th><th class="n">Done</th><th></th></tr></thead><tbody id="atb"></tbody></table></div></div>
+<div class="ov" id="pd"><div class="box">
+<h2 id="pdh">Who will pick this list?</h2><div class="sm" id="pdi"></div>
+<div class="ul" id="pdu"></div>
+<div id="pds"></div>
+<div class="msg" id="pdm" style="margin:6px 0"></div>
+<div class="acts" style="justify-content:flex-end;margin-top:10px"><button id="pdskip">Skip — no picker now</button><button class="pri" id="pdok">Save pickers</button></div>
+</div></div>
 <div class="card mp" id="mp"><h2 id="mh">Match qty</h2><div class="sm">One box for everything: scan a bin, then its SKUs. Typing in it filters the list. Tap a row to tick or untick it.</div>
 <div id="scw" style="display:none;margin-top:10px">
 <div class="shelf"><div class="lab">CURRENT BIN</div><div class="row"><b id="cbin">— scan a bin code —</b><div class="bar"><i id="cbar"></i></div><button id="binx" style="display:none">Change bin</button></div></div>
@@ -118,7 +130,7 @@ function readList(rows){const m=new Map(),bad=[];let hd=null;
      qim/up_<id>         one record per upload (picking plan, scanned counts, ticks)
    The stock on screen = uploaded rows − what the uploads took, worked out again whenever something changes.
    A scan therefore saves ONE small record, not the whole inventory. */
-let INV=null,UP=[],BASE=null,VER='',FOLD={},DB=null,READY=false;
+let INV=null,UP=[],BASE=null,VER='',FOLD={},DB=null,READY=false,INVWAIT=null;
 /* who is using this device, and what kind of device it is */
 let USERS={},UREADY=false,ME='';const PROG={};   // PROG[upload][who] = {s:{row:pcs scanned}, t:{row:1 ticked}}
 const meNow=()=>{try{return (HOST.nxWhoId&&HOST.nxWhoId())||''}catch(e){return ''}};ME=meNow();
@@ -175,8 +187,9 @@ function fromCloud(docs){const D={};docs.forEach(d=>{const v=d.data();if(v)D[d.i
   if(!changed)return;
   const m=D.meta;
   if(m&&!m.none&&m.ver){const parts=Object.keys(D).filter(k=>k.startsWith('inv_'+m.ver+'_')).map(k=>D[k]).sort((a,b)=>a.n-b.n);const rows=[].concat(...parts.map(p=>p.rows||[]));
-    if(rows.length>=m.n){BASE=rows;VER=m.ver;FOLD=m.fold||{};INV={h:m.h,rows:[],name:m.name,sku:m.sku,sh:m.sh,av:m.av,tt:m.tt}}   // (if some row records are still on their way, keep what we have)
-  }else if(m&&m.none){INV=null;BASE=null;VER='';FOLD={}}
+    if(rows.length>=m.n){BASE=rows;VER=m.ver;FOLD=m.fold||{};INV={h:m.h,rows:[],name:m.name,sku:m.sku,sh:m.sh,av:m.av,tt:m.tt};INVWAIT=null}
+    else if(VER!==m.ver){INV=null;BASE=null;VER='';INVWAIT={name:m.name,n:m.n,got:rows.length}}   // its rows are still on their way from the cloud
+  }else if(m&&m.none){INV=null;BASE=null;VER='';FOLD={};INVWAIT=null}
   const mid=MU?upId(MU):null,aid=AU?upId(AU):null;
   UP=Object.keys(D).filter(k=>k.startsWith('up_')).map(k=>D[k]).sort((a,b)=>b.at-a.at);
   for(const k in PROG)delete PROG[k];
@@ -196,9 +209,9 @@ const base=n=>n.replace(/\.[^.]+$/,'');
 function setInv(rows,name){const h=rows[0].map(s=>s.trim());const fi=re=>h.findIndex(s=>re.test(s));
   const I={h,rows:rows.slice(1),name,sku:fi(/^sku$|master\s*sku/i),sh:fi(/shelf|bin/i),av:fi(/available/i),tt:fi(/total\s*stock/i)};
   if(I.sku<0)I.sku=fi(/sku/i);if(I.av<0)I.av=fi(/stock|qty|quantity/i);
-  if(I.sku<0||I.sh<0||I.av<0)return false;INV=I;BASE=I.rows.map(r=>r.slice());VER=Date.now().toString(36);FOLD={};return true}
+  if(I.sku<0||I.sh<0||I.av<0)return false;INV=I;BASE=I.rows.map(r=>r.slice());VER=Date.now().toString(36);FOLD={};INVWAIT=null;return true}
 function drawInv(){const on=!!INV;['idl','irm'].forEach(i=>$(i).disabled=!on);$('iel').disabled=!UP.some(u=>!u.rev&&u.picked);
-  if(!on){$('im').textContent='No inventory loaded — upload the inventory CSV first (Sku, Shelf, Available Stock).';return}
+  if(!on){$('im').textContent=INVWAIT?`Inventory “${INVWAIT.name}” is still coming from the cloud — ${fmt(INVWAIT.got)} of ${fmt(INVWAIT.n)} rows here. If this does not finish, the cloud is not syncing (check the ☁ badge) — upload the inventory file again on this device.`:'No inventory loaded — upload the inventory CSV first (Sku, Shelf, Available Stock).';return}
   const tot=INV.rows.reduce((s,r)=>s+(+r[INV.av]||0),0),sk=new Set(INV.rows.map(r=>key(r[INV.sku]))).size;
   const ded=UP.filter(u=>!u.rev).reduce((s,u)=>s+u.picked,0);
   $('im').textContent=`${INV.name} · ${fmt(INV.rows.length)} rows · ${fmt(sk)} SKUs · ${fmt(tot)} pcs available`+(ded?` · ${fmt(ded)} pcs deducted`:'')}
@@ -216,7 +229,7 @@ $('irm').onclick=()=>{const b=$('irm');if(b.dataset.c!=='1'){b.dataset.c='1';b.t
 
 /* ---------- process an upload ---------- */
 function reserved(){const R={};for(const u of UP)if(u.mode==='scan'&&!u.rev&&!u.lock)for(const p of u.plan)R[p.i]=(R[p.i]||0)+(p.q-p.s);return R}
-function process(f,rows){const {m,bad}=readList(rows);const scan=$('scm').checked,R=scan?reserved():{};const free=i=>(+INV.rows[i][INV.av]||0)-(R[i]||0);const pu=$('pby').value,fby=[...m.values()].map(x=>x.by).find(Boolean);const by=(pu&&uName(pu))||fby||base(f.name);const plan=[],errs=[],deltas=[];let asked=0,picked=0;
+function process(f,rows){const {m,bad}=readList(rows);const scan=$('scm').checked,R=scan?reserved():{};const free=i=>(+INV.rows[i][INV.av]||0)-(R[i]||0);const pu='',fby=[...m.values()].map(x=>x.by).find(Boolean);const by=fby||base(f.name);const plan=[],errs=[],deltas=[];let asked=0,picked=0;
   for(const [k,it] of m){asked+=it.q;let need=it.q;
     const idx=INV.rows.map((r,i)=>i).filter(i=>key(INV.rows[i][INV.sku])===k&&free(i)>0)
       .sort((x,y)=>(+INV.rows[x][INV.sh]||0)-(+INV.rows[y][INV.sh]||0));
@@ -232,9 +245,45 @@ function process(f,rows){const {m,bad}=readList(rows);const scan=$('scm').checke
 $('up').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
   if(!READY){msg('Still loading from the cloud — try again in a moment.');return}
   if(!INV){msg('Upload the inventory CSV first — stock is deducted from it.');return}
-  for(const f of fs){try{const rows=await fileRows(f);const u=process(f,rows);derive(u);UP.unshift(u);msg(u.mode==='scan'?`${f.name}: picking plan ready (${fmt(u.planQ)} pcs) — stock is minus when each pc is scanned`:`${f.name}: ${fmt(u.picked)} of ${fmt(u.asked)} pcs deducted`+(u.errs.length?` · ${u.errs.length} errors`:''),!u.errs.length)}
+  const fresh=[];
+  for(const f of fs){try{const rows=await fileRows(f);const u=process(f,rows);derive(u);UP.unshift(u);if(u.plan.length)fresh.push(u);
+      msg(!u.plan.length?`${f.name}: no SKU of this file was found in the inventory (${u.errs.length} errors) — check that the right inventory file is loaded and the SKU names match.`:u.mode==='scan'?`${f.name}: picking plan ready (${fmt(u.planQ)} pcs) — stock is minus when each pc is scanned`:`${f.name}: ${fmt(u.picked)} of ${fmt(u.asked)} pcs deducted`+(u.errs.length?` · ${u.errs.length} errors`:''),!u.errs.length)}
     catch(err){msg('Could not read '+f.name)}}
-  save();drawInv();draw();drawNames()};
+  save();drawInv();draw();drawNames();
+  PQ=PQ.concat(fresh);if(!$('pd').classList.contains('on'))nextPick()};
+/* ---------- "who will pick this list?" - asked for every new list; several pickers = the bins are split between them ---------- */
+let PQ=[],PU=null,PSEL=[],PRNG={};
+function nextPick(){PU=PQ.shift()||null;if(!PU){$('pd').classList.remove('on');return}
+  if(!Object.keys(USERS).length){PU=null;PQ=[];return}
+  PSEL=[];PRNG={};$('pdm').textContent='';$('pd').classList.add('on');drawPickDlg()}
+function binStats(u){const B={};u.plan.forEach(p=>{const n=binNum(p.bin);if(isNaN(n))return;const b=B[n]||(B[n]={n,q:0,k:0});b.q+=p.q;b.k++});return Object.values(B).sort((a,b)=>a.n-b.n)}
+/* cut the bins (in walking order) into one run per picker with about the same number of pieces */
+function splitBins(u,k){const B=binStats(u),out=[];if(!B.length||k<1)return out;k=Math.min(k,B.length);const tot=B.reduce((a,b)=>a+b.q,0);let i=0,acc=0;
+  for(let j=0;j<k;j++){const st=i,goal=tot*(j+1)/k;while(i<B.length&&(i===st||(acc+B[i].q/2<goal))&&(B.length-i>k-j-1||i===st)){acc+=B[i].q;i++;if(B.length-i<=k-j-1)break}
+    if(j===k-1)i=B.length;out.push({from:String(B[st].n),to:String(B[i-1].n)})}
+  return out}
+function drawPickDlg(){const u=PU;if(!u)return;const B=binStats(u);
+  $('pdh').textContent='Who will pick this list? — '+u.file;
+  $('pdi').textContent=`${u.plan.length} SKUs · ${fmt(u.planQ)} pcs · ${B.length} bins (Bin ${B.length?B[0].n:'—'} to ${B.length?B[B.length-1].n:'—'}). Tick one picker, or several — with several the bins are shared out between them.`;
+  const L=Object.keys(USERS).map(k=>USERS[k]).filter(x=>!x.blocked).sort((a,b)=>uName(a.id).localeCompare(uName(b.id)));
+  $('pdu').innerHTML=L.map(x=>`<label class="${PSEL.includes(x.id)?'on':''}"><input type="checkbox" value="${esc(x.id)}"${PSEL.includes(x.id)?' checked':''}> <span>${esc(uName(x.id))}${x.job?`<div class="sm" style="font-weight:500">${esc(x.job)}</div>`:''}</span></label>`).join('')||'<div class="sm">No staff users yet — create picker users in the admin panel.</div>';
+  if(PSEL.length<2){$('pds').innerHTML=PSEL.length?`<div class="sm"><b>${esc(uName(PSEL[0]))}</b> gets the whole list.</div>`:'';return}
+  $('pds').innerHTML=`<div class="tl" style="max-height:none"><table class="sp"><thead><tr><th>Picker</th><th class="n">From bin</th><th class="n">To bin</th><th class="n">SKUs</th><th class="n">Pcs</th></tr></thead><tbody>${PSEL.map(id=>{const r=PRNG[id]||{from:'',to:''},R=u.plan.filter(p=>r.from!==''&&r.to!==''&&inAsg(r,p.bin));return `<tr><td><b>${esc(uName(id))}</b></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="from" value="${esc(r.from)}"></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="to" value="${esc(r.to)}"></td><td class="n">${R.length}</td><td class="n">${fmt(R.reduce((a,p)=>a+p.q,0))}</td></tr>`}).join('')}</tbody></table></div><div class="sm" style="margin-top:6px">Shared out by pieces, in bin order. Change a number if you want a different cut. <button id="pdre" style="min-height:30px;padding:0 10px;margin-left:6px">Share equally again</button></div>`;
+  $('pdre').onclick=()=>{autoSplit();$('pdm').textContent='';drawPickDlg()}}
+function autoSplit(){const sp=splitBins(PU,PSEL.length);PRNG={};PSEL.forEach((id,j)=>{PRNG[id]=sp[j]||{from:'',to:''}})}
+$('pdu').onchange=e=>{const c=e.target.closest('input[type=checkbox]');if(!c)return;if(c.checked){if(!PSEL.includes(c.value))PSEL.push(c.value)}else PSEL=PSEL.filter(x=>x!==c.value);autoSplit();$('pdm').textContent='';drawPickDlg()};
+$('pds').addEventListener('change',e=>{const i=e.target.closest('input[data-u]');if(!i)return;(PRNG[i.dataset.u]||(PRNG[i.dataset.u]={from:'',to:''}))[i.dataset.f]=i.value.trim();drawPickDlg()});
+$('pdskip').onclick=()=>nextPick();
+$('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
+  if(!PSEL.length){m.textContent='Tick at least one picker, or press Skip.';return}
+  let asg;if(PSEL.length===1)asg=[{uid:PSEL[0],name:uName(PSEL[0]),from:'',to:''}];
+  else{asg=PSEL.map(id=>({uid:id,name:uName(id),from:(PRNG[id]||{}).from||'',to:(PRNG[id]||{}).to||''}));
+    for(const a of asg){if(a.from===''||a.to===''||+a.from>+a.to){m.textContent=`${a.name}: enter the first and the last bin (from ≤ to).`;return}}
+    const S=asg.slice().sort((a,b)=>+a.from-+b.from);for(let i=1;i<S.length;i++)if(+S[i].from<=+S[i-1].to){m.textContent=`${S[i-1].name} and ${S[i].name} have the same bins (${S[i].from} – ${S[i-1].to}). Each bin can have one picker.`;return}
+    const left=[...new Set(u.plan.filter(p=>!asg.some(a=>inAsg(a,p.bin))).map(p=>String(p.bin)))];
+    if(left.length&&m.dataset.w!==u.id){m.dataset.w=u.id;m.textContent=`${left.length} bin${left.length>1?'s are':' is'} not given to anyone (${left.slice(0,12).join(', ')}${left.length>12?' …':''}). Press Save again to keep it like this, or change the numbers.`;return}
+    asg=S}
+  m.dataset.w='';u.asg=asg;if(asg.length===1)u.by=asg[0].name;save();draw();drawNames();msg(`${u.file}: given to ${asg.map(a=>a.name+(a.from===''?'':' (Bin '+a.from+' – '+a.to+')')).join(', ')}.`,true);nextPick()};
 
 /* ---------- table ---------- */
 const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+' at '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})};
@@ -274,7 +323,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.dots'))document.que
 
 /* ---------- assign bins to pickers ---------- */
 function userOpts(sel){const L=Object.keys(USERS).map(k=>USERS[k]).filter(u=>!u.blocked).sort((a,b)=>uName(a.id).localeCompare(uName(b.id)));return L.map(u=>`<option value="${esc(u.id)}"${u.id===sel?' selected':''}>${esc(uName(u.id))}${u.job?' · '+esc(u.job):''}</option>`).join('')}
-function drawUsers(){const c=$('pby').value;$('pby').innerHTML='<option value="">Picked By — from the file</option>'+userOpts(c);const a=$('au').value;$('au').innerHTML=userOpts(a)}
+function drawUsers(){const a=$('au').value;$('au').innerHTML=userOpts(a)}
 function openAsg(u){AU=u;$('ap').classList.add('on');$('amsg').textContent='';drawUsers();drawAsg();$('ap').scrollIntoView({behavior:'smooth',block:'start'})}
 function drawAsg(){const u=AU;if(!u)return;const bins=[...new Set(u.plan.map(p=>binNum(p.bin)).filter(n=>!isNaN(n)))].sort((a,b)=>a-b);
   $('ah').textContent='Assign bins — '+u.file;
