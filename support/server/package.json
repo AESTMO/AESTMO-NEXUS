@@ -1,0 +1,19 @@
+{
+  "name": "aestmo-support",
+  "version": "1.0.0",
+  "description": "Aestmo Support - WhatsApp customer support inbox",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.0",
+    "whatsapp-web.js": "latest"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,24 @@
+name: Build Aestmo Support (Windows)
+on:
+  push:
+    branches: [main]
+    paths: ['support/desktop/**', '.github/workflows/support-pc.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+        working-directory: support/desktop
+      - run: npm run dist
+        working-directory: support/desktop
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: support-pc-v1
+          name: Aestmo Support (Windows)
+          files: support/desktop/dist/Aestmo-Support-Setup-*.exe
