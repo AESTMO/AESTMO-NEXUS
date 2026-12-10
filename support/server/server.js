@@ -42,6 +42,7 @@ if (!config.ai) config.ai = {
   geminiApiKey: '',
   instructions: 'We are Aestmo, a brand of high quality mobile phone cases and back covers. We sell on Flipkart, Amazon and Meesho. Orders are usually dispatched within 24 hours. Returns and refunds are raised by the customer from the app they ordered on (My Orders). For a wrong or damaged item, ask for the Order ID, a photo of the product received and a photo of the packet label, then promise to arrange a replacement or refund.'
 };
+if (!config.signature) config.signature = { enabled: true, style: 'bottom', team: 'Aestmo Brand Support' };
 saveJson('config.json', config);
 
 const meta = loadJson('chat-meta.json', {});          // chatId -> {status,label,note,assignedTo,updatedBy,updatedAt}
@@ -64,7 +65,18 @@ let users = loadJson('users.json', []);   // {id, name, username, salt, hash, ro
 function hashPw(pw, salt) { return crypto.scryptSync(String(pw), salt, 32).toString('hex'); }
 function checkPw(u, pw) { try { return crypto.timingSafeEqual(Buffer.from(hashPw(pw, u.salt), 'hex'), Buffer.from(u.hash, 'hex')); } catch { return false; } }
 function saveUsers() { saveJson('users.json', users); }
-function publicUser(u) { return { id: u.id, name: u.name, username: u.username, role: u.role, active: u.active !== false, createdAt: u.createdAt, lastLogin: u.lastLogin || null }; }
+function publicUser(u) { return { publicName: u.publicName || '', id: u.id, name: u.name, username: u.username, role: u.role, active: u.active !== false, createdAt: u.createdAt, lastLogin: u.lastLogin || null }; }
+function publicNameOf(staff) {
+  const u = staff && staff.userId && users.find(x => x.id === staff.userId);
+  if (u && u.publicName) return u.publicName;
+  return String((u ? u.name : staff && staff.name) || '').trim().split(/\s+/)[0] || 'Team';
+}
+function signText(text, staff) {
+  const sg = config.signature || {};
+  const who = publicNameOf(staff), team = sg.team || 'Aestmo Brand Support';
+  if (sg.style === 'top') return `*${who} · ${team}*\n${text}`;
+  return `${text}\n\n— ${who}, ${team}`;
+}
 function endSessions(filter) { let n = 0; for (const [k, v] of sessions) if (filter(v)) { sessions.delete(k); n++; } if (n) persistSessions(); }
 
 function getSession(req) {
@@ -444,9 +456,11 @@ app.post('/api/chats/:id/seen', async (req, res) => {
 
 app.post('/api/chats/:id/send', async (req, res) => {
   if (!requireReady(res)) return;
-  const { text, media } = req.body || {};
+  let { text, media, sign } = req.body || {};
   try {
     let sent;
+    const sg = config.signature || {};
+    if (sg.enabled && sign !== false && text && text.trim()) text = signText(text.trim(), req.staff);
     if (media && media.data) {
       const { MessageMedia } = DEMO ? require('./demo').MessageMedia : require('whatsapp-web.js');
       const mm = new MessageMedia(media.mimetype, media.data, media.filename);
@@ -530,14 +544,14 @@ app.get('/api/users', (req, res) => {
 });
 app.post('/api/users', (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
-  const { name, username, password, role } = req.body || {};
+  const { name, username, password, role, publicName } = req.body || {};
   const nm = String(name || '').trim().slice(0, 40), un = String(username || '').trim().toLowerCase().slice(0, 30);
   if (!nm || !un) return res.status(400).json({ error: 'Enter name and user ID' });
   if (!/^[a-z0-9._-]{3,30}$/.test(un)) return res.status(400).json({ error: 'User ID: 3-30 letters/numbers, no spaces' });
   if (users.some(x => x.username === un)) return res.status(400).json({ error: 'This user ID is already taken' });
   if (!password || String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
   const salt = crypto.randomBytes(16).toString('hex');
-  const u = { id: crypto.randomBytes(8).toString('hex'), name: nm, username: un, salt, hash: hashPw(password, salt), role: role === 'admin' ? 'admin' : 'staff', active: true, createdAt: Date.now(), createdBy: req.staff.name };
+  const u = { id: crypto.randomBytes(8).toString('hex'), name: nm, username: un, salt, hash: hashPw(password, salt), role: role === 'admin' ? 'admin' : 'staff', publicName: String(publicName || '').trim().slice(0, 30), active: true, createdAt: Date.now(), createdBy: req.staff.name };
   const first = !users.length;
   users.push(u); saveUsers();
   if (first) endSessions(v => !v.userId && !v.admin);   // shared-password logins end once real accounts exist
@@ -546,8 +560,9 @@ app.post('/api/users', (req, res) => {
 app.post('/api/users/:id', (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
   const u = users.find(x => x.id === req.params.id); if (!u) return res.status(404).json({ error: 'Not found' });
-  const { name, role, active, password } = req.body || {};
+  const { name, role, active, password, publicName } = req.body || {};
   if (name !== undefined && String(name).trim()) u.name = String(name).trim().slice(0, 40);
+  if (publicName !== undefined) u.publicName = String(publicName).trim().slice(0, 30);
   if (role !== undefined) {
     if (role !== 'admin' && u.role === 'admin' && req.staff.userId === u.id) return res.status(400).json({ error: "You can't remove your own admin role" });
     u.role = role === 'admin' ? 'admin' : 'staff';
@@ -579,6 +594,18 @@ app.post('/api/my-password', (req, res) => {
   if (!newPassword || String(newPassword).length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters' });
   u.salt = crypto.randomBytes(16).toString('hex'); u.hash = hashPw(newPassword, u.salt); saveUsers();
   res.json({ ok: true });
+});
+
+
+app.get('/api/signature', (req, res) => res.json({ ...(config.signature || {}), myName: publicNameOf(req.staff) }));
+app.post('/api/signature', (req, res) => {
+  if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
+  const { enabled, style, team } = req.body || {};
+  if (enabled !== undefined) config.signature.enabled = !!enabled;
+  if (style !== undefined) config.signature.style = style === 'top' ? 'top' : 'bottom';
+  if (team !== undefined && String(team).trim()) config.signature.team = String(team).trim().slice(0, 40);
+  saveJson('config.json', config); io.emit('signature', config.signature);
+  res.json(config.signature);
 });
 
 app.get('/api/quick-replies', (req, res) => res.json(quickReplies));

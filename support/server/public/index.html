@@ -186,6 +186,12 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .addu{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f7f8fc;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:14px}
 .addu input,.addu select{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;background:#fff}
 .addu .full{grid-column:1/-1}
+.signbtn{border:1.5px solid #d9dff0;background:#fff;border-radius:10px;height:34px;padding:0 10px;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;align-self:center}
+.signbtn.on{border-color:#c7d2fe;background:#eef2ff;color:#4338ca}
+.sigset{background:#f7f8fc;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+.sigset input,.sigset select{border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;background:#fff}
+.sigset .full{grid-column:1/-1}
+.sigprev{grid-column:1/-1;background:var(--out);color:#fff;border-radius:14px 14px 4px 14px;padding:9px 12px;white-space:pre-wrap;font-size:13px;justify-self:end;max-width:85%}
 .lightbox{position:fixed;inset:0;background:rgba(11,23,48,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .lightbox img{max-width:92%;max-height:92%;border-radius:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;z-index:40;font-size:13px;box-shadow:var(--sh2)}
@@ -198,7 +204,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
   .main.inchat .list{display:none} .main:not(.inchat) .conv{display:none} .main:not(.inchat) .noconv{display:none}
   .back{display:block} .msgs{padding:12px 10px} .m{max-width:86%}
   .seg button{padding:6px 7px;font-size:11.5px} .top .pill span.txt{display:none} .top .brandtxt span{display:none}
-  .qr-pop{width:auto;right:14px} .ch #cAv{display:none} .ch{gap:6px;padding:0 8px} .aibtn{padding:0 11px} .aibtn .t{display:none} .ch .who .src{display:none} .ch .who span{white-space:nowrap;overflow:hidden} .composer textarea{min-width:0}
+  .qr-pop{width:auto;right:14px} .ch #cAv{display:none} .ch{gap:6px;padding:0 8px} .aibtn{padding:0 11px} .aibtn .t{display:none} .signbtn .t{display:none} .ch .who .src{display:none} .ch .who span{white-space:nowrap;overflow:hidden} .composer textarea{min-width:0}
   .composer{padding:8px} .top{padding:0 12px}
 }
 </style>
@@ -279,6 +285,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
           <button class="iconbtn" title="Attach photo / file" onclick="document.getElementById('file').click()">📎</button>
           <input type="file" id="file" class="hidden">
           <textarea id="txt" rows="1" placeholder="Reply as Aestmo…  ( / = quick replies )"></textarea>
+          <button class="signbtn hidden" id="signBtn" title="Customer sees your name under this message. Click to turn off for this message.">✍️<span class="t"></span></button>
           <button class="aibtn" id="aiBtn" title="AI reads the chat and suggests a reply. Tip: type a few words first (e.g. 'refund tomorrow') and AI writes it nicely.">✨<span class="t"> AI reply</span></button>
         </div>
         <button class="send" id="sendBtn" title="Send">➤</button>
@@ -340,6 +347,7 @@ async function boot(){
   $('myPwBtn').classList.toggle('hidden', !me.userId);
   $('updBtn').classList.toggle('hidden', !me.admin || status.demo);
   quickReplies = await api('/api/quick-replies').catch(()=>[]);
+  loadSignature();
   connectSocket();
 }
 
@@ -369,6 +377,7 @@ function connectSocket(){
   socket.on('sentBy', ({id, name}) => { const m = messages.find(x=>x.id===id); if (m && !m.sentBy){ m.sentBy=name; renderMsgs(true); } });
   socket.on('meta', ({chatId, meta}) => { const c = chats.find(x=>x.id===chatId); if (c){ c.meta = meta; renderChats(); if (current===chatId){ renderHeader(); renderSide(); } } });
   socket.on('quickReplies', q => quickReplies = q);
+  socket.on('signature', () => loadSignature());
   socket.on('connect_error', e => { if (/Login/.test(e.message)) { localStorage.removeItem('as_token'); show('login'); } });
   socket.on('connect', () => { if (status.state==='ready') loadChats(); });
 }
@@ -579,7 +588,7 @@ async function send(){
   if (!text && !attachment) return;
   $('sendBtn').disabled = true;
   try {
-    const m = await api(`/api/chats/${encodeURIComponent(current)}/send`, { method:'POST', body: { text, media: attachment } });
+    const m = await api(`/api/chats/${encodeURIComponent(current)}/send`, { method:'POST', body: { text, media: attachment, sign: signOn } });
     m.sentBy = me.name;
     if (!messages.find(x=>x.id===m.id)) { messages.push(m); renderMsgs(); }
     else { const ex = messages.find(x=>x.id===m.id); ex.sentBy = me.name; renderMsgs(); }
@@ -703,9 +712,16 @@ async function openUsers(){
   const draw = () => {
     bg.innerHTML = `<div class="modal" style="max-width:720px"><header><b>👥 Staff accounts</b><button class="iconbtn" data-x>✕</button></header>
       <div class="body">
+        <div class="sigset">
+          <label class="full" style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="sgOn" style="width:auto" ${sigS.enabled?'checked':''}> Customers see the staff member's name on every reply</label>
+          <select id="sgStyle"><option value="bottom" ${sigS.style!=='top'?'selected':''}>Name at the end of the message</option><option value="top" ${sigS.style==='top'?'selected':''}>Name at the top (bold)</option></select>
+          <input id="sgTeam" value="${esc(sigS.team||'Aestmo Brand Support')}" placeholder="Team name">
+          <div class="sigprev" id="sgPrev"></div>
+          <div class="full" style="text-align:right"><button class="mini" data-sgsave>Save name settings</button></div>
+        </div>
         <p class="small" style="margin-top:0">Each person signs in with their own <b>User ID</b> and password. Their name shows on every reply they send. <b>Admin</b> can manage accounts, AI settings and updates. Once you create the first account, the old shared staff password stops working (your owner password still works).</p>
-        ${list.length ? `<table class="utable"><tr><th>Name</th><th>User ID</th><th>Role</th><th>Last sign-in</th><th></th></tr>
-          ${list.map(u=>`<tr class="${u.active?'':'off'}"><td><b>${esc(u.name)}</b>${u.active?'':' <span class="small">(off)</span>'}</td><td>${esc(u.username)}</td>
+        ${list.length ? `<table class="utable"><tr><th>Name</th><th>Customers see</th><th>User ID</th><th>Role</th><th>Last sign-in</th><th></th></tr>
+          ${list.map(u=>`<tr class="${u.active?'':'off'}"><td><b>${esc(u.name)}</b>${u.active?'':' <span class="small">(off)</span>'}</td><td><button class="mini" data-pub="${u.id}" title="Change the name customers see">${esc(u.publicName || u.name.split(' ')[0])} ✎</button></td><td>${esc(u.username)}</td>
             <td><span class="role ${u.role}">${u.role}</span></td><td class="small">${u.lastLogin?new Date(u.lastLogin).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Never'}</td>
             <td style="text-align:right;white-space:nowrap">
               <button class="mini" data-pw="${u.id}">Reset password</button>
@@ -717,20 +733,33 @@ async function openUsers(){
           <input id="nuName" placeholder="Full name (shown on replies)">
           <input id="nuUser" placeholder="User ID (e.g. priya)" autocapitalize="off">
           <input id="nuPass" placeholder="Password (min 6)" value="${genPw()}">
-          <select id="nuRole"><option value="staff">Staff — replies to customers</option><option value="admin">Admin — full control</option></select>
+          <input id="nuPub" placeholder="Name customers see (optional, e.g. Priya)">
+          <select id="nuRole" class=""><option value="staff">Staff — replies to customers</option><option value="admin">Admin — full control</option></select>
           <button class="btn full" data-add>Create account</button>
         </div>
       </div>
       <footer><button class="btn ghost" data-x>Close</button></footer></div>`;
   };
-  const load = async () => { try { list = await api('/api/users'); draw(); } catch(e){ toast(e.message); } };
+  let sigS = { ...sig };
+  const prev = () => { const el = $('sgPrev'); if (!el) return; const s = { style:$('sgStyle').value, team:$('sgTeam').value||'Aestmo Brand Support' };
+    el.style.opacity = $('sgOn').checked ? 1 : .35; el.textContent = sigPreview('Sorry for the trouble! Please share your Order ID.', (list[0] && (list[0].publicName || list[0].name.split(' ')[0])) || 'Priya', s); };
+  const load = async () => { try { list = await api('/api/users'); draw(); prev(); } catch(e){ toast(e.message); } };
+  bg.oninput = bg.onchange = e => { if (e.target.id && e.target.id.startsWith('sg')) { sigS = { enabled:$('sgOn').checked, style:$('sgStyle').value, team:$('sgTeam').value }; prev(); } };
   bg.onclick = async e => {
     const t = e.target;
     if (t===bg || t.closest('[data-x]')) return bg.remove();
     const u = id => list.find(x=>x.id===id);
     try {
+      if (t.closest('[data-sgsave]')) {
+        await api('/api/signature',{method:'POST', body:{ enabled:$('sgOn').checked, style:$('sgStyle').value, team:$('sgTeam').value }});
+        await loadSignature(); sigS = { ...sig }; toast('Saved — applies to everyone right away'); return;
+      }
+      if (t.dataset.pub) {
+        const x = u(t.dataset.pub); const v = prompt(`Name customers see for ${x.name}:`, x.publicName || x.name.split(' ')[0]); if (v === null) return;
+        await api('/api/users/'+x.id,{method:'POST', body:{publicName:v}}); await load(); return;
+      }
       if (t.closest('[data-add]')) {
-        const body = { name:$('nuName').value, username:$('nuUser').value, password:$('nuPass').value, role:$('nuRole').value };
+        const body = { name:$('nuName').value, username:$('nuUser').value, password:$('nuPass').value, role:$('nuRole').value, publicName:$('nuPub').value };
         const r = await api('/api/users',{method:'POST', body});
         await load(); shareLogin(r.name, r.username, body.password);
       } else if (t.dataset.pw) {
@@ -746,7 +775,7 @@ async function openUsers(){
       }
     } catch(err){ toast(err.message); }
   };
-  document.body.appendChild(bg); draw(); load();
+  document.body.appendChild(bg); draw(); prev(); load();
 }
 function genPw(){ const c='abcdefghjkmnpqrstuvwxyz23456789'; let s=''; for(let i=0;i<8;i++) s+=c[Math.floor(Math.random()*c.length)]; return s; }
 function shareLogin(name, user, pw){
@@ -773,6 +802,18 @@ function openMyPassword(){
   };
   document.body.appendChild(bg);
 }
+
+// ---------- staff name on replies (signature) ----------
+let sig = { enabled:false }, signOn = true;
+async function loadSignature(){ try { sig = await api('/api/signature'); } catch { sig = { enabled:false }; } renderSignBtn(); }
+function sigPreview(text, who, s){ s = s || sig; return s.style==='top' ? `*${who} · ${s.team}*\n${text}` : `${text}\n\n— ${who}, ${s.team}`; }
+function renderSignBtn(){
+  const b = $('signBtn'); b.classList.toggle('hidden', !sig.enabled);
+  b.classList.toggle('on', signOn);
+  b.querySelector('.t').textContent = ' ' + (signOn ? (sig.myName||'') : 'No name');
+  b.title = signOn ? `Customer will see:\n\n${sigPreview('Your message…', sig.myName||'')}\n\nClick to send this message without your name.` : 'Your name will NOT be added. Click to add it again.';
+}
+$('signBtn').onclick = () => { signOn = !signOn; renderSignBtn(); };
 
 boot();
 </script>
