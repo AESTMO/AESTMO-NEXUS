@@ -57,18 +57,18 @@ body.hht #scam,body.hht #sphotow{display:none !important}
 
 <section class="band" style="padding-top:8px"><div class="wrap">
 <div class="card pkonly" id="pkl"></div>
-<div class="card tw mgr"><table><thead><tr><th>FILE</th><th>PICKED BY</th><th>UPLOAD DATE &amp; TIME</th><th>STATUS</th><th>PICKING PLAN</th><th>QTY MATCH</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
+<div class="card tw mgr"><table><thead><tr><th>FILE</th><th>ACCOUNT</th><th>UPLOAD DATE &amp; TIME</th><th>STATUS</th><th>PICKING PLAN</th><th>QTY MATCH</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
 <div class="card ap mgr" id="ap"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 id="ah" style="flex:1">Assign bins</h2><button id="ax">Close</button></div>
 <div class="sm" id="ai"></div>
-<div class="acts" style="margin:12px 0;align-items:flex-end"><label class="sm">Picker<br><select id="au"></select></label><label class="sm">From bin<br><input type="number" id="af" inputmode="numeric" style="width:110px"></label><label class="sm">To bin<br><input type="number" id="at" inputmode="numeric" style="width:110px"></label><button class="pri" id="aadd">＋ Assign these bins</button><button id="aall">Give the whole list to this picker</button></div>
+<div class="acts" style="margin:12px 0;align-items:flex-end"><label class="sm">Account<br><select id="au"></select></label><label class="sm">From bin<br><input type="number" id="af" inputmode="numeric" style="width:110px"></label><label class="sm">To bin<br><input type="number" id="at" inputmode="numeric" style="width:110px"></label><button class="pri" id="aadd">＋ Assign these bins</button><button id="aall">Give the whole list to this account</button></div>
 <div class="msg" id="amsg" style="margin:0 0 8px"></div>
-<div class="tl" style="max-height:none"><table><thead><tr><th>Picker</th><th class="n">Bins</th><th class="n">SKUs</th><th class="n">Pcs</th><th class="n">Done</th><th></th></tr></thead><tbody id="atb"></tbody></table></div></div>
+<div class="tl" style="max-height:none"><table><thead><tr><th>Account</th><th class="n">Bins</th><th class="n">SKUs</th><th class="n">Pcs</th><th class="n">Done</th><th></th></tr></thead><tbody id="atb"></tbody></table></div></div>
 <div class="ov" id="pd"><div class="box">
 <h2 id="pdh">Who will pick this list?</h2><div class="sm" id="pdi"></div>
 <div class="ul" id="pdu"></div>
 <div id="pds"></div>
 <div class="msg" id="pdm" style="margin:6px 0"></div>
-<div class="acts" style="justify-content:flex-end;margin-top:10px"><button id="pdskip">Skip — no picker now</button><button class="pri" id="pdok">Save pickers</button></div>
+<div class="acts" style="justify-content:flex-end;margin-top:10px"><button id="pdskip">Skip — no account now</button><button class="pri" id="pdok">Save accounts</button></div>
 </div></div>
 <div class="card mp" id="mp"><h2 id="mh">Match qty</h2><div class="sm">One box for everything: scan a bin, then its SKUs. Typing in it filters the list. Tap a row to tick or untick it.</div>
 <div id="scw" style="display:none;margin-top:10px">
@@ -137,6 +137,7 @@ const meNow=()=>{try{return (HOST.nxWhoId&&HOST.nxWhoId())||''}catch(e){return '
 const DEV=(()=>{try{return HOST.nxDev?HOST.nxDev():''}catch(e){return ''}})(),isHHT=DEV==='HHT',isMob=/Phone app|Tab app|iPhone app|Web \(mobile\)/.test(DEV);
 if(isHHT)document.body.classList.add('hht');
 const uName=id=>{const u=USERS[id];return u?(u.label||u.loginId||id):''};
+const uFull=id=>{const u=USERS[id];return u?uName(id)+(u.job?' · '+u.job:''):''};
 /* managers (owner, manager, developer, admin) upload and assign; every other user is a picker and sees only the bins given to him */
 const isMgr=()=>{if(!ME)return true;const u=USERS[ME];if(!u)return !UREADY?false:true;return ['owner','manager','developer'].includes(u.role)||!!u.adm};
 const binNum=b=>{const m=String(b).match(/\d+/);return m?+m[0]:NaN};
@@ -256,9 +257,9 @@ $('up').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs
   PQ=PQ.concat(fresh);if(!$('pd').classList.contains('on'))nextPick()};
 /* ---------- "who will pick this list?" - asked for every new list; several pickers = the bins are split between them ---------- */
 let PQ=[],PU=null,PSEL=[],PRNG={};
-function nextPick(){PU=PQ.shift()||null;if(!PU){$('pd').classList.remove('on');return}
-  if(!Object.keys(USERS).length){PU=null;PQ=[];return}
-  PSEL=[];PRNG={};$('pdm').textContent='';$('pd').classList.add('on');drawPickDlg()}
+function nextPick(keep){PU=PQ.shift()||null;if(!PU){$('pd').classList.remove('on');return}
+  if(!Object.keys(USERS).length){PU=null;PQ=[];msg('No staff accounts found — create them in the admin panel first.');return}
+  PSEL=[];PRNG={};if(keep===true)(PU.asg||[]).forEach(a=>{if(USERS[a.uid]&&!PSEL.includes(a.uid)){PSEL.push(a.uid);PRNG[a.uid]={from:a.from,to:a.to}}});if(PSEL.length>1&&PSEL.some(id=>PRNG[id].from===''))autoSplit();$('pdm').textContent='';$('pd').classList.add('on');drawPickDlg()}
 function binStats(u){const B={};u.plan.forEach(p=>{const n=binNum(p.bin);if(isNaN(n))return;const b=B[n]||(B[n]={n,q:0,k:0});b.q+=p.q;b.k++});return Object.values(B).sort((a,b)=>a.n-b.n)}
 /* cut the bins (in walking order) into one run per picker with about the same number of pieces */
 function splitBins(u,k){const B=binStats(u),out=[];if(!B.length||k<1)return out;k=Math.min(k,B.length);const tot=B.reduce((a,b)=>a+b.q,0);let i=0,acc=0;
@@ -266,23 +267,23 @@ function splitBins(u,k){const B=binStats(u),out=[];if(!B.length||k<1)return out;
     if(j===k-1)i=B.length;out.push({from:String(B[st].n),to:String(B[i-1].n)})}
   return out}
 function drawPickDlg(){const u=PU;if(!u)return;const B=binStats(u);
-  $('pdh').textContent='Who will pick this list? — '+u.file;
-  $('pdi').textContent=`${u.plan.length} SKUs · ${fmt(u.planQ)} pcs · ${B.length} bins (Bin ${B.length?B[0].n:'—'} to ${B.length?B[B.length-1].n:'—'}). Tick one picker, or several — with several the bins are shared out between them.`;
+  $('pdh').textContent='Select account for this list — '+u.file;
+  $('pdi').textContent=`${u.plan.length} SKUs · ${fmt(u.planQ)} pcs · ${B.length} bins (Bin ${B.length?B[0].n:'—'} to ${B.length?B[B.length-1].n:'—'}). Tick one account, or several — with several the bins are shared out between them.`;
   const L=Object.keys(USERS).map(k=>USERS[k]).filter(x=>!x.blocked).sort((a,b)=>uName(a.id).localeCompare(uName(b.id)));
-  $('pdu').innerHTML=L.map(x=>`<label class="${PSEL.includes(x.id)?'on':''}"><input type="checkbox" value="${esc(x.id)}"${PSEL.includes(x.id)?' checked':''}> <span>${esc(uName(x.id))}${x.job?`<div class="sm" style="font-weight:500">${esc(x.job)}</div>`:''}</span></label>`).join('')||'<div class="sm">No staff users yet — create picker users in the admin panel.</div>';
+  $('pdu').innerHTML=L.map(x=>`<label class="${PSEL.includes(x.id)?'on':''}"><input type="checkbox" value="${esc(x.id)}"${PSEL.includes(x.id)?' checked':''}> <span>${esc(uName(x.id))}${x.job?`<div class="sm" style="font-weight:500">${esc(x.job)}</div>`:''}</span></label>`).join('')||'<div class="sm">No staff accounts yet — create them in the admin panel.</div>';
   if(PSEL.length<2){$('pds').innerHTML=PSEL.length?`<div class="sm"><b>${esc(uName(PSEL[0]))}</b> gets the whole list.</div>`:'';return}
-  $('pds').innerHTML=`<div class="tl" style="max-height:none"><table class="sp"><thead><tr><th>Picker</th><th class="n">From bin</th><th class="n">To bin</th><th class="n">SKUs</th><th class="n">Pcs</th></tr></thead><tbody>${PSEL.map(id=>{const r=PRNG[id]||{from:'',to:''},R=u.plan.filter(p=>r.from!==''&&r.to!==''&&inAsg(r,p.bin));return `<tr><td><b>${esc(uName(id))}</b></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="from" value="${esc(r.from)}"></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="to" value="${esc(r.to)}"></td><td class="n">${R.length}</td><td class="n">${fmt(R.reduce((a,p)=>a+p.q,0))}</td></tr>`}).join('')}</tbody></table></div><div class="sm" style="margin-top:6px">Shared out by pieces, in bin order. Change a number if you want a different cut. <button id="pdre" style="min-height:30px;padding:0 10px;margin-left:6px">Share equally again</button></div>`;
+  $('pds').innerHTML=`<div class="tl" style="max-height:none"><table class="sp"><thead><tr><th>Account</th><th class="n">From bin</th><th class="n">To bin</th><th class="n">SKUs</th><th class="n">Pcs</th></tr></thead><tbody>${PSEL.map(id=>{const r=PRNG[id]||{from:'',to:''},R=u.plan.filter(p=>r.from!==''&&r.to!==''&&inAsg(r,p.bin));return `<tr><td><b>${esc(uName(id))}</b></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="from" value="${esc(r.from)}"></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="to" value="${esc(r.to)}"></td><td class="n">${R.length}</td><td class="n">${fmt(R.reduce((a,p)=>a+p.q,0))}</td></tr>`}).join('')}</tbody></table></div><div class="sm" style="margin-top:6px">Shared out by pieces, in bin order. Change a number if you want a different cut. <button id="pdre" style="min-height:30px;padding:0 10px;margin-left:6px">Share equally again</button></div>`;
   $('pdre').onclick=()=>{autoSplit();$('pdm').textContent='';drawPickDlg()}}
 function autoSplit(){const sp=splitBins(PU,PSEL.length);PRNG={};PSEL.forEach((id,j)=>{PRNG[id]=sp[j]||{from:'',to:''}})}
 $('pdu').onchange=e=>{const c=e.target.closest('input[type=checkbox]');if(!c)return;if(c.checked){if(!PSEL.includes(c.value))PSEL.push(c.value)}else PSEL=PSEL.filter(x=>x!==c.value);autoSplit();$('pdm').textContent='';drawPickDlg()};
 $('pds').addEventListener('change',e=>{const i=e.target.closest('input[data-u]');if(!i)return;(PRNG[i.dataset.u]||(PRNG[i.dataset.u]={from:'',to:''}))[i.dataset.f]=i.value.trim();drawPickDlg()});
 $('pdskip').onclick=()=>nextPick();
 $('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
-  if(!PSEL.length){m.textContent='Tick at least one picker, or press Skip.';return}
+  if(!PSEL.length){m.textContent='Tick at least one account, or press Skip.';return}
   let asg;if(PSEL.length===1)asg=[{uid:PSEL[0],name:uName(PSEL[0]),from:'',to:''}];
   else{asg=PSEL.map(id=>({uid:id,name:uName(id),from:(PRNG[id]||{}).from||'',to:(PRNG[id]||{}).to||''}));
     for(const a of asg){if(a.from===''||a.to===''||+a.from>+a.to){m.textContent=`${a.name}: enter the first and the last bin (from ≤ to).`;return}}
-    const S=asg.slice().sort((a,b)=>+a.from-+b.from);for(let i=1;i<S.length;i++)if(+S[i].from<=+S[i-1].to){m.textContent=`${S[i-1].name} and ${S[i].name} have the same bins (${S[i].from} – ${S[i-1].to}). Each bin can have one picker.`;return}
+    const S=asg.slice().sort((a,b)=>+a.from-+b.from);for(let i=1;i<S.length;i++)if(+S[i].from<=+S[i-1].to){m.textContent=`${S[i-1].name} and ${S[i].name} have the same bins (${S[i].from} – ${S[i-1].to}). Each bin can have one account.`;return}
     const left=[...new Set(u.plan.filter(p=>!asg.some(a=>inAsg(a,p.bin))).map(p=>String(p.bin)))];
     if(left.length&&m.dataset.w!==u.id){m.dataset.w=u.id;m.textContent=`${left.length} bin${left.length>1?'s are':' is'} not given to anyone (${left.slice(0,12).join(', ')}${left.length>12?' …':''}). Press Save again to keep it like this, or change the numbers.`;return}
     asg=S}
@@ -305,7 +306,7 @@ function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!isM
   if(!UP.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${READY?'No uploads yet. Load the inventory, then use “Add Quick Inventory Manager Upload File”.':'Loading from the cloud…'}</td></tr>`;return}
   tb.innerHTML=UP.map(u=>`<tr data-id="${esc(u.id)}">
   <td><span class="fn">⬇ ${esc(u.file)}</span><div class="sm">${u.mode==='scan'?`Scanned ${fmt(u.picked)} / ${fmt(u.planQ)} pcs`:`${fmt(u.picked)} / ${fmt(u.asked)} pcs`}</div></td>
-  <td><input class="pbi" data-a="by" list="pbl" value="${esc(u.by)}" aria-label="Picked by" style="min-height:36px;font-size:15px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:140px"></td>
+  <td>${(u.asg||[]).length?u.asg.map(a=>`<div><b>${esc(a.name)}</b>${a.from===''?'':` <span class="sm">Bin ${esc(a.from)}–${esc(a.to)}</span>`}</div>`).join(''):`<div class="sm">${esc(u.by)}</div>`}<button class="cv" data-a="acc" style="min-height:32px;margin-top:4px"${u.rev?' disabled':''}>👤 ${(u.asg||[]).length?'Change account':'Select account'}</button></td>
   <td>${esc(when(u.at))}</td>
   <td>${u.rev?'<span class="st r">Reverted</span>':`<span class="st">Processed - ${u.errs.length?`(With ${u.errs.length} Errors)`:'0 Errors'}</span>`}${u.errs.length?`<button class="lk" data-a="err">⬇ Download Errors File</button>`:''}</td>
   <td><button class="cv" data-a="plan"${u.plan.length?'':' disabled'}>⬇ CSV</button> <button class="cv" data-a="mx"${u.picked&&!u.rev?'':' disabled'} title="Inventory Entries REMOVE file">⬇ Minus Excel</button>${u.rev?'<span class="bdg r">Inventory Restored</span>':u.mode==='scan'&&u.picked<u.planQ?`<span class="bdg" style="background:var(--or)">Scan ${fmt(u.picked)}/${fmt(u.planQ)}</span>`:'<span class="bdg">Inventory Deducted</span>'}</td>
@@ -316,6 +317,7 @@ $('tbody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;con
   const planRows=()=>[['S. No.','Master SKU','Remove','Bin','Picked By'],...u.plan.map((p,i)=>[i+1,p.sku,p.q,p.bin,byOf(u,p)])];
   if(a==='match'){MYONLY=false;openMatch(u);return}
   if(a==='asg'){openAsg(u);return}
+  if(a==='acc'){PQ=[u];nextPick(true);return}
   if(a==='menu'){b.nextElementSibling.classList.toggle('on');return}
   if(a==='mx')minusXlsx(u);
   if(a==='plan')saveFile(`${u.by}_picking-plan_${stamp()}.csv`,toCsv(planRows()));
@@ -336,11 +338,11 @@ function openAsg(u){AU=u;$('ap').classList.add('on');$('amsg').textContent='';dr
 function drawAsg(){const u=AU;if(!u)return;const bins=[...new Set(u.plan.map(p=>binNum(p.bin)).filter(n=>!isNaN(n)))].sort((a,b)=>a-b);
   $('ah').textContent='Assign bins — '+u.file;
   const free=u.plan.filter(p=>!asgOf(u,p.bin)),fb2=[...new Set(free.map(p=>String(p.bin)))];
-  $('ai').innerHTML=`This list has <b>${bins.length}</b> bins (Bin ${bins[0]??'—'} to ${bins[bins.length-1]??'—'}), ${u.plan.length} SKUs, ${fmt(u.planQ)} pcs. `+((u.asg||[]).length?(fb2.length?`<b style="color:var(--bad)">${fb2.length} bin${fb2.length>1?'s':''} not given to anyone yet:</b> ${esc(fb2.slice(0,30).join(', '))}${fb2.length>30?' …':''}`:'<b style="color:var(--ok)">Every bin has a picker.</b>'):'Nobody is assigned yet — each picker sees only the bins you give him.');
+  $('ai').innerHTML=`This list has <b>${bins.length}</b> bins (Bin ${bins[0]??'—'} to ${bins[bins.length-1]??'—'}), ${u.plan.length} SKUs, ${fmt(u.planQ)} pcs. `+((u.asg||[]).length?(fb2.length?`<b style="color:var(--bad)">${fb2.length} bin${fb2.length>1?'s':''} not given to anyone yet:</b> ${esc(fb2.slice(0,30).join(', '))}${fb2.length>30?' …':''}`:'<b style="color:var(--ok)">Every bin has an account.</b>'):'Nobody is assigned yet — each account sees only the bins you give it.');
   if(!$('af').value&&bins.length){const nf=free.map(p=>binNum(p.bin)).filter(n=>!isNaN(n)).sort((a,b)=>a-b);$('af').value=nf.length?nf[0]:bins[0];$('at').value=nf.length?nf[nf.length-1]:bins[bins.length-1]}
   $('atb').innerHTML=(u.asg||[]).map((a,k)=>{const R=u.plan.map((p,i)=>i).filter(i=>inAsg(a,u.plan[i].bin)),tot=R.reduce((x,i)=>x+u.plan[i].q,0),dn=R.reduce((x,i)=>x+(u.mode==='scan'?u.plan[i].s:(u.ticks[i]?u.plan[i].q:0)),0);
-    return `<tr><td><b>${esc(a.name)}</b></td><td class="n">${a.from===''&&a.to===''?'All':esc(a.from)+' – '+esc(a.to)}</td><td class="n">${R.length}</td><td class="n">${fmt(tot)}</td><td class="n" style="color:${dn>=tot&&tot?'var(--ok)':'inherit'}">${fmt(dn)} / ${fmt(tot)}</td><td class="n"><button data-k="${k}" style="min-height:32px">Remove</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No picker yet</td></tr>'}
-function addAsg(all){const u=AU;if(!u)return;const uid=$('au').value,m=$('amsg');m.className='msg';if(!uid){m.textContent='Choose a picker first. Create picker users in the admin panel (Staff & permissions).';return}
+    return `<tr><td><b>${esc(a.name)}</b></td><td class="n">${a.from===''&&a.to===''?'All':esc(a.from)+' – '+esc(a.to)}</td><td class="n">${R.length}</td><td class="n">${fmt(tot)}</td><td class="n" style="color:${dn>=tot&&tot?'var(--ok)':'inherit'}">${fmt(dn)} / ${fmt(tot)}</td><td class="n"><button data-k="${k}" style="min-height:32px">Remove</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">No account yet</td></tr>'}
+function addAsg(all){const u=AU;if(!u)return;const uid=$('au').value,m=$('amsg');m.className='msg';if(!uid){m.textContent='Choose an account first. Create staff accounts in the admin panel (Staff & permissions).';return}
   let from='',to='';if(!all){from=$('af').value.trim();to=$('at').value.trim();if(from===''||to===''||+from>+to){m.textContent='Enter the first and the last bin number (from ≤ to).';return}
     if(!u.plan.some(p=>inAsg({from,to},p.bin))){m.textContent=`No SKU of this list is in Bin ${from} – ${to}.`;return}
     const cl=(u.asg||[]).find(a=>(a.from===''&&a.to==='')||(+from<=+a.to&&+to>=+a.from));if(cl){m.textContent=`These bins overlap with ${cl.name} (${cl.from===''?'all bins':cl.from+' – '+cl.to}). Remove that line first.`;return}}
