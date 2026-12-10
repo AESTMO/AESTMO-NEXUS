@@ -1,0 +1,23 @@
+name: Build Nexus Admin (Windows)
+on:
+  push:
+    branches: [main]
+    paths: ['admin-pc/**', '.github/workflows/admin-pc.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+        working-directory: admin-pc
+      - run: npm run dist
+        working-directory: admin-pc
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: admin-pc-v1
+          name: Nexus Admin (Windows)
+          files: admin-pc/dist/Nexus-Admin-Setup-*.exe
