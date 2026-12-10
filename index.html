@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script id="nxbuild">window.NX_BUILD=60;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script src="vendor/firebase-bundle.js"></script><script src="desktop-shim.js"></script><script id="perf0">(function(){try{var si=window.setInterval;window.setInterval=function(f,t){var a=[].slice.call(arguments,2);if(typeof f==='function'&&t>=1000){return si.call(window,function(){if(document.hidden)return;f.apply(this,a)},t)}return si.apply(window,arguments)};
+<script id="nxbuild">window.NX_BUILD=62;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script src="vendor/firebase-bundle.js"></script><script src="desktop-shim.js"></script><script id="perf0">(function(){try{var si=window.setInterval;window.setInterval=function(f,t){var a=[].slice.call(arguments,2);if(typeof f==='function'&&t>=1000){return si.call(window,function(){if(document.hidden)return;f.apply(this,a)},t)}return si.apply(window,arguments)};
 var c=navigator.hardwareConcurrency||8,m=navigator.deviceMemory||8,rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(c<=4||m<=4||rm)document.documentElement.classList.add('perf-lite');
 try{ var ac=localStorage.getItem('aestmo_accent'); if(ac&&ac!=='ocean') document.documentElement.setAttribute('data-accent',ac); }catch(e){}
@@ -1441,12 +1441,13 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     <div class="instx-h"><span class="instx-logo"></span><div><h3 style="margin:0;">Get the Aestmo Nexus app</h3><p class="note" style="margin:2px 0 0;">Pick your device. Every app uses the same live data and the same login.</p></div></div>
     <div class="instx-rec" id="instRec"></div>
     <div class="instx-grid" id="instTabs">
-      <button type="button" data-inst="pc"><b>Windows PC</b><span>Desktop app</span></button>
-      <button type="button" data-inst="android"><b>Android phone</b><span>APK</span></button>
-      <button type="button" data-inst="tab"><b>Android tab</b><span>APK</span></button>
-      <button type="button" data-inst="hht"><b>HHT scanner</b><span>APK</span></button>
+      <button type="button" data-inst="pc"><b>Windows PC</b><span>Desktop app · 1.3.4</span></button>
+      <button type="button" data-inst="android"><b>Android phone</b><span>APK · <i data-apkv style="font-style:normal">2.3</i></span></button>
+      <button type="button" data-inst="tab"><b>Android tab</b><span>APK · <i data-apkv style="font-style:normal">2.3</i></span></button>
+      <button type="button" data-inst="hht"><b>HHT scanner</b><span>APK · 1.0</span></button>
       <button type="button" data-inst="ios"><b>iPhone / iPad</b><span>Home Screen</span></button>
       <button type="button" data-inst="web"><b>Browser</b><span>No install</span></button>
+      <button type="button" data-inst="admin" id="instAdminTab" style="display:none"><b>Admin panel</b><span>Owner / admins</span></button>
     </div>
     <div class="instpane" id="inst-pc" style="display:none;">
       <a class="btn wide instx-dl" href="https://github.com/AESTMO/AESTMO-NEXUS/releases/download/pc-latest/Aestmo-Nexus-Setup.exe" target="_blank" rel="noopener">⬇ Download for Windows</a>
@@ -1468,11 +1469,17 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
       <ol class="inststeps"><li>Open <b>nexus.aestmo.com</b> in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b> → <b>Add</b>. The Aestmo icon appears on the home screen.</li></ol>
       <p class="note">Apple does not allow an app file outside the App Store, so the iPhone and iPad use this Home Screen app.</p>
     </div>
+    <div class="instpane" id="inst-admin" style="display:none;">
+      <a class="btn wide instx-dl" href="https://github.com/AESTMO/AESTMO-NEXUS/releases/download/admin-pc-v1/Nexus-Admin-Setup-1.0.0.exe" target="_blank" rel="noopener">⬇ Download Nexus Admin for Windows</a>
+      <a class="btn wide ghost instx-dl" href="https://nexus.aestmo.com/admin/" target="_blank" rel="noopener">↗ Open the admin panel in the browser</a>
+      <ol class="inststeps"><li>Open the downloaded <b>Nexus-Admin-Setup-1.0.0.exe</b> (if Windows warns, click <b>More info → Run anyway</b>).</li><li>Open <b>Nexus Admin</b> from the desktop and sign in with the owner password, or with an admin staff ID.</li><li>Staff, permissions, login record, cloud usage and backups are managed there.</li></ol>
+    </div>
     <div class="instpane" id="inst-web" style="display:none;">
       <button class="btn wide" id="instNow" style="display:none;margin-bottom:10px;">⬇ Install this page as an app</button>
       <button class="btn wide ghost" id="instOpen" style="margin-bottom:10px;">↗ Open in its own window</button>
       <p class="note">Works in Chrome or Edge on any computer. The website signs out after 30 minutes without use; the apps stay signed in.</p>
     </div>
+    <p class="note" id="instNew" style="margin:10px 0 0;padding:9px 12px;border-radius:10px;background:rgba(18,128,92,.1);color:var(--ink);font-weight:600"></p>
     <label style="margin-top:10px;">Link to share with your team</label>
     <div style="display:flex;gap:8px;">
       <input type="text" id="instLink" readonly>
@@ -5945,7 +5952,7 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredI
 window.addEventListener('appinstalled',()=>{ deferredInstall=null; const b=document.getElementById('instNow'); if(b) b.style.display='none'; toast('Aestmo Nexus installed as an app.'); });
 function instTab(t){
   document.querySelectorAll('#instTabs button').forEach(x=>x.classList.toggle('on',x.dataset.inst===t));
-  ['pc','android','tab','hht','ios','web'].forEach(k=>document.getElementById('inst-'+k).style.display = k===t ? 'block':'none');
+  ['pc','android','tab','hht','ios','web','admin'].forEach(k=>document.getElementById('inst-'+k).style.display = k===t ? 'block':'none');
 }
 function instDevice(){ const ua=navigator.userAgent||'';
   if(/AestmoNexusHHT/.test(ua)) return 'hht';
@@ -5957,7 +5964,10 @@ function instOpen(){
   const dv=instDevice(), nm={pc:'Windows PC',android:'Android phone',tab:'Android tab',hht:'HHT scanner',ios:'iPhone / iPad',web:'this computer'}[dv]; instTab(dv);
   const rec=document.getElementById('instRec'); rec.style.display='block'; rec.textContent='This looks like '+(dv==='web'?nm:'a'+(/^[AEIOU]/i.test(nm)?'n ':' ')+nm)+' — the right app is selected for you.';
   // the phone/tab download always points at the newest APK
-  try{ fetch('app-version.json?'+Date.now()).then(r=>r.json()).then(j=>{ if(j&&j.url) document.querySelectorAll('#installModal a[data-apk="phone"]').forEach(a=>{ a.href=j.url; }); }).catch(()=>{}); }catch(e){}
+  try{ fetch('app-version.json?'+Date.now()).then(r=>r.json()).then(j=>{ if(j&&j.url) document.querySelectorAll('#installModal a[data-apk="phone"]').forEach(a=>{ a.href=j.url; }); if(j&&j.version) document.querySelectorAll('#installModal [data-apkv]').forEach(x=>{ x.textContent=j.version; }); }).catch(()=>{}); }catch(e){}
+  // the admin panel app is offered to the owner and admins only (same rule as the Admin link)
+  try{ const oa=document.getElementById('openAdmin'), lo=document.getElementById('loginOv'); document.getElementById('instAdminTab').style.display=(lo||(oa&&oa.style.display==='none'))?'none':''; document.getElementById('installModal').style.zIndex='100001'; }catch(e){}   // (also shown above the sign-in screen)
+  try{ document.getElementById('instNew').textContent='Already installed? Nothing to download again — every app loads the newest Nexus by itself (this one is build '+(window.NX_BUILD||'')+'). Close the app fully and open it again.'; }catch(e){}
   document.getElementById('instLink').value='https://nexus.aestmo.com'; document.getElementById('instMsg').textContent='';
   document.getElementById('installModal').style.display='flex';
 }
@@ -7681,7 +7691,8 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     o.innerHTML=`<div style="background:#fff;color:#111;border-radius:16px;padding:20px;max-width:380px;width:100%;font:500 14px system-ui"><h3 style="margin:0 0 6px">${esc(title)}</h3><p style="margin:0 0 10px;color:#444">${esc(msg)}</p><div style="background:#f1f5f9;border-radius:10px;padding:10px;font:600 15px ui-monospace,monospace;user-select:all">ID: ${esc(id)}<br>Password: ${esc(pw)}</div><p style="margin:10px 0;color:#b45309;font-size:12.5px">Save it now — the password is shown only once. The owner can create a new one anytime.</p><button class="btn wide" id="credOk">I have saved it</button></div>`; document.body.appendChild(o); $('credOk').onclick=()=>o.remove(); }
   function loginGate(){ let ov=$('loginOv'); const need=usersReady&&!admin&&!effId()&&typeof usingDb!=='undefined'&&usingDb; document.body.classList.toggle('gated',need||isBlocked());
     if(!need){ if(ov) ov.remove(); return; } if(ov) return; ov=document.createElement('div'); ov.id='loginOv'; ov.style.cssText='position:fixed;inset:0;z-index:99997;background:linear-gradient(160deg,#0b1220,#16294d);display:flex;align-items:center;justify-content:center;padding:20px;font:500 15px system-ui';
-    ov.innerHTML=`<i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><div class="lgcard" style="background:#fff;color:#111;border-radius:18px;padding:24px;max-width:360px;width:100%"><div class="lgbar" id="lgBar"></div><div class="lgname" aria-label="AESTMO NEXUS"></div><div id="lgType"></div><p style="color:#555;margin:4px 0 14px">Sign in with the ID and password you were given.</p><div><label style="font-weight:700;font-size:13px">User ID</label><div class="lgf" id="lgfI"><input id="lgId" autocomplete="username" autocapitalize="none" style="width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border:1px solid #cbd5e1;border-radius:10px"><span class="tick">✓</span></div><label style="font-weight:700;font-size:13px">Password</label><div class="lgf" id="lgfP"><input id="lgPw" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border:1px solid #cbd5e1;border-radius:10px"><span class="tick">✓</span><button type="button" class="eye" id="lgEye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div><div id="lgCaps">⚠ Caps Lock is on</div></div><button class="btn wide" id="lgGo">Sign in</button><div><p id="lgMsg" style="color:#b91c1c;font-weight:700;margin:10px 0 0;min-height:18px"></p><p style="color:#777;font-size:12.5px;margin:6px 0 0">No login yet? Ask the owner to create one for you. <a href="#" id="lgOwner" style="color:#2563eb;font-weight:700">Owner login</a></p></div><div class="lgwelcome"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="30"/><path d="M26 41l10 10 19-21"/></svg><b id="lgHi" style="font:800 18px system-ui;color:#111">Welcome</b><span style="color:#666;font-size:13px">Opening your workspace…</span></div></div>`; document.body.appendChild(ov);
+    ov.innerHTML=`<i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><div class="lgcard" style="background:#fff;color:#111;border-radius:18px;padding:24px;max-width:360px;width:100%"><div class="lgbar" id="lgBar"></div><div class="lgname" aria-label="AESTMO NEXUS"></div><div id="lgType"></div><p style="color:#555;margin:4px 0 14px">Sign in with the ID and password you were given.</p><div><label style="font-weight:700;font-size:13px">User ID</label><div class="lgf" id="lgfI"><input id="lgId" autocomplete="username" autocapitalize="none" style="width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border:1px solid #cbd5e1;border-radius:10px"><span class="tick">✓</span></div><label style="font-weight:700;font-size:13px">Password</label><div class="lgf" id="lgfP"><input id="lgPw" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:10px;margin:4px 0 10px;border:1px solid #cbd5e1;border-radius:10px"><span class="tick">✓</span><button type="button" class="eye" id="lgEye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div><div id="lgCaps">⚠ Caps Lock is on</div></div><button class="btn wide" id="lgGo">Sign in</button><div><p id="lgMsg" style="color:#b91c1c;font-weight:700;margin:10px 0 0;min-height:18px"></p><p style="color:#777;font-size:12.5px;margin:6px 0 0">No login yet? Ask the owner to create one for you. <a href="#" id="lgOwner" style="color:#2563eb;font-weight:700">Owner login</a></p><p id="lgInstP" style="margin:12px 0 0;padding-top:10px;border-top:1px solid #e6e9f0"><a href="#" id="lgInst" style="display:inline-flex;gap:6px;align-items:center;color:#0e1524;font-weight:700;font-size:13.5px;text-decoration:none;border:1.5px solid #d9dee8;border-radius:10px;padding:8px 12px">⬇ Install app <span style="font-weight:500;color:#667085">PC · Android · HHT · iPhone</span></a></p></div><div class="lgwelcome"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="30"/><path d="M26 41l10 10 19-21"/></svg><b id="lgHi" style="font:800 18px system-ui;color:#111">Welcome</b><span style="color:#666;font-size:13px">Opening your workspace…</span></div></div>`; document.body.appendChild(ov);
+    try{ const li=ov.querySelector('#lgInst'); if(li) li.addEventListener('click',e=>{ e.preventDefault(); if(typeof instOpen==='function') instOpen(); }); }catch(e){}   // the same "Install app" pop-up, reachable before signing in
     const card=ov.querySelector('.lgcard'), prog=()=>{ const a=!!$('lgId').value.trim(), b=!!$('lgPw').value; $('lgfI').classList.toggle('ok',a); $('lgfP').classList.toggle('ok',b); $('lgBar').style.width=((a?50:0)+(b?50:0))+'%'; };
     $('lgId').addEventListener('input',prog); $('lgPw').addEventListener('input',prog);
     const bad=t=>{ const m=$('lgMsg'); m.textContent=t; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); $('lgGo').classList.remove('busy'); };
