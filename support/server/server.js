@@ -641,6 +641,7 @@ function hookEvents(client) {
     const chatId = m.fromMe ? m.to : m.from;
     if (!isCustomerChatId(chatId)) return;
     const s = serializeMsg(m);
+    if (m.hasMedia) setTimeout(() => getMedia(s.id).catch(() => {}), 1500);
     if (m.fromMe) {
       if (!isSystemMsg(m, s.id) && !(m.body && config.hours && m.body === (config.hours.message || '').replace(/\{opens\}/g, nextOpenText()))) { clearWaiting(chatId); endBot(chatId); }
     } else {
@@ -947,7 +948,7 @@ app.post('/api/chats/:id/send', async (req, res) => {
     const sg = config.signature || {};
     // staff-name signature removed at the owner's request (Dec 2026)
     if (media && media.data) {
-      const { MessageMedia } = DEMO ? require('./demo').MessageMedia : require('whatsapp-web.js');
+      const { MessageMedia } = DEMO ? require('./demo') : require('whatsapp-web.js');
       const mm = new MessageMedia(media.mimetype, media.data, media.filename);
       sent = await wa.sendMessage(req.params.id, mm, { caption: text || undefined });
     } else {
@@ -971,18 +972,96 @@ app.post('/api/chats/:id/send', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/api/media/:msgId', async (req, res) => {
-  if (!requireReady(res)) return;
+// ---------- media (photos, documents, voice notes) ----------
+// Saved to disk once downloaded, retried while WhatsApp is still fetching, one-at-a-time so Chrome isn't overloaded.
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
+if (!fs.existsSync(MEDIA_DIR)) fs.mkdirSync(MEDIA_DIR, { recursive: true });
+const mediaKey = id => require('crypto').createHash('sha1').update(String(id)).digest('hex');
+function mediaFromDisk(id) {
+  const k = mediaKey(id);
   try {
-    let m = msgCache.get(req.params.msgId);
-    if (!m && wa.getMessageById) m = await wa.getMessageById(req.params.msgId);
-    if (!m || !m.hasMedia) return res.status(404).end();
-    const media = await m.downloadMedia();
-    if (!media) return res.status(404).end();
-    res.setHeader('Content-Type', media.mimetype);
-    res.setHeader('Cache-Control', 'private, max-age=86400');
-    if (media.filename) res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(media.filename)}"`);
-    res.end(Buffer.from(media.data, 'base64'));
+    const meta = JSON.parse(fs.readFileSync(path.join(MEDIA_DIR, k + '.json'), 'utf8'));
+    return { ...meta, buf: fs.readFileSync(path.join(MEDIA_DIR, k + '.bin')) };
+  } catch { return null; }
+}
+function mediaToDisk(id, media) {
+  const k = mediaKey(id);
+  try {
+    fs.writeFileSync(path.join(MEDIA_DIR, k + '.bin'), Buffer.from(media.data, 'base64'));
+    fs.writeFileSync(path.join(MEDIA_DIR, k + '.json'), JSON.stringify({ mimetype: media.mimetype, filename: media.filename || null, at: Date.now() }));
+  } catch (e) { console.log('Media save failed:', e.message); }
+}
+// keep the media folder under ~60 days
+setInterval(() => {
+  try {
+    const cut = Date.now() - 60 * 86400000;
+    for (const f of fs.readdirSync(MEDIA_DIR)) { const p = path.join(MEDIA_DIR, f); if (fs.statSync(p).mtimeMs < cut) fs.unlinkSync(p); }
+  } catch {}
+}, 6 * 3600000);
+
+// slower but sturdier download inside WhatsApp Web: waits while the file is still FETCHING
+async function pageDownload(msgId) {
+  if (!wa || !wa.pupPage) return null;
+  const r = await wa.pupPage.evaluate(async (msgId) => {
+    const { Msg } = window.require('WAWebCollections');
+    const msg = Msg.get(msgId) || (await Msg.getMessagesById([msgId]))?.messages?.[0];
+    if (!msg || !msg.mediaData) return null;
+    for (let i = 0; i < 3; i++) {
+      try { await msg.downloadMedia({ downloadEvenIfExpensive: true, rmrReason: 1, isUserInitiated: true }); } catch (e) {}
+      for (let w = 0; w < 30 && msg.mediaData.mediaStage === 'FETCHING'; w++) await new Promise(r => setTimeout(r, 500));
+      if (msg.mediaData.mediaStage === 'RESOLVED') break;
+    }
+    let blob = window.require('WAWebMediaInMemoryBlobCache').InMemoryMediaBlobCache.get(msg.mediaObject?.filehash);
+    if (!blob && msg.mediaObject?.mediaBlob) blob = msg.mediaObject.mediaBlob.forceToBlob();
+    if (!blob) return { stage: msg.mediaData.mediaStage };
+    const data = await window.WWebJS.arrayBufferToBase64Async(await blob.arrayBuffer());
+    return { data, mimetype: msg.mimetype, filename: msg.filename };
+  }, msgId);
+  return r && r.data ? r : null;
+}
+
+let mediaBusy = 0; const mediaWaiters = []; const mediaInflight = new Map();
+async function mediaSlot(fn) {
+  if (mediaBusy >= 2) await new Promise(r => mediaWaiters.push(r));
+  mediaBusy++;
+  try { return await fn(); } finally { mediaBusy--; const n = mediaWaiters.shift(); if (n) n(); }
+}
+async function getMedia(msgId) {
+  const disk = mediaFromDisk(msgId);
+  if (disk) return disk;
+  if (mediaInflight.has(msgId)) return mediaInflight.get(msgId);
+  const job = mediaSlot(async () => {
+    let media = null, lastErr = null;
+    for (let attempt = 0; attempt < 3 && !media; attempt++) {
+      try {
+        let m = msgCache.get(msgId);
+        if ((!m || attempt > 0) && wa.getMessageById) m = (await wa.getMessageById(msgId)) || m;
+        if (!m || !m.hasMedia) return null;
+        media = await m.downloadMedia().catch(e => { lastErr = e; return null; });
+        if (!media && wa.pupPage) media = await pageDownload(msgId).catch(e => { lastErr = e; return null; });
+      } catch (e) { lastErr = e; }
+      if (!media) await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+    }
+    if (!media) { console.log('Media not available:', msgId, lastErr ? lastErr.message : 'still downloading / expired'); return null; }
+    mediaToDisk(msgId, media);
+    return { mimetype: media.mimetype, filename: media.filename || null, buf: Buffer.from(media.data, 'base64') };
+  });
+  mediaInflight.set(msgId, job);
+  try { return await job; } finally { mediaInflight.delete(msgId); }
+}
+
+app.get('/api/media/:msgId', async (req, res) => {
+  const disk = mediaFromDisk(req.params.msgId);
+  if (!disk && !requireReady(res)) return;
+  try {
+    const media = disk || await getMedia(req.params.msgId);
+    if (!media) return res.status(404).json({ error: 'This file is not available yet. Try again in a moment, or open it on the phone.' });
+    res.setHeader('Content-Type', media.mimetype || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'private, max-age=604800');
+    const fn = media.filename || '';
+    const asDownload = req.query.dl === '1';
+    res.setHeader('Content-Disposition', `${asDownload ? 'attachment' : 'inline'}${fn ? `; filename*=UTF-8''${encodeURIComponent(fn)}` : ''}`);
+    res.end(media.buf);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
