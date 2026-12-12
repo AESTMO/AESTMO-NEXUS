@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=77;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script src="vendor/firebase-bundle.js"></script><script src="desktop-shim.js"></script><script id="perf0">(function(){try{var si=window.setInterval;window.setInterval=function(f,t){var a=[].slice.call(arguments,2);if(typeof f==='function'&&t>=1000){return si.call(window,function(){if(document.hidden)return;f.apply(this,a)},t)}return si.apply(window,arguments)};
+<script id="nxbuild">window.NX_BUILD=78;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script src="vendor/firebase-bundle.js"></script><script src="desktop-shim.js"></script><script id="perf0">(function(){try{var si=window.setInterval;window.setInterval=function(f,t){var a=[].slice.call(arguments,2);if(typeof f==='function'&&t>=1000){return si.call(window,function(){if(document.hidden)return;f.apply(this,a)},t)}return si.apply(window,arguments)};
 var c=navigator.hardwareConcurrency||8,m=navigator.deviceMemory||8,rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(c<=4||m<=4||rm)document.documentElement.classList.add('perf-lite');
 try{ var ac=localStorage.getItem('aestmo_accent'); if(ac&&ac!=='ocean') document.documentElement.setAttribute('data-accent',ac); }catch(e){}
@@ -4536,10 +4536,17 @@ const rvSleep=(()=>{ let w=null,n=0; const cb={}; const fire=id=>{ const f=cb[id
   try{ w=new Worker(URL.createObjectURL(new Blob(['onmessage=function(e){var d=e.data;setTimeout(function(){postMessage(d[0])},d[1])}'],{type:'text/javascript'}))); w.onmessage=e=>fire(e.data); w.onerror=()=>{ w=null; Object.keys(cb).forEach(fire); }; }catch(e){ w=null; }
   return ms=>new Promise(r=>{ const id=++n; cb[id]=r; if(w){ try{ w.postMessage([id,ms]); }catch(e){ w=null; } } setTimeout(()=>fire(id),w?ms+2500:ms); }); })();
 function rvTextOf(res){ const p=res&&res.payload; if(typeof p==='string') return p; if(p&&typeof p.text==='string') return p.text; const c=res&&res.content; return Array.isArray(c)?c.map(b=>b&&b.text||'').join('\n'):''; }
+/* one call to the app's browser, with a time limit: a page that never answers must not freeze the whole run (it used to wait for ever) */
+const rvCall=(mcp,tool,args,ms)=>new Promise((res,rej)=>{ let fin=false; rvSleep(ms).then(()=>{ if(!fin){ fin=true; rej(new Error('page did not load')); } }); mcp.callTool('host:claude_browser',tool,args,{cache:false}).then(v=>{ if(!fin){ fin=true; res(v); } },e=>{ if(!fin){ fin=true; rej(e); } }); });
+const rvLast={};   // per browser tab: the last address asked for and the text it gave - so the text of the PREVIOUS product is never taken for the new one
 async function rvBrowse(mcp,url,ready,tab,maxc){
-  await mcp.callTool('host:claude_browser','navigate',{url,tabId:tab},{cache:false});
-  let txt='';
-  for(let i=0;i<17;i++){ await rvSleep(i<3?400:i<6?700:1500);   /* look sooner and more often at first: most pages are ready in under a second */ txt=rvTextOf(await mcp.callTool('host:claude_browser','get_page_text',{tabId:tab,max_chars:maxc||9000},{cache:false})); if(ready.test(txt)) return txt; }
+  const k=String(tab==null?0:tab), prev=rvLast[k]||{};
+  let before=null; try{ before=rvTextOf(await rvCall(mcp,'get_page_text',{tabId:tab,max_chars:maxc||9000},8000)); }catch(e){}   // what the window shows now (maybe a page that loaded late, after it was given up on)
+  await rvCall(mcp,'navigate',{url,tabId:tab},30000);
+  const t0=Date.now(); let txt='';
+  for(let i=0;i<17;i++){ await rvSleep(i<3?400:i<6?700:1500);   /* look sooner and more often at first: most pages are ready in under a second */
+    txt=rvTextOf(await rvCall(mcp,'get_page_text',{tabId:tab,max_chars:maxc||9000},15000));
+    if(ready.test(txt)&&(prev.url===url||(txt!==prev.txt&&txt!==before)||Date.now()-t0>=1500)){ rvLast[k]={url,txt}; return txt; } }   /* same text as the page before: wait until the new page has really replaced it */
   throw new Error('page did not load');
 }
 async function rvFetchAmazon(mcp,p,tab){
