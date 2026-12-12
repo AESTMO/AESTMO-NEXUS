@@ -458,6 +458,17 @@ function noEmoji(t) {
   return String(t || '').replace(/(\d)\uFE0F?\u20E3/g, '$1.').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/[\uFE0F\u200D]/g, '')
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
 }
+// strip stray symbols the AI sometimes adds: markdown, JSON escapes, labels, quotes, arrows/ticks/stars
+function cleanAi(t) {
+  t = String(t || '')
+    .replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\*\*|__|`+|#{1,6}\s/g, '').replace(/(^|\s)[*_~](\S[^*_~\n]*\S|\S)[*_~](?=\s|$|[.,!?])/g, '$1$2')
+    .replace(/^\s*(?:reply|option|suggestion|response)\s*\d*\s*[:.)-]\s*/i, '')
+    .replace(/^\s*(?:\d[.)]|[-•*>])\s+/gm, '')
+    .replace(/[\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF\u25A0-\u25FF\u2700-\u27BF\uFFFD\u00A0\u200B\u200C\u2060]/g, ' ')
+    .replace(/^[\s"'\u201C\u201D\u2018\u2019\[\],{}]+|[\s"'\u201C\u201D\[\],{}]+$/g, '');
+  return noEmoji(t);
+}
 const systemBodies = new Map();   // body -> label
 async function sendSystem(chatId, text, label) {
   text = noEmoji(text);
@@ -834,7 +845,7 @@ Write the suggested replies now.`;
     if (!replies.length) replies = text.split(/\n\s*\n|\n(?=\s*(?:\d[.)]|option\s*\d|[-•*])\s)/i).map(x => x.replace(/^\s*(?:\d[.)]|option\s*\d\s*[:.-]?|[-•*])\s*/i, '').trim()).filter(x => x.length > 3);
   }
   if (replies.length === 1 && /\n\s*\n/.test(replies[0])) replies = replies[0].split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
-  return replies.map(r => noEmoji(r)).filter(Boolean).slice(0, 3);
+  return replies.map(r => cleanAi(r)).filter(x => x.length > 3).slice(0, 3);
 }
 
 // ---------- HTTP ----------
