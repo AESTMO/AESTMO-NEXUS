@@ -521,7 +521,7 @@ async function firstName(chatId) {
   let chatName = '';
   try { await refreshContacts(); const ch = await wa.getChatById(chatId); chatName = ch && ch.name; } catch {}
   const n = String(resolveName(chatId, chatName).name || '').normalize('NFKC').replace(/[^\p{L}\p{M}\s.'-]/gu, '').trim();
-  return !n || /^[+\d\s]|WhatsApp customer/.test(n) ? '' : ' ' + n.split(' ')[0];
+  return !n || n.split(' ')[0].length < 3 || /^[+\d\s]|WhatsApp customer/.test(n) ? '' : ' ' + n.split(' ')[0];
 }
 async function botHandle(m, chatId) {
   const b = config.bot || {};
@@ -563,6 +563,19 @@ async function botHandle(m, chatId) {
     return true;
   }
   if (st.step === 'ai') {
+    // customer asks for another language in the middle of the chat ("Hindi", "hindi me baat karo")
+    const body0 = String(m.body || '').trim();
+    const wantLang = body0 && !/^\d/.test(body0) && body0.split(/\s+/).length <= 5 ? parseLang(body0) : null;
+    if (wantLang && wantLang !== (meta[chatId] || {}).lang) {
+      const mt = meta[chatId] || { status: 'open' }; mt.lang = wantLang; meta[chatId] = mt; saveJson('chat-meta.json', meta); io.emit('meta', { chatId, meta: mt });
+      st.convo.push({ who: 'CUSTOMER', text: `(asked to continue in ${LANGS[wantLang]})` });
+      clearTimeout(st.timer);
+      if (!st.convo.some(x => x.who === 'CUSTOMER' && !/^\(asked to continue/.test(x.text))) {     // nothing shared yet: repeat the greeting in the new language
+        const hi = (config.bot.aiGreeting || 'Hi{name}! Welcome to Aestmo Brand Support. Please tell me, what issue are you facing with your order?').replace(/\{name\}/g, await firstName(chatId));
+        await sendSystemTr(chatId, hi, 'Aestmo Bot');
+      } else st.timer = setTimeout(() => aiTurn(chatId).catch(e => console.log('Bot AI error:', e.message)), 1500);
+      return true;
+    }
     st.texts.push(m.body || ''); if (m.hasMedia) (st.media = st.media || []).push(m.id._serialized);
     st.convo.push({ who: 'CUSTOMER', text: (m.hasMedia ? '[PHOTO/FILE SENT] ' : '') + (m.body || '') });
     clearTimeout(st.timer); st.timer = setTimeout(() => aiTurn(chatId).catch(e => console.log('Bot AI error:', e.message)), m.hasMedia ? 9000 : 6000);
@@ -634,14 +647,14 @@ RETURNS AND REFUNDS - very important: Aestmo Brand Support cannot do returns or 
 For order status only the Order ID and platform are needed.
 
 Rules:
-- Write the reply in ${langName}. Short and warm: 1 to 3 short sentences. Ask only ONE thing per message.${first && name ? ` Greet the customer by first name (${name}) in this first message only.` : ' Do not greet again and do not repeat the customer name.'}
+- Write the reply in ${langName}. If the customer writes in a different language or asks for another language, switch to that language immediately and put its code in "lang" (en, hi, hinglish, ta, te, bn, mr, gu, kn). Never say you can only help in one language. Short and warm: 1 to 3 short sentences. Ask only ONE thing per message.${first && name ? ` Greet the customer by first name (${name}) in this first message only.` : ' Do not greet again and do not repeat the customer name.'}
 - First acknowledge what they said (a short sorry if they have a problem), then ask the next thing.
 - No emojis, no markdown, no symbols, no numbered menus.
 - Never promise a refund, replacement, delivery date or timeline. Never invent order information, policies or stock. Do not say you are a human; if asked, say you are the Aestmo Brand Support assistant and a customer executive will take over.
 - Set action "ticket" when you have everything needed, or the customer asks for a human, is angry, says they have nothing more to share, cannot give more details, or asks something you cannot answer. Use action "inform" only for the return/refund message above. Otherwise action "ask".
 - This is turn ${st.turns} of at most 6. On turn 6 you must use action "ticket".
 
-Answer ONLY with JSON: {"action":"ask" or "inform" or "ticket","reply":"your message to the customer (empty when action is ticket)","issue":"","orderId":"","platform":"","product":"","problem":"one line summary in English","wants":""}`;
+Answer ONLY with JSON: {"action":"ask" or "inform" or "ticket","reply":"your message to the customer (empty when action is ticket)","issue":"","orderId":"","platform":"","product":"","problem":"one line summary in English","wants":"","lang":""}`;
       const text = await callGemini({
         systemInstruction: { parts: [{ text: sys }] },
         contents: [{ role: 'user', parts: [{ text: 'Conversation so far:\n' + st.convo.slice(-24).map(x => `${x.who}: ${x.text}`).join('\n') + '\n\nWrite the JSON now.' }] }],
@@ -652,7 +665,10 @@ Answer ONLY with JSON: {"action":"ask" or "inform" or "ticket","reply":"your mes
     }
   } catch (e) {
     console.log('Bot AI failed, using simple questions:', e.message);
-    try { out = ruleTurn(st); } catch { out = { action: 'ticket' }; }
+    try { out = ruleTurn(st); out.rule = true; } catch { out = { action: 'ticket' }; }
+  }
+  if (out && out.lang && LANGS[String(out.lang).toLowerCase()] && String(out.lang).toLowerCase() !== ((meta[chatId] || {}).lang || 'en')) {
+    const mt = meta[chatId] || { status: 'open' }; mt.lang = String(out.lang).toLowerCase(); meta[chatId] = mt; saveJson('chat-meta.json', meta); io.emit('meta', { chatId, meta: mt });
   }
   st.busy = false;
   if (!botState[chatId] || botState[chatId] !== st || st.step !== 'ai') return;     // a staff member took over meanwhile
@@ -660,7 +676,9 @@ Answer ONLY with JSON: {"action":"ask" or "inform" or "ticket","reply":"your mes
   if (st.info.issue) st.issue = (config.bot.options || []).find(o => o.toLowerCase() === st.info.issue.toLowerCase()) || pickIssue(st.info.issue) || st.issue;
   if (st.again) { st.again = false; st.turns--; return aiTurn(chatId); }            // customer wrote more while we were thinking
   if (out.action === 'ticket' || st.turns >= 6) return raiseTicket(chatId);
-  const reply = cleanAi(out.reply);
+  let reply = cleanAi(out.reply);
+  const lg = (meta[chatId] || {}).lang;
+  if ((out.rule || (DEMO && !config.ai.geminiApiKey)) && lg && lg !== 'en') { try { reply = cleanAi(await translateText(reply, lg)); } catch {} }   // fixed questions are written in English
   await sendSystem(chatId, reply, 'Aestmo Bot');
   st.convo.push({ who: 'AESTMO', text: reply });
   // customer went quiet: raise the ticket with whatever we have
