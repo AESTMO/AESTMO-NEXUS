@@ -287,6 +287,17 @@ async function startWhatsApp() {
   client.initialize().catch(e => { console.log('Start error:', e.message); waState = 'disconnected'; emitStatus(); restartWhatsApp(client); });
 }
 
+// Watchdog: if WhatsApp is stuck starting/connecting for 4 minutes, start it again (e.g. after a system update)
+let stateSince = Date.now(), lastState = null;
+setInterval(() => {
+  if (DEMO) return;
+  if (waState !== lastState) { lastState = waState; stateSince = Date.now(); return; }
+  if (['starting', 'connecting', 'disconnected'].includes(waState) && Date.now() - stateSince > 4 * 60 * 1000 && wa) {
+    console.log('Watchdog: WhatsApp stuck on "' + waState + '" - restarting it');
+    stateSince = Date.now(); restartWhatsApp(wa);
+  }
+}, 30000);
+
 // A WhatsApp client can't be started twice: throw the old one away and make a fresh one.
 let restarting = false;
 async function restartWhatsApp(old) {

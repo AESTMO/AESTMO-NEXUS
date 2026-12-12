@@ -57,6 +57,13 @@ if ! swapon --show | grep -q .; then
   grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
+# Chrome is updated only by this installer (on restart), never in the middle of the day by automatic updates
+cat > /etc/apt/apt.conf.d/51aestmo-no-chrome <<'EOC'
+Unattended-Upgrade::Package-Blacklist { "google-chrome-stable"; };
+EOC
+apt-get install -y --only-upgrade google-chrome-stable >/dev/null 2>&1 || true
+mkdir -p /etc/needrestart/conf.d && echo '$nrconf{override_rc}{qr(^aestmo-support)} = 0;' > /etc/needrestart/conf.d/aestmo.conf
+
 echo "==> Downloading the app"
 id aestmo >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin aestmo
 rm -rf /tmp/as-src && mkdir -p /tmp/as-src
