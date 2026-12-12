@@ -91,7 +91,8 @@ function publicUser(u) { return { publicName: u.publicName || '', id: u.id, name
 function publicNameOf(staff) {
   const u = staff && staff.userId && users.find(x => x.id === staff.userId);
   if (u && u.publicName) return u.publicName;
-  return String((u ? u.name : staff && staff.name) || '').trim().split(/\s+/)[0] || 'Team';
+  const n = String((u ? u.name : staff && staff.name) || '').trim().split(/\s+/)[0] || 'Team';
+  return n.charAt(0).toUpperCase() + n.slice(1);
 }
 function signText(text, staff) {
   const sg = config.signature || {};
@@ -1065,6 +1066,13 @@ app.post('/api/my-password', (req, res) => {
 });
 
 
+// executive name used in the first message ("I'm Deepak, your customer executive...")
+app.post('/api/my-public-name', (req, res) => {
+  const v = String((req.body && req.body.name) || '').trim().slice(0, 30);
+  const u = users.find(x => x.id === req.staff.userId);
+  if (!u) return res.status(400).json({ error: 'You signed in with the owner password - set the name in your account, or ask the admin to create an account for you' });
+  u.publicName = v; saveUsers(); res.json({ name: publicNameOf(req.staff) });
+});
 app.get('/api/signature', (req, res) => res.json({ ...(config.signature || {}), myName: publicNameOf(req.staff) }));
 app.post('/api/signature', (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });

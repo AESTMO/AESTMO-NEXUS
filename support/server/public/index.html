@@ -365,6 +365,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
       <button id="usersBtn" onclick="openUsers()">👥 Staff accounts</button>
       <button id="myPwBtn" onclick="openMyPassword()">🔑 Change my password</button>
       <button onclick="openMyDay()">📈 My day</button>
+      <button onclick="setMyExecName()">🪪 My executive name</button>
       <button onclick="closeMenu();showWhatsNew(true)">🎉 What's new</button>
       <button onclick="toggleReadLang()">🌐 <span id="readLangTxt">Translate customer messages to: English</span></button>
       <button onclick="toggleNotif()">🔔 <span id="notifTxt">Windows alerts</span></button>
@@ -1275,9 +1276,9 @@ function renderIntro(){
   const owner = !c.meta?.assignedKey || isMine(c);
   if (iReplied || !owner || !messages.some(m=>!m.fromMe)) return bar.classList.add('hidden');
   const cust = c.nameSource==='number' ? '' : ' ' + c.name.split(' ')[0];
-  const my = (sig && sig.myName) || (me.name||'').split(' ')[0];
+  const raw = (sig && sig.myName) || (me.name||'').split(' ')[0]; const my = raw.charAt(0).toUpperCase() + raw.slice(1);
   const issue = c.meta?.label && c.meta.label !== 'Other' ? ` about the ${c.meta.label.toLowerCase()} issue` : '';
-  const txtIntro = `Hi${cust}! 👋 I'm ${my} from Aestmo Brand Support.` + (c.ticket ? ` I'm now handling your ticket #${c.ticket}${issue}.` : ` I'm here to help you${issue}.`) + ` Let me check this for you right away.`;
+  const txtIntro = `Hi${cust}! 👋 I'm ${my}, your customer executive from Aestmo Brand Support.` + (c.ticket ? ` I'm now handling your ticket #${c.ticket}${issue}.` : ` I'm here to help you${issue}.`) + ` Let me check this for you right away.`;
   $('introTx').textContent = txtIntro; bar.classList.remove('hidden');
   $('introUse').onclick = () => { txt.value = txtIntro; bar.classList.add('hidden'); txt.dispatchEvent(new Event('input')); txt.focus(); };
   $('introX').onclick = () => bar.classList.add('hidden');
@@ -1308,6 +1309,13 @@ async function openMyDay(){
     </div></div><footer><button class="btn" data-x>Close</button></footer></div>`;
   bg.onclick = e => { if (e.target===bg || e.target.closest('[data-x]')) bg.remove(); };
   document.body.appendChild(bg);
+}
+
+async function setMyExecName(){
+  closeMenu();
+  const cur = (sig && sig.myName) || '';
+  const v = prompt('Your name as customer executive (customers see it in your first message):', cur); if (v === null) return;
+  try { const r = await api('/api/my-public-name', { method:'POST', body:{ name: v } }); await loadSignature(); toast('Executive name: ' + r.name); renderIntro(); } catch(e){ toast(e.message); }
 }
 
 boot();
