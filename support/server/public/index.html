@@ -290,6 +290,16 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .stagebar{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
 .stagebar button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;font-size:12.5px;font-weight:700}
 .stagebar button.on{background:#ecfdf5;border-color:#34d399;color:#047857}
+.bigpop{max-width:620px!important;overflow:hidden}
+.bigpop .hero{background:radial-gradient(500px 200px at 20% -20%,rgba(124,92,240,.55),transparent),radial-gradient(400px 200px at 110% 120%,rgba(59,111,224,.55),transparent),var(--navy);color:#fff;padding:26px 26px 22px;position:relative}
+.bigpop .hero small{display:block;letter-spacing:.2em;font-size:11px;color:var(--gold);font-weight:800}
+.bigpop .hero h2{margin:6px 0 4px;font-size:24px}
+.bigpop .hero p{margin:0;opacity:.8}
+.bigpop .hero .x{position:absolute;top:14px;right:14px;color:#fff;background:rgba(255,255,255,.1)}
+.wn{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.wn div{border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:#fbfcff;display:flex;gap:10px}
+.wn i{font-style:normal;font-size:22px;line-height:1}
+.wn b{display:block;font-size:13.5px;color:var(--ink)} .wn span{font-size:12px;color:var(--muted)}
 .lightbox{position:fixed;inset:0;background:rgba(11,23,48,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .lightbox img{max-width:92%;max-height:92%;border-radius:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;z-index:40;font-size:13px;box-shadow:var(--sh2)}
@@ -355,6 +365,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
       <button id="usersBtn" onclick="openUsers()">👥 Staff accounts</button>
       <button id="myPwBtn" onclick="openMyPassword()">🔑 Change my password</button>
       <button onclick="openMyDay()">📈 My day</button>
+      <button onclick="closeMenu();showWhatsNew(true)">🎉 What's new</button>
       <button onclick="toggleReadLang()">🌐 <span id="readLangTxt">Translate customer messages to: English</span></button>
       <button onclick="toggleNotif()">🔔 <span id="notifTxt">Windows alerts</span></button>
       <button id="updBtn" onclick="updateApp()">⬆️ Update app to newest version</button>
@@ -470,7 +481,7 @@ async function boot(){
   $('updBtn').classList.toggle('hidden', !me.admin || status.demo);
   quickReplies = await api('/api/quick-replies').catch(()=>[]);
   loadTickets();
-  loadSignature(); setTimeout(offerAlerts, 1500);
+  loadSignature(); setTimeout(offerAlerts, 1500); setTimeout(showWhatsNew, 800);
   api('/api/langs').then(l => { langs = l; if (current) renderSide(); }).catch(()=>{});
   api('/api/stages').then(x => stages = x).catch(()=>{});
   connectSocket();
@@ -896,11 +907,43 @@ async function openAiSettings(){
 }
 
 // ---------- app updates (admin) ----------
+const WHATS_NEW = { id: '2026-12-12', title: 'Big update for Aestmo Brand Support', items: [
+  ['🎫','Tickets tab','Every ticket with the customer\'s details, photos and Order IDs. Mark resolved or open the chat in one click.'],
+  ['📩','Ticket progress','In progress / Replacement sent / Refund raised - the customer gets an update in their language.'],
+  ['🌐','Any language','The bot asks the customer\'s language. Type in English or Hinglish - they receive their language.'],
+  ['👋','Your first message','A ready intro with your name when you open a new customer.'],
+  ['🧠','AI summary','Summarise any long chat in 2-3 lines.'],
+  ['🔁','Transfer','Give a chat to a colleague with a handover note.'],
+  ['⏰','Follow-ups','Set a reminder - the app alerts you when it\'s time.'],
+  ['📝','Team notes & history','Notes keep a history; see every past ticket of the customer.'],
+  ['📈','My day','Your replies, reply speed, resolved chats and rating today (▾ menu).'],
+]};
+function bigPop(html, onClose){
+  const bg = document.createElement('div'); bg.className='modal-bg'; bg.innerHTML = html; document.body.appendChild(bg);
+  bg.onclick = e => { if (e.target===bg || e.target.closest('[data-x]')) { bg.remove(); onClose && onClose(); } };
+  return bg;
+}
+function showWhatsNew(force){
+  if (!force && localStorage.getItem('as_whatsnew') === WHATS_NEW.id) return;
+  localStorage.setItem('as_whatsnew', WHATS_NEW.id);
+  bigPop(`<div class="modal bigpop"><div class="hero"><button class="iconbtn x" data-x>✕</button><small>AESTMO BRAND SUPPORT</small><h2>🎉 ${esc(WHATS_NEW.title)}</h2><p>Here's what's new for you today.</p></div>
+    <div class="body"><div class="wn">${WHATS_NEW.items.map(([i,t,d])=>`<div><i>${i}</i><p style="margin:0"><b>${esc(t)}</b><span>${esc(d)}</span></p></div>`).join('')}</div></div>
+    <footer><button class="btn" data-x>Got it, let's go 🚀</button></footer></div>`);
+}
 function showUpdateBanner(){
-  if (document.getElementById('updBanner')) return;
-  const d = document.createElement('div'); d.className='upd'; d.id='updBanner';
-  d.innerHTML = '✨ A new version is ready. <button onclick="location.reload()">Refresh when free</button><button style="background:transparent;padding:6px" onclick="this.parentNode.remove()">✕</button>';
-  document.body.appendChild(d);
+  if (document.getElementById('updBanner') || document.getElementById('updPop')) return;
+  const bg = bigPop(`<div class="modal bigpop" id="updPop"><div class="hero"><small>AESTMO BRAND SUPPORT</small><h2>✨ A new version is ready</h2><p>New features and fixes are waiting for you.</p></div>
+    <div class="body"><p style="margin:0 0 6px">Finish the message you are typing, then press <b>Refresh now</b>. The page reloads in a second - your chats, tickets and notes are all safe.</p></div>
+    <footer><button class="btn ghost" data-later>Later</button><button class="btn" data-now>Refresh now</button></footer></div>`);
+  bg.onclick = e => {
+    if (e.target.closest('[data-now]')) return location.reload();
+    if (e.target===bg || e.target.closest('[data-later]')) {
+      bg.remove();
+      const d = document.createElement('div'); d.className='upd'; d.id='updBanner';
+      d.innerHTML = '✨ New version ready <button onclick="location.reload()">Refresh</button>';
+      document.body.appendChild(d);
+    }
+  };
 }
 async function updateApp(){
   closeMenu();
@@ -919,15 +962,8 @@ async function openUsers(){
   const draw = () => {
     bg.innerHTML = `<div class="modal" style="max-width:720px"><header><b>👥 Staff accounts</b><button class="iconbtn" data-x>✕</button></header>
       <div class="body">
-        <div class="sigset">
-          <label class="full" style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="sgOn" style="width:auto" ${sigS.enabled?'checked':''}> Customers see the staff member's name on every reply</label>
-          <select id="sgStyle"><option value="bottom" ${sigS.style!=='top'?'selected':''}>Name at the end of the message</option><option value="top" ${sigS.style==='top'?'selected':''}>Name at the top (bold)</option></select>
-          <input id="sgTeam" value="${esc(sigS.team||'Aestmo Brand Support')}" placeholder="Team name">
-          <div class="sigprev" id="sgPrev"></div>
-          <div class="full" style="text-align:right"><button class="mini" data-sgsave>Save name settings</button></div>
-        </div>
         <p class="small" style="margin-top:0">Each person signs in with their own <b>User ID</b> and password. Their name shows on every reply they send. <b>Admin</b> can manage accounts, AI settings and updates. Once you create the first account, the old shared staff password stops working (your owner password still works).</p>
-        ${list.length ? `<table class="utable"><tr><th>Name</th><th>Customers see</th><th>User ID</th><th>Role</th><th>Last sign-in</th><th></th></tr>
+        ${list.length ? `<table class="utable"><tr><th>Name</th><th>Name in intro message</th><th>User ID</th><th>Role</th><th>Last sign-in</th><th></th></tr>
           ${list.map(u=>`<tr class="${u.active?'':'off'}"><td><b>${esc(u.name)}</b>${u.active?'':' <span class="small">(off)</span>'}</td><td><button class="mini" data-pub="${u.id}" title="Change the name customers see">${esc(u.publicName || u.name.split(' ')[0])} ✎</button></td><td>${esc(u.username)}</td>
             <td><span class="role ${u.role}">${u.role}</span></td><td class="small">${u.lastLogin?new Date(u.lastLogin).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Never'}</td>
             <td style="text-align:right;white-space:nowrap">
@@ -948,7 +984,7 @@ async function openUsers(){
       <footer><button class="btn ghost" data-x>Close</button></footer></div>`;
   };
   let sigS = { ...sig };
-  const prev = () => { const el = $('sgPrev'); if (!el) return; const s = { style:$('sgStyle').value, team:$('sgTeam').value||'Aestmo Brand Support' };
+  const prev = () => { const el = $('sgPrev'); if (!el) return; /* signature removed */ return; const s = { style:$('sgStyle').value, team:$('sgTeam').value||'Aestmo Brand Support' };
     el.style.opacity = $('sgOn').checked ? 1 : .35; el.textContent = sigPreview('Sorry for the trouble! Please share your Order ID.', (list[0] && (list[0].publicName || list[0].name.split(' ')[0])) || 'Priya', s); };
   const load = async () => { try { list = await api('/api/users'); draw(); prev(); } catch(e){ toast(e.message); } };
   bg.oninput = bg.onchange = e => { if (e.target.id && e.target.id.startsWith('sg')) { sigS = { enabled:$('sgOn').checked, style:$('sgStyle').value, team:$('sgTeam').value }; prev(); } };
@@ -1015,7 +1051,7 @@ let sig = { enabled:false }, signOn = true;
 async function loadSignature(){ try { sig = await api('/api/signature'); } catch { sig = { enabled:false }; } renderSignBtn(); }
 function sigPreview(text, who, s){ s = s || sig; return s.style==='top' ? `*${who} · ${s.team}*\n${text}` : `${text}\n\n— ${who}, ${s.team}`; }
 function renderSignBtn(){
-  const b = $('signBtn'); b.classList.toggle('hidden', !sig.enabled);
+  const b = $('signBtn'); b.classList.add('hidden'); return;
   b.classList.toggle('on', signOn);
   b.querySelector('.t').textContent = ' ' + (signOn ? (sig.myName||'') : 'No name');
   b.title = signOn ? `Customer will see:\n\n${sigPreview('Your message…', sig.myName||'')}\n\nClick to send this message without your name.` : 'Your name will NOT be added. Click to add it again.';

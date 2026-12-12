@@ -906,7 +906,7 @@ app.post('/api/chats/:id/send', async (req, res) => {
       try { text = await translateText(text.trim(), translateTo); } catch (e) { return res.status(500).json({ error: 'Translation failed, message not sent: ' + e.message }); }
     }
     const sg = config.signature || {};
-    if (sg.enabled && sign !== false && text && text.trim()) text = signText(text.trim(), req.staff);
+    // staff-name signature removed at the owner's request (Dec 2026)
     if (media && media.data) {
       const { MessageMedia } = DEMO ? require('./demo').MessageMedia : require('whatsapp-web.js');
       const mm = new MessageMedia(media.mimetype, media.data, media.filename);
