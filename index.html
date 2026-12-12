@@ -1,7 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script id="nxbuild">window.NX_BUILD=70;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script src="vendor/firebase-bundle.js"></script><script src="desktop-shim.js"></script><script id="perf0">(function(){try{var si=window.setInterval;window.setInterval=function(f,t){var a=[].slice.call(arguments,2);if(typeof f==='function'&&t>=1000){return si.call(window,function(){if(document.hidden)return;f.apply(this,a)},t)}return si.apply(window,arguments)};
+<style id="phonefix2">
+/* phone: nothing may sit off the side of the screen. Tab strips wrap onto a second line instead of hiding tabs to the right,
+   rows of buttons wrap, and wide things (tables) scroll inside their own box */
+@media (max-width:640px){
+ html,body{max-width:100%;overflow-x:hidden}
+ .wrap{max-width:100vw;box-sizing:border-box}
+ .wrap > section{max-width:100%;min-width:0}
+ .subtabs,#inv .subtabs,#ledger .subtabs,.wfov .tabs,#wreports .tabs,#myperf .tabs,.tabs,#rtTabs{display:flex !important;flex-wrap:wrap !important;overflow-x:visible !important;border-radius:14px !important;gap:4px;max-width:100%}
+ .subtabs button,.tabs button,#rtTabs button{white-space:nowrap;flex:1 1 auto;text-align:center}
+ .toolbar,.hht-actions,.wfov .fr,.fr,.row,.actions,.btnrow{flex-wrap:wrap !important;max-width:100%}
+ .toolbar > *,.hht-actions > *,.fr > *{min-width:0;max-width:100%}
+ .wrap .btn,.overlay .btn{white-space:normal;max-width:100%}
+ .wrap input,.wrap select,.wrap textarea,.overlay input,.overlay select,.overlay textarea{max-width:100%;box-sizing:border-box}
+ .overlay .sheet,.sheet{max-width:100vw !important;width:100% !important;box-sizing:border-box;padding-left:16px;padding-right:16px}
+ .wrap table{max-width:none}
+ .wrap .card,.wrap .box,.wrap .panel{max-width:100%;box-sizing:border-box;min-width:0}
+ .wrap img,.wrap canvas,.wrap video{max-width:100%}
+ #wfChip{max-width:calc(100vw - 20px)}
+}
+</style>
+<script id="nxbuild">window.NX_BUILD=71;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script src="vendor/firebase-bundle.js"></script><script src="desktop-shim.js"></script><script id="perf0">(function(){try{var si=window.setInterval;window.setInterval=function(f,t){var a=[].slice.call(arguments,2);if(typeof f==='function'&&t>=1000){return si.call(window,function(){if(document.hidden)return;f.apply(this,a)},t)}return si.apply(window,arguments)};
 var c=navigator.hardwareConcurrency||8,m=navigator.deviceMemory||8,rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(c<=4||m<=4||rm)document.documentElement.classList.add('perf-lite');
 try{ var ac=localStorage.getItem('aestmo_accent'); if(ac&&ac!=='ocean') document.documentElement.setAttribute('data-accent',ac); }catch(e){}
@@ -7595,10 +7615,14 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     ['reviews','Reviews','Product-review reports',['Add Flipkart / Amazon / Meesho codes','Fetch all, Fast mode, Batch save','PowerPoint, PDF and Excel export','Whole data Excel, Load saved, Clear buttons'],'tab:reviews'],
     ['help','Help','Ask questions about the app',['Type a question and get an answer','Common questions list'],null],
     ['history','App history','See who changed what in the app',['List of changes by every team member','Filter by person'],null],
+    ['gen','Tabs everyone has','Scan, Shelf Audit and Cover finder — open for everyone; untick one to hide it for a person or a job role',['Scan QR','Shelf Audit','Cover finder'],null],
     ['dash','Dashboard','Always live',['Stock summary','Lowest-stock SKUs','Data health check'],'always']
   ];
   // sub features: main id, key, name, note, selector, default ('live' | 'draft')
   const F=[
+    ['gen','tab:scan','Scan QR tab','','nav button[data-tab="scan"],#mTab button[data-m="scan"]'],
+    ['gen','tab:audit','Shelf Audit tab','','nav button[data-tab="audit"]'],
+    ['gen','tab:finder','Cover finder tab','','nav button[data-tab="finder"]'],
     ['inv','tab:inv','Inventory tab','','nav button[data-tab="inv"]'],
     ['ledger','tab:ledger','Ledger tab','','nav button[data-tab="ledger"]'],
     ['ledger','t:shelftransfer','Shelf transfer','','#openTransfer'],
@@ -7731,7 +7755,10 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     $('lgOwner').onclick=ev=>{ ev.preventDefault(); $('openAdmin').click(); };
     $('lgGo').onclick=go; $('lgPw').addEventListener('keydown',e=>{ if(e.key==='Enter') go(); }); }
   window.nxGuideOk=()=>{ if(admin) return true; const id=effId(); const u=id&&users[id]; if(u){ return !u.blocked&&!u.noGuide; } return true; };
-  function allowed(mid){ if(admin||mid==='dash'||mid==='history'||mid==='help') return true; const id=effId(); if(!id) return true; const u=users[id]; if(u){ if(u.blocked) return false; return (u.allow||[]).includes(mid); } return (ROLES[defRole]||ROLES.staff).includes(mid); }
+  /* job roles (admin panel > Staff > Job roles & tabs): when the person's job has its own rule, the tabs come from the job, not from the person */
+  let jobr={}; const jobRule=u=>{ const j=u&&String(u.job||'').trim().toLowerCase(); return (j&&jobr[j])||null; };
+  window.nxJobRule=()=>{ const id=effId(); return id?jobRule(users[id]):null; };
+  function allowed(mid){ if(admin||mid==='dash'||mid==='history'||mid==='help'||mid==='gen') return true; const id=effId(); if(!id) return true; const u=users[id]; if(u){ if(u.blocked) return false; const jr=jobRule(u); return ((jr?jr.allow:u.allow)||[]).includes(mid); } return (ROLES[defRole]||ROLES.staff).includes(mid); }
   const isBlocked=()=>{ const id=effId(); return !admin&&!!(id&&users[id]&&users[id].blocked); };
   const DEF=k=>{ const f=F.find(x=>x[1]===k); return (f&&f[5])||'live'; };
   const isOff=k=>st[k]==='off'||(st[k]===undefined&&DEF(k)==='draft');   // hidden; 'soon' = visible but locked with a SOON badge
@@ -7746,7 +7773,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
   function apply(){
     try{ document.body.classList.toggle('toolsonly',!admin&&!allowed('inv')&&allowed('tools')); }catch(e){}
     try{ const gu=window.nxGuideOk&&window.nxGuideOk(); document.body.classList.toggle('noguide',!gu); }catch(e){}
-    try{ const id=effId(), u=(!admin&&id)?users[id]:null, dn=new Set((u&&u.deny)||[]); let st=document.getElementById('nxDeny'); if(!st){ st=document.createElement('style'); st.id='nxDeny'; document.head.appendChild(st); }
+    try{ const id=effId(), u=(!admin&&id)?users[id]:null, dn=new Set([...((u&&u.deny)||[]),...(((u&&jobRule(u))||{}).deny||[])]); window.nxDenySet=dn; let st=document.getElementById('nxDeny'); if(!st){ st=document.createElement('style'); st.id='nxDeny'; document.head.appendChild(st); }
       const css=F.filter(f=>dn.has(f[1])).map(f=>f[4].split(',').map(x=>x.trim()).filter(Boolean).map(sel=>sel+(f[5]==='lock'?'{pointer-events:none !important;opacity:.55 !important;filter:grayscale(1)}':'{display:none !important}')).join('\n')).join('\n'); if(st.textContent!==css) st.textContent=css; }catch(e){}
     F.forEach(f=>document.querySelectorAll(f[4]).forEach(el=>{ const sn=soonKeys.has(f[1])&&!(sw[f[1]]&&sw[f[1]].menu===false), hide=off.has(f[1])&&!sn; el.classList.toggle('feat-off',(hide&&!admin)||(!(f[1]==='tab:inv'?(allowed('inv')||allowed('tools')):allowed(f[0]))&&!sn)); el.classList.toggle('feat-soon',sn&&!admin); el.classList.toggle('feat-dim',(hide||sn)&&admin); }));
     const g=$('navUpload'); if(g){ const allHid=['up:master','up:stock','up:shelf'].every(k=>off.has(k)&&!soonKeys.has(k)), allSoon=['up:master','up:stock','up:shelf'].every(k=>soonKeys.has(k)); g.classList.toggle('feat-off',(allHid&&!admin)||(!allowed('upload')&&!allSoon)); g.classList.toggle('feat-soon',allSoon&&!admin); g.classList.toggle('feat-dim',(allHid||allSoon)&&admin); }
@@ -7777,6 +7804,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
     try{
       try{ const d=await db.doc('meta/usersettings').get(); if(d.exists&&d.data().defRole) defRole=d.data().defRole; }catch(e){}
       usersReady=true;
+      db.doc('meta/jobroles').onSnapshot(sn=>{ jobr={}; ((sn&&sn.exists&&sn.data().list)||[]).forEach(r=>{ if(r&&r.name&&r.on!==false) jobr[String(r.name).trim().toLowerCase()]=r; }); try{ apply(); }catch(e){} });
       db.collection('users').onSnapshot(sn=>{ users=urows(sn); { const sid0=effId(); if(sid0&&users[sid0]){ try{ myId=sid0; }catch(e){} } const sid=effId(); if(sid&&!users[sid]){ lgSet(null); } } apply(); if($('admModal').style.display==='flex'&&admin&&view==='users') draw(); });
     }catch(e){ console.warn('users not loaded',e); }
   }
@@ -7861,7 +7889,7 @@ renderInv(); renderDash(); renderLedger(); renderSkuList();
       box.innerHTML=`<button class="linkbtn" data-back="1">← All features</button><h4 style="margin:8px 0 4px;">🕘 History</h4><p class="note" style="margin-top:0;">Every change people make in the app — stock, SKUs, uploads, users, sign-ins. Newest first.</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"><select id="hisWho"><option value="">Everyone</option>${Object.values(users).map(u=>`<option value="${esc(u.id)}"${hisWho===u.id?' selected':''}>${esc(u.label||u.loginId)}</option>`).join('')}</select><button class="btn ghost" id="hisRefresh">Refresh</button></div><div id="hisBody"><p class="note">Loading…</p></div>`; loadHistory(); return; }
     if(view==='users'){
       const list=Object.values(users).sort((a,b)=>(b.seen||0)-(a.seen||0)), mine=meId(), ago=t=>{ if(!t) return 'never'; const m=Math.round((Date.now()-t)/60000); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };
-      const feats=MAIN.filter(m=>m[4]!=='always'&&m[0]!=='history'&&m[0]!=='help');
+      const feats=MAIN.filter(m=>m[4]!=='always'&&m[0]!=='history'&&m[0]!=='help'&&m[0]!=='gen');
       box.innerHTML=`<button class="linkbtn" data-back="1">← All features</button><h4 style="margin:8px 0 4px;">👥 Users</h4><p class="note" style="margin-top:0;">Only people you create here can sign in. You (admin) always see everything.</p>${(()=>{ const w=F.filter(f=>isOff(f[1])||isSoon(f[1])); return w.length?`<div style="background:#fff7ed;border:1px solid #f59e0b;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;"><b>⚠ ${w.length} option${w.length===1?' is':'s are'} hidden or “Coming soon” for EVERYONE</b> — nobody but you sees ${w.length===1?'it':'them'}, even with access: ${w.slice(0,12).map(f=>esc(f[2])).join(', ')}${w.length>12?' …':''}.<div style="margin-top:6px;"><button class="btn" id="uAllLive">▶ Make all of them live</button></div></div>`:''; })()}
       <div style="border:2px solid #2563eb;border-radius:12px;padding:12px;margin:8px 0;"><b>➕ Add a user</b><p class="note" style="margin:2px 0 6px;">Create the login here and give the ID and password to the person. No Claude invite needed — they just sign in on the app screen.</p>
         <label>Employee name</label><input type="text" id="nuName" placeholder="e.g. Rahul Sharma"><label>Job role</label><input type="text" id="nuJob" placeholder="e.g. Warehouse packer, Store manager"><label>Gmail (for login code)</label><input type="email" id="nuEmail" placeholder="e.g. rahul@gmail.com (empty = company Gmail)"><label>Date of joining</label><input type="date" id="nuDoj"><label>User ID</label><input type="text" id="nuId" placeholder="e.g. rahul" autocapitalize="none"><label>Password</label><div style="display:flex;gap:6px;"><input type="text" id="nuPw" placeholder="min 4 characters" style="flex:1;"><button class="btn ghost" id="nuGen" type="button">Generate</button></div>
@@ -8335,7 +8363,7 @@ document.addEventListener('visibilitychange',function(){ if(!document.hidden) pu
 window.addEventListener('pagehide',function(){ try{ if(dbOK()&&mine()!=='offline') db.doc('presence/'+key(uid())).set({uid:uid(),name:myName(),st:'offline',ts:Date.now()}); }catch(e){} });
 })();
 </script>
-<style id="mobfix" media="not all">@media (max-width:640px){
+<style id="mobfix">@media (max-width:640px){
 header.top{gap:6px !important;padding:10px 10px !important;flex-wrap:nowrap;max-width:100vw;overflow:visible}
 header.top .toplogo{display:none !important}
 header.top .ptitle{flex:1 1 0 !important;min-width:0 !important;overflow:hidden}
@@ -8790,7 +8818,11 @@ function dayKey(t){ var d=new Date(t||Date.now()); return d.getFullYear()+'-'+St
 function dbOn(){ return typeof usingDb!=='undefined'&&usingDb; }
 async function loadForms(){ if(!dbOn()) return; try{ var d=await db.doc('meta/workforms').get(); FORMS=(d.exists&&d.data().forms)||[]; loaded=true; }catch(e){} }
 function norm(x){ return String(x||'').trim().toLowerCase(); }
-function formFor(u){ if(!u) return null; for(var i=0;i<FORMS.length;i++){ var f=FORMS[i]; if(!(f.fields&&f.fields.length)) continue; if((f.users||[]).indexOf(u.id)>-1||(f.roles||[]).indexOf(u.role)>-1||(f.jobs||[]).some(function(j){return norm(j)&&norm(j)===norm(u.job)})) return f; } return null; }
+function pickForm(L,u){ if(!u) return null; var ok=L.filter(function(f){ return f.fields&&f.fields.length; });
+  return ok.filter(function(f){ return (f.users||[]).indexOf(u.id)>-1; })[0]
+      || ok.filter(function(f){ return (f.jobs||[]).some(function(j){ return norm(j)&&norm(j)===norm(u.job); }); })[0]
+      || ok.filter(function(f){ return u.role&&u.role!=='custom'&&(f.roles||[]).indexOf(u.role)>-1; })[0] || null; }
+function formFor(u){ return pickForm(FORMS,u); }
 function me(){ var c=ctx(); if(!c) return null; var id=c.id(); return id?c.users()[id]:null; }
 async function todayDoc(u){ try{ var d=await db.doc('workreports/'+u.id+'_'+dayKey()).get(); return d.exists?d.data():null; }catch(e){ return null; } }
 
@@ -8846,7 +8878,7 @@ function canMgr(){ var c=ctx(); if(!c) return false; if(c.admin()) return true; 
 setInterval(function(){ admBtn.style.display=canMgr()?'':'none'; },1200);
 var draft=[], tab='forms';
 function uid2(p){ return p+Math.random().toString(36).slice(2,7); }
-function openAdm(){ loadForms().then(function(){ draft=JSON.parse(JSON.stringify(FORMS)); tab='forms'; drawAdm(); }); }
+function openAdm(){ loadForms().then(function(){ draft=JSON.parse(JSON.stringify(FORMS)); draft.forEach(function(f){ f.roles=(f.roles||[]).filter(function(r){ return r!=='custom'; }); }); tab='forms'; drawAdm(); }); }
 admBtn.addEventListener('click',function(){ setTimeout(openAdm,30); });
 function jobsList(){ var c=ctx(), seen={}, out=[]; Object.values(c.users()).forEach(function(u){ var j=String(u.job||'').trim(); if(j&&!seen[norm(j)]){ seen[norm(j)]=1; out.push(j); } }); return out; }
 function drawAdm(){
@@ -8861,18 +8893,21 @@ function drawForms(){
     return '<div class="box" data-i="'+i+'"><div class="fr"><input type="text" data-k="name" value="'+esc(f.name||'')+'" placeholder="Form name, e.g. Return department daily report"><button class="btn ghost" data-del="'+i+'">Delete form</button></div>'
     +'<b style="font-size:12px">Who must fill it</b>'
     +(jobs.length?'<div class="fr"><span class="note" style="margin:0">Job titles:</span>'+jobs.map(function(j){ return '<label class="chk"><input type="checkbox" data-job="'+esc(j)+'"'+((f.jobs||[]).some(function(x){return norm(x)===norm(j)})?' checked':'')+'> '+esc(j)+'</label>'; }).join('')+'</div>':'')
-    +'<div class="fr"><span class="note" style="margin:0">Roles:</span>'+Object.keys(roles).filter(function(r){return r!=='owner'&&r!=='developer'}).map(function(r){ return '<label class="chk"><input type="checkbox" data-role="'+r+'"'+((f.roles||[]).indexOf(r)>-1?' checked':'')+'> '+esc(String(roles[r]).split(' (')[0])+'</label>'; }).join('')+'</div>'
+    +'<div class="fr"><span class="note" style="margin:0">Roles:</span>'+Object.keys(roles).filter(function(r){return r!=='owner'&&r!=='developer'&&r!=='custom'}).map(function(r){ return '<label class="chk"><input type="checkbox" data-role="'+r+'"'+((f.roles||[]).indexOf(r)>-1?' checked':'')+'> '+esc(String(roles[r]).split(' (')[0])+'</label>'; }).join('')+'</div>'
     +'<details><summary style="cursor:pointer;font-weight:600;font-size:13px">Or pick individual people ('+(f.users||[]).filter(function(x){ return us.some(function(u){ return u.id===x; }); }).length+')</summary><div class="fr">'+us.map(function(u){ return '<label class="chk"><input type="checkbox" data-user="'+esc(u.id)+'"'+((f.users||[]).indexOf(u.id)>-1?' checked':'')+'> '+esc(u.label||u.name||u.loginId)+'</label>'; }).join('')+'</div></details>'
+    +'<p class="note" data-who="'+i+'" style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--line-2)"></p>'
     +'<b style="font-size:12px;display:block;margin-top:8px">What they fill in</b>'
     +(f.fields||[]).map(function(fl,j){ return '<div class="fr"><input type="text" data-fl="'+j+'" value="'+esc(fl.label)+'" placeholder="Question, e.g. Covers checked"><select data-ft="'+j+'"><option value="num"'+(fl.type==='num'?' selected':'')+'>Number</option><option value="text"'+(fl.type==='text'?' selected':'')+'>Short text</option><option value="long"'+(fl.type==='long'?' selected':'')+'>Long text</option><option value="rate"'+(fl.type==='rate'?' selected':'')+'>Rating 1–5</option><option value="yn"'+(fl.type==='yn'?' selected':'')+'>Yes / No</option></select>'+(fl.type==='num'?'<select data-fro="'+j+'" title="How this number counts"><option value="">Counts: auto</option><option value="chk"'+(fl.role==='chk'?' selected':'')+'>Adds to covers checked</option><option value="dmg"'+(fl.role==='dmg'?' selected':'')+'>Damaged (subtracts)</option><option value="wrg"'+(fl.role==='wrg'?' selected':'')+'>Wrong (subtracts)</option><option value="oth"'+(fl.role==='oth'?' selected':'')+'>Just show (not counted)</option></select>':'')+(fl.type==='num'?'<input type="number" min="0" data-fta="'+j+'" value="'+(fl.target||'')+'" placeholder="Daily target" title="Daily target (optional)" style="width:120px">':'')+'<label class="chk"><input type="checkbox" data-fr="'+j+'"'+(fl.req?' checked':'')+'> Required</label><button class="btn ghost" data-fx="'+j+'">✕</button></div>'; }).join('')
     +'<button class="btn ghost" data-addf="'+i+'">+ Add question</button></div>'; }).join('')
    +'<div class="hht-actions"><button class="btn ghost" id="wfNew">+ New form</button><button class="btn ghost" id="wfEx">+ Example: Return department</button><button class="btn ghost" id="wfEx2">+ Example: Developer / office staff</button><button class="btn" id="wfSave">Save forms</button></div><p class="note" id="wfMsg"></p>';
+  var who=function(){ B.querySelectorAll('[data-who]').forEach(function(el){ var f=draft[+el.dataset.who], L=us.filter(function(u){ return !u.blocked&&pickForm(draft,u)===f; }).map(function(u){ return u.label||u.name||u.loginId; }); el.innerHTML=L.length?'<b>Will be asked ('+L.length+'):</b> '+esc(L.join(', ')):'<b>Nobody is asked for this form yet</b> — tick a job title, a role, or pick people.'; }); }; who();
   B.querySelectorAll('.box').forEach(function(bx){ var i=+bx.dataset.i, f=draft[i];
     bx.addEventListener('input',function(e){ var t=e.target; if(t.dataset.k==='name') f.name=t.value; if(t.dataset.fl!=null) f.fields[+t.dataset.fl].label=t.value; });
     bx.addEventListener('change',function(e){ var t=e.target;
       if(t.dataset.job!=null){ f.jobs=(f.jobs||[]).filter(function(x){return norm(x)!==norm(t.dataset.job)}); if(t.checked) f.jobs.push(t.dataset.job); }
       if(t.dataset.role){ f.roles=(f.roles||[]).filter(function(x){return x!==t.dataset.role}); if(t.checked) f.roles.push(t.dataset.role); }
       if(t.dataset.user){ f.users=(f.users||[]).filter(function(x){return x!==t.dataset.user}); if(t.checked) f.users.push(t.dataset.user); }
+      if(t.dataset.job!=null||t.dataset.role||t.dataset.user) who();
       if(t.dataset.ft!=null){ f.fields[+t.dataset.ft].type=t.value; drawForms(); } if(t.dataset.fta!=null){ f.fields[+t.dataset.fta].target=t.value?Number(t.value):undefined; } if(t.dataset.fro!=null) f.fields[+t.dataset.fro].role=t.value||undefined; if(t.dataset.fr!=null) f.fields[+t.dataset.fr].req=t.checked; });
     bx.addEventListener('click',function(e){ var t=e.target.closest('button'); if(!t) return;
       if(t.dataset.del!=null){ draft.splice(i,1); drawForms(); }
@@ -10271,7 +10306,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  var items=[['dash','Home','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'],['inv','Inventory','<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/>'],['scan','Scan','<path d="M4 8V5a1 1 0 011-1h3"/><path d="M16 4h3a1 1 0 011 1v3"/><path d="M20 16v3a1 1 0 01-1 1h-3"/><path d="M8 20H5a1 1 0 01-1-1v-3"/><path d="M4 12h16"/>'],['returns','Returns','<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'],['more','More','<path d="M4 7h16M4 12h16M4 17h16"/>']];
  var bar=document.createElement('div'); bar.id='mTab';
  items.forEach(function(it){ var b=document.createElement('button'); b.type='button'; b.dataset.m=it[0]; if(it[0]==='scan') b.className='fab'; b.innerHTML=(it[0]==='scan'?'<i class="fabc"><svg viewBox="0 0 24 24">'+it[2]+'</svg></i>':'<svg viewBox="0 0 24 24">'+it[2]+'</svg>')+'<span>'+it[1]+'</span>'; b.addEventListener('click',function(){ if(it[0]==='more'){ var t=document.getElementById('menuToggle'); if(t) t.click(); return; } var n=document.querySelector('nav button[data-tab="'+tabOf(it[0])+'"]'); if(n) n.click(); setTimeout(sync,150); }); bar.appendChild(b); });
- function usable(t){ var n=document.querySelector('nav button[data-tab="'+t+'"]'); return !!n&&!n.classList.contains('feat-off')&&!n.classList.contains('feat-soon'); }
+ function usable(t){ var n=document.querySelector('nav button[data-tab="'+t+'"]'); return !!n&&!n.classList.contains('feat-off')&&!n.classList.contains('feat-soon')&&!(window.nxDenySet&&window.nxDenySet.has('tab:'+t)); }
  function canMove(){ return usable('ledger')||usable('scanpcs'); }
  function tabOf(m){ return m==='scan'?(canMove()?'scan':'inv'):m; }
  document.body.appendChild(bar);

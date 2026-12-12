@@ -93,7 +93,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:ho
   </section>
 
   <section class="sec" id="s-staff">
-    <div class="top"><h1>Staff &amp; permissions</h1><span class="sp"></span><input type="text" id="stQ" placeholder="Search name, ID, job…" style="max-width:240px"><button class="btn" id="stAdd">+ New staff</button></div>
+    <div class="top"><h1>Staff &amp; permissions</h1><span class="sp"></span><input type="text" id="stQ" placeholder="Search name, ID, job…" style="max-width:240px"><button class="btn g" id="stJobs">Job roles &amp; tabs</button><button class="btn" id="stAdd">+ New staff</button></div>
     <div class="card"><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Login code goes to</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div></div>
   </section>
 
@@ -226,9 +226,41 @@ fetch('../version.json',{cache:'no-store'}).then(function(r){return r.json();}).
 /* ---------- staff ---------- */
 $('stQ').addEventListener('input',drawStaff);
 function drawStaff(){var q=$('stQ').value.trim().toLowerCase();var U=Object.keys(users).map(function(k){return users[k];}).filter(function(u){return !q||(nameOf(u)+' '+(u.loginId||'')+' '+(u.job||'')).toLowerCase().indexOf(q)>=0;}).sort(function(a,b){return nameOf(a).localeCompare(nameOf(b));});
-  $('stRows').innerHTML=U.map(function(u){var li=lastIn(u.id);return '<tr><td><b>'+esc(nameOf(u))+'</b>'+(u.job?'<div class="muted small">'+esc(u.job)+'</div>':'')+'</td><td>'+esc(u.loginId||'—')+'</td><td>'+esc(RNAME[u.role]||u.role||'Custom')+(u.adm?' <span class="pill b">Admin</span>':'')+'</td><td class="small">'+(u.email?esc(u.email):'<span class="muted">Company Gmail</span>')+'</td><td><span class="pill '+(u.blocked?'bad':'ok')+'">'+(u.blocked?'Paused':'Active')+'</span></td><td class="muted small">'+(li?when(li):'—')+'</td><td><button class="btn g s" data-edit="'+esc(u.id)+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="7" class="muted">No staff found.</td></tr>';}
+  $('stRows').innerHTML=U.map(function(u){var li=lastIn(u.id);return '<tr><td><b>'+esc(nameOf(u))+'</b>'+(u.job?'<div class="muted small">'+esc(u.job)+'</div>':'')+'</td><td>'+esc(u.loginId||'—')+'</td><td>'+esc(RNAME[u.role]||u.role||'Custom')+(u.adm?' <span class="pill b">Admin</span>':'')+(jobRuleOf(u.job)&&jobRuleOf(u.job).on!==false?' <span class="pill ok" title="Tabs come from the job role">Job tabs</span>':'')+'</td><td class="small">'+(u.email?esc(u.email):'<span class="muted">Company Gmail</span>')+'</td><td><span class="pill '+(u.blocked?'bad':'ok')+'">'+(u.blocked?'Paused':'Active')+'</span></td><td class="muted small">'+(li?when(li):'—')+'</td><td><button class="btn g s" data-edit="'+esc(u.id)+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="7" class="muted">No staff found.</td></tr>';}
 $('stRows').addEventListener('click',function(e){var b=e.target.closest('[data-edit]');if(b)openUser(b.dataset.edit);});
 $('stAdd').addEventListener('click',function(){openUser(null);});
+/* ---- job roles: one set of tabs per job / department; everyone with that job gets exactly those tabs ---- */
+var jobRoles=[];
+function jnorm(x){return String(x||'').trim().toLowerCase();}
+function jobRuleOf(j){j=jnorm(j);return j?jobRoles.filter(function(r){return jnorm(r.name)===j;})[0]||null:null;}
+function jobNames(){var seen={},out=[];jobRoles.forEach(function(r){if(r.name&&!seen[jnorm(r.name)]){seen[jnorm(r.name)]=1;out.push(r.name);}});Object.keys(users).forEach(function(k){var j=String(users[k].job||'').trim();if(j&&!seen[jnorm(j)]){seen[jnorm(j)]=1;out.push(j);}});return out.sort(function(a,b){return a.localeCompare(b);});}
+function jobCount(j){return Object.keys(users).filter(function(k){return jnorm(users[k].job)===jnorm(j);}).length;}
+async function saveJobRoles(){await db.doc('meta/jobroles').set({list:jobRoles,ts:Date.now()});}
+function openJobs(){
+  $('pan').innerHTML='<div class="row"><h2 style="flex:1">Job roles &amp; tabs</h2><button class="btn g s" id="dClose">Close</button></div>'+
+   '<p class="muted small">Set the tabs once for a job role (for example RETURN DEPARTMENT). Everyone whose <b>Job / department</b> is that name sees exactly those tabs — also every new ID you create with that job. A job with no rule keeps using each person\'s own ticks.</p>'+
+   '<div class="tw"><table><thead><tr><th>Job role</th><th>Staff</th><th>Tabs</th><th></th></tr></thead><tbody>'+(jobNames().map(function(j){var r=jobRuleOf(j);return '<tr><td><b>'+esc(j)+'</b></td><td>'+jobCount(j)+'</td><td>'+(r?(r.on===false?'<span class="pill warn">Rule switched off</span>':'<span class="pill ok">'+(r.allow||[]).length+' sections</span>'):'<span class="muted small">Each person\'s own</span>')+'</td><td><button class="btn g s" data-job="'+esc(j)+'">'+(r?'Change':'Set tabs')+'</button></td></tr>';}).join('')||'<tr><td colspan="4" class="muted">No job roles yet.</td></tr>')+'</tbody></table></div>'+
+   '<div class="row" style="margin-top:14px"><div class="gr"><label class="f">New job role</label><input type="text" id="jNew" placeholder="e.g. PACKING"></div><button class="btn" id="jAdd" style="align-self:flex-end">Add</button></div><div class="err" id="jErr"></div>';
+  $('drawer').style.display='block';$('dClose').onclick=closeDrawer;
+  $('pan').querySelectorAll('[data-job]').forEach(function(b){b.onclick=function(){openJob(b.dataset.job);};});
+  $('jAdd').onclick=function(){var n=$('jNew').value.trim();if(!n){$('jErr').textContent='Type the job role name.';return;}openJob(n);};
+}
+function openJob(name){var r=jobRuleOf(name),isNew=!r,al=r?(r.allow||[]):(ROLES.staff||[]).slice(),dn=r?(r.deny||[]):[];
+  var people=Object.keys(users).filter(function(k){return jnorm(users[k].job)===jnorm(name);}).map(function(k){return nameOf(users[k]);});
+  $('pan').innerHTML='<div class="row"><h2 style="flex:1">'+esc(name)+'</h2><button class="btn g s" id="jBack">‹ All job roles</button></div>'+
+   '<p class="muted small">'+(people.length?'<b>'+people.length+' staff:</b> '+esc(people.join(', ')):'No staff has this job yet. Type this exact name in a person\'s <b>Job / department</b> to give it.')+'</p>'+
+   '<label class="chk"><input type="checkbox" id="jOn"'+(!r||r.on!==false?' checked':'')+'> <b>Use these tabs for everyone with this job</b></label>'+
+   '<label class="f">Main sections (tabs) this job can open</label><div id="jAllow">'+SECT.map(function(s){return '<label class="chk"><input type="checkbox" data-al="'+s[0]+'"'+(al.indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>';}).join('')+'</div>'+
+   '<details style="margin-top:10px"'+(dn.length?' open':'')+'><summary style="cursor:pointer;font-weight:700">Every tab, button and option ('+F.length+') — untick to hide just that one</summary><div id="jDeny">'+(F.length?featBoxes(dn):'<p class="muted small">The feature list could not be loaded.</p>')+'</div></details>'+
+   '<div class="row" style="margin-top:16px"><button class="btn" id="jSave">Save job role</button>'+(isNew?'':'<button class="btn r" id="jDel">Remove rule</button>')+'</div><div class="err" id="jErr"></div>';
+  $('jBack').onclick=openJobs;
+  $('jSave').onclick=async function(){var allow=[].filter.call($('jAllow').querySelectorAll('[data-al]'),function(c){return c.checked;}).map(function(c){return c.dataset.al;});
+    var deny=F.length?[].filter.call($('jDeny').querySelectorAll('[data-fk]'),function(c){return !c.checked;}).map(function(c){return c.dataset.fk;}):dn.slice();
+    var n={name:name,on:!!$('jOn').checked,allow:allow,deny:deny,ts:Date.now()};jobRoles=jobRoles.filter(function(x){return jnorm(x.name)!==jnorm(name);}).concat([n]);
+    try{await saveJobRoles();log('Admin panel: job role tabs',name+' · '+allow.length+' sections');toast('Saved. It applies on their screens within a moment.');drawStaff();openJobs();}catch(e){$('jErr').textContent='Could not save: '+(e&&e.message||e);}};
+  if(!isNew)$('jDel').onclick=async function(){if(!confirm('Remove the tab rule for '+name+'? Staff with this job go back to their own ticks.'))return;jobRoles=jobRoles.filter(function(x){return jnorm(x.name)!==jnorm(name);});try{await saveJobRoles();log('Admin panel: job role rule removed',name);toast('Removed.');drawStaff();openJobs();}catch(e){$('jErr').textContent='Could not remove.';}};
+}
+$('stJobs').addEventListener('click',openJobs);
 function closeDrawer(){$('drawer').style.display='none';$('pan').innerHTML='';}
 $('drawer').addEventListener('click',function(e){if(e.target===$('drawer'))closeDrawer();});
 function featBoxes(deny){return MAIN.filter(function(m){return m[0]!=='dash';}).map(function(m){var ss=F.filter(function(f){return f[0]===m[0]&&f[1]!=='btn:guide';});if(!ss.length)return '';return '<div style="margin:10px 0 2px;font-weight:800;font-size:12px;color:var(--pri)">'+esc(m[1])+'</div>'+ss.map(function(f){return '<label class="chk"><input type="checkbox" data-fk="'+esc(f[1])+'"'+(deny.indexOf(f[1])>=0?'':' checked')+'> '+esc(f[2])+'</label>';}).join('');}).join('');}
@@ -236,7 +268,7 @@ function openUser(id){var u=id?users[id]:null,isNew=!u;u=u||{role:defRole,allow:
   $('pan').innerHTML='<div class="row"><h2 style="flex:1">'+(isNew?'New staff':esc(nameOf(u)))+'</h2><button class="btn g s" id="dClose">Close</button></div>'+
   '<div id="dCred"></div>'+
   '<label class="f">Name</label><input type="text" id="dName" value="'+esc(u.label||'')+'">'+
-  '<div class="row"><div class="gr"><label class="f">User ID (for sign-in)</label><input type="text" id="dId" value="'+esc(u.loginId||'')+'" autocapitalize="off"></div><div class="gr"><label class="f">Job / department</label><input type="text" id="dJob" value="'+esc(u.job||'')+'"></div></div>'+
+  '<div class="row"><div class="gr"><label class="f">User ID (for sign-in)</label><input type="text" id="dId" value="'+esc(u.loginId||'')+'" autocapitalize="off"></div><div class="gr"><label class="f">Job / department</label><input type="text" id="dJob" list="dJobs" value="'+esc(u.job||'')+'"><datalist id="dJobs">'+jobNames().map(function(j){return '<option value="'+esc(j)+'">';}).join('')+'</datalist></div></div><div id="dJobNote"></div>'+
   '<label class="f">Gmail for the login code (empty = company Gmail)</label><input type="email" id="dMail" value="'+esc(u.email||'')+'" placeholder="name@gmail.com">'+
   '<label class="f">Role</label><div class="muted small" style="margin:-2px 0 4px"><b>Picker</b>: sees only his picking list on phone / HHT. <b>Inventory plan</b>: uploads the inventory and picking lists and gives bins to pickers.</div><select id="dRole">'+['picker','invplan','staff','manager','viewer','owner','developer','custom'].map(function(r){return '<option value="'+r+'"'+((u.role||'custom')===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('')+'</select>'+
   '<label class="f">Main sections this person can open</label><div id="dAllow">'+SECT.map(function(s){return '<label class="chk"><input type="checkbox" data-al="'+s[0]+'"'+(al.indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>';}).join('')+'</div>'+
@@ -245,6 +277,7 @@ function openUser(id){var u=id?users[id]:null,isNew=!u;u=u||{role:defRole,allow:
   '<div class="row" style="margin-top:16px"><button class="btn" id="dSave">'+(isNew?'Create staff':'Save changes')+'</button>'+
   (isNew?'':'<button class="btn g" id="dPw">New password</button><button class="btn g" id="dBlock">'+(u.blocked?'Restore access':'Pause access')+'</button><button class="btn r" id="dDel">Delete</button>')+'</div><div class="err" id="dErr"></div>';
   $('drawer').style.display='block';$('dClose').onclick=closeDrawer;
+  var jn=function(){var r=jobRuleOf($('dJob').value);$('dJobNote').innerHTML=r&&r.on!==false?'<div class="cred" style="margin:8px 0">This job role has its own tabs ('+(r.allow||[]).length+' sections). <b>They are used for this person</b> — the section ticks below are only used if the job rule is removed. Change them in Staff → Job roles &amp; tabs.</div>':'';};jn();$('dJob').oninput=jn;
   $('dRole').onchange=function(){var r=$('dRole').value;if(ROLES[r])[].forEach.call($('dAllow').querySelectorAll('[data-al]'),function(c){c.checked=ROLES[r].indexOf(c.dataset.al)>=0;});};
   $('dAllow').onchange=function(){var a=picked();var hit=Object.keys(ROLES).filter(function(r){return r===$('dRole').value&&ROLES[r].length===a.length&&ROLES[r].every(function(x){return a.indexOf(x)>=0;});})[0];if(!hit)$('dRole').value='custom';};
   function picked(){return [].filter.call($('dAllow').querySelectorAll('[data-al]'),function(c){return c.checked;}).map(function(c){return c.dataset.al;});}
@@ -328,6 +361,7 @@ $('bkUsers').addEventListener('click',function(){csv([['Name','User ID','Job','R
   db.collection('activity').onSnapshot(function(sn){var a=[];sn.forEach(function(d){var v=d.data();if(v&&v.ts)a.push({ts:v.ts,uid:v.uid||'',name:v.name||'',job:v.job||'',action:v.action||'',detail:v.detail||'',dev:v.dev||'',build:v.build||0});});a.sort(function(x,y){return y.ts-x.ts;});acts=a;if(me){drawOver();drawAct();drawStaff();}});
   db.collection('usage').onSnapshot(function(sn){var a=[],old=dayKey(Date.now()-35*864e5);sn.forEach(function(d){var v=d.data();if(!v||!v.day)return;if(v.day<old){try{db.doc('usage/'+d.id).delete();}catch(e){}return;}a.push(v);});uses=a;if(me)drawOver();});
   db.doc('meta/features').onSnapshot(function(sn){var o=sn&&sn.exists?sn.data():{};feat={st:Object.assign({},o.st||{}),soon:Array.isArray(o.soon)?o.soon:[],sw:Object.assign({},o.sw||{})};(o.off||[]).forEach(function(k){if(feat.st[k]===undefined)feat.st[k]='off';});if(me)drawFeat();});
+  db.doc('meta/jobroles').onSnapshot(function(sn){jobRoles=((sn&&sn.exists&&sn.data().list)||[]).slice();if(me)drawStaff();});
   db.doc('meta/appsettings').onSnapshot(function(sn){cfg=sn&&sn.exists?Object.assign({},sn.data()):{};if(me)drawSet();});
   try{var d=await db.doc('meta/usersettings').get();if(d.exists&&d.data().defRole)defRole=d.data().defRole;}catch(e){}
   var b=$('lgGo');b.disabled=false;b.textContent='Sign in';
