@@ -59,8 +59,11 @@ if (!config.bot) config.bot = {
   options: ['Wrong item', 'Damaged', 'Refund', 'Order status', 'Other'],
   ticketAssigned: 'Thank you! ✅ Your ticket *#{ticket}* ({issue}) has been raised and assigned to our support executive *{agent}*. They will reply to you shortly.',
   ticketWaiting: 'Thank you! ✅ We have raised your ticket *#{ticket}* ({issue}). Our customer executive will contact you shortly.',
-  closedNote: 'Our team is available Monday to Saturday, 10 AM to 7 PM, so we will contact you {opens}.'
+  closedNote: 'Our team is available Monday to Saturday, 10 AM to 7 PM, so we will contact you {opens}.',
+  askLanguage: true,
+  langMenu: 'Welcome to *Aestmo Brand Support* 🙏\nPlease choose your language / अपनी भाषा चुनें:'
 };
+if (config.bot.askLanguage === undefined) { config.bot.askLanguage = true; config.bot.langMenu = 'Welcome to *Aestmo Brand Support* 🙏\nPlease choose your language / अपनी भाषा चुनें:'; }
 if (!config.signature) config.signature = { enabled: true, style: 'bottom', team: 'Aestmo Brand Support' };
 saveJson('config.json', config);
 
@@ -379,7 +382,7 @@ async function maybeAutoReply(m, chatId) {
   lastAuto[chatId] = Date.now(); saveJson('auto-replied.json', lastAuto);
   try {
     const text = h.message.replace(/\{opens\}/g, nextOpenText());
-    await sendSystem(chatId, text, 'Auto-reply');
+    await sendSystemTr(chatId, text, 'Auto-reply');
     console.log('After-hours auto-reply sent to', chatId); dayRec().autoReplies++; saveStats();
   } catch (e) { console.log('Auto-reply failed:', e.message); }
 }
@@ -418,7 +421,7 @@ async function askRating(chatId, staffName) {
   const prev = ratingAsk[chatId];
   if (prev && Date.now() - prev.at < 3 * 24 * 3600 * 1000) return;     // max once per 3 days per customer
   try {
-    await sendSystem(chatId, r.message, 'Rating request');
+    await sendSystemTr(chatId, r.message, 'Rating request');
     ratingAsk[chatId] = { at: Date.now(), staff: staffName, answered: false }; saveJson('rating-ask.json', ratingAsk);
   } catch (e) { console.log('Rating request failed:', e.message); }
 }
@@ -441,7 +444,7 @@ function handleRatingReply(m, chatId) {
   io.emit('meta', { chatId, meta: mt });
   const r = config.rating || {};
   const txt = n >= 4 ? r.thanksGood : r.thanksBad;
-  if (txt) sendSystem(chatId, txt, 'Rating request').catch(() => {});
+  if (txt) sendSystemTr(chatId, txt, 'Rating request').catch(() => {});
   return true;
 }
 
@@ -490,11 +493,23 @@ async function botHandle(m, chatId) {
     if (mt.assignedKey && mt.status !== 'resolved' && onlineStaff().some(x => x.key === mt.assignedKey && !x.away)) return false;
     if (b.mode === 'offline' && teamAvailable()) return false;
     try { if (wa.getContactById) { const ct = await wa.getContactById(chatId); if (ct && (ct.isEnterprise || ct.isMe)) return false; } } catch {}
-    botState[chatId] = { step: 'asked', issue: pickIssue(m.body), texts: [m.body || ''] };
-    // customer already explained in detail (order id / long text / photo) -> raise ticket after a short pause
+    // customer already explained in detail (order id / long text / photo) -> raise ticket soon after the welcome
     const detailed = /\b(OD\d{12,}|\d{3}-\d{7}-\d{7})\b/.test(m.body || '') || (m.body || '').split(/\s+/).length >= 8 || m.hasMedia;
-    await sendSystem(chatId, b.welcome.replace(/\{name\}/g, await firstName(chatId)), 'Aestmo Bot');
-    if (detailed) scheduleTicket(chatId, 30000);
+    botState[chatId] = { step: 'asked', issue: pickIssue(m.body), texts: [m.body || ''], detailed };
+    if (b.askLanguage && !mt.lang) {
+      botState[chatId].step = 'lang';
+      await sendSystem(chatId, langMenu(), 'Aestmo Bot');
+      return true;
+    }
+    await sendWelcome(chatId);
+    return true;
+  }
+  if (st.step === 'lang') {
+    let lg = parseLang(m.body);
+    if (!lg && m.body && m.body.trim().length > 3) { try { lg = await detectLang(m.body); } catch {} st.texts.push(m.body); if (!st.issue) st.issue = pickIssue(m.body); }
+    const mt = meta[chatId] || { status: 'open' }; mt.lang = lg || 'en'; meta[chatId] = mt; saveJson('chat-meta.json', meta);
+    io.emit('meta', { chatId, meta: mt });
+    await sendWelcome(chatId);
     return true;
   }
   if (st.step === 'asked' || st.step === 'collect') {
@@ -503,6 +518,20 @@ async function botHandle(m, chatId) {
     return true;
   }
   return false;
+}
+async function sendWelcome(chatId) {
+  const st = botState[chatId]; if (!st) return;
+  st.step = 'asked';
+  await sendSystemTr(chatId, config.bot.welcome.replace(/\{name\}/g, await firstName(chatId)), 'Aestmo Bot');
+  if (st.detailed) scheduleTicket(chatId, 30000);
+}
+async function detectLang(text) {
+  if (DEMO && !config.ai.geminiApiKey) return /[\u0900-\u097F]/.test(text) ? 'hi' : 'en';
+  const r = (await callGemini({
+    systemInstruction: { parts: [{ text: 'Which language is this message in? Answer with exactly one code: en, hi (Hindi in Devanagari), hinglish (Hindi in Roman letters), ta, te, bn, mr, gu, kn. If unsure answer en.' }] },
+    contents: [{ role: 'user', parts: [{ text: String(text).slice(0, 500) }] }], generationConfig: { temperature: 0, maxOutputTokens: 10 }
+  })).trim().toLowerCase().replace(/[^a-z]/g, '');
+  return LANGS[r] ? r : 'en';
 }
 function scheduleTicket(chatId, ms) {
   const st = botState[chatId]; if (!st) return;
@@ -524,7 +553,7 @@ async function raiseTicket(chatId) {
   dayRec().tickets = (dayRec().tickets || 0) + 1; saveStats();
   let text = (assignedOnline ? b.ticketAssigned : b.ticketWaiting).replace(/\{ticket\}/g, no).replace(/\{issue\}/g, issue).replace(/\{agent\}/g, (m2.assignedTo || '').split(' ')[0]);
   if (!isOpenNow() && b.closedNote) text += '\n\n' + b.closedNote.replace(/\{opens\}/g, nextOpenText());
-  await sendSystem(chatId, text, 'Aestmo Bot');
+  await sendSystemTr(chatId, text, 'Aestmo Bot');
   io.emit('meta', { chatId, meta: m2 }); io.emit('ticket', { chatId, no, issue });
   console.log('Ticket', no, 'raised for', chatId, issue);
   setTimeout(() => { if (botState[chatId] && botState[chatId].step === 'done') delete botState[chatId]; }, 10 * 60 * 1000);
@@ -620,6 +649,62 @@ async function callGemini(body) {
   throw new Error(lastErr);
 }
 
+// ---------- languages & translation ----------
+const LANGS = {
+  en: 'English', hi: 'हिंदी (Hindi)', hinglish: 'Hinglish', ta: 'தமிழ் (Tamil)', te: 'తెలుగు (Telugu)',
+  bn: 'বাংলা (Bengali)', mr: 'मराठी (Marathi)', gu: 'ગુજરાતી (Gujarati)', kn: 'ಕನ್ನಡ (Kannada)'
+};
+const LANG_ORDER = ['en', 'hi', 'hinglish', 'ta', 'te', 'bn', 'mr', 'gu', 'kn'];
+const LANG_FOR_AI = { en: 'English', hi: 'Hindi (Devanagari script)', hinglish: 'Hinglish (Hindi written in Roman/English letters)', ta: 'Tamil', te: 'Telugu', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', kn: 'Kannada' };
+const trCache = loadJson('translations.json', {});
+function trKey(text, to) { return to + ':' + crypto.createHash('md5').update(String(text)).digest('hex'); }
+async function translateText(text, to) {
+  if (!text || !to || to === 'en' && /^[\x00-\x7F\s\p{Emoji}\p{P}]*$/u.test(text)) return text;
+  const k = trKey(text, to); if (trCache[k]) return trCache[k];
+  if (DEMO && !config.ai.geminiApiKey) return `[${to}] ${text}`;
+  const out = (await callGemini({
+    systemInstruction: { parts: [{ text: `Translate WhatsApp messages for Aestmo Brand Support into ${LANG_FOR_AI[to] || to}. Keep the meaning, a warm polite tone, emojis, line breaks, *bold* markers, numbers, Order IDs, ticket numbers like #T1001 and names exactly. Return ONLY the translated message.` }] },
+    contents: [{ role: 'user', parts: [{ text: String(text) }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
+  })).trim();
+  if (out) { trCache[k] = out; const keys = Object.keys(trCache); if (keys.length > 5000) delete trCache[keys[0]]; saveJson('translations.json', trCache); }
+  return out || text;
+}
+async function translateMany(texts, to) {
+  const res = texts.map(t => trCache[trKey(t, to)] || null);
+  const todo = texts.map((t, i) => res[i] == null && t && t.trim() ? i : -1).filter(i => i >= 0);
+  if (DEMO && !config.ai.geminiApiKey) return texts.map(t => `[${to}] ${t}`);
+  if (todo.length) {
+    const raw = await callGemini({
+      systemInstruction: { parts: [{ text: `Translate each customer WhatsApp message into ${LANG_FOR_AI[to] || to} for a support agent. Keep Order IDs, numbers and emojis. If a message is already in that language, return it unchanged. Return a JSON object {"t": [translations in the same order]}.` }] },
+      contents: [{ role: 'user', parts: [{ text: JSON.stringify(todo.map(i => texts[i])) }] }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 4000, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { t: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['t'] } }
+    });
+    let arr = []; try { arr = JSON.parse(raw).t || []; } catch {}
+    todo.forEach((i, j) => { if (arr[j]) { res[i] = arr[j]; trCache[trKey(texts[i], to)] = arr[j]; } });
+    saveJson('translations.json', trCache);
+  }
+  return res.map((r, i) => r || texts[i]);
+}
+function parseLang(text) {
+  const t = String(text || '').trim().toLowerCase();
+  const n = t.match(/^\s*([1-9])\b/); if (n) return LANG_ORDER[+n[1] - 1] || null;
+  const names = { en: /english|अंग्रेजी|eng/, hi: /hindi|हिंदी|हिन्दी/, hinglish: /hinglish/, ta: /tamil|தமிழ்/, te: /telugu|తెలుగు/, bn: /bengali|bangla|বাংলা/, mr: /marathi|मराठी/, gu: /gujarati|ગુજરાતી/, kn: /kannada|ಕನ್ನಡ/ };
+  for (const [k, re] of Object.entries(names)) if (re.test(t)) return k;
+  return null;
+}
+function langMenu() {
+  return (config.bot.langMenu || 'Welcome to *Aestmo Brand Support* 🙏\nPlease choose your language / अपनी भाषा चुनें:') + '\n\n' +
+    LANG_ORDER.map((k, i) => `${i + 1}️⃣ ${LANGS[k]}`).join('\n') + '\n\nReply with the number.';
+}
+// send an automatic message in the customer's chosen language
+async function sendSystemTr(chatId, text, label) {
+  const lang = (meta[chatId] || {}).lang;
+  let out = text;
+  if (lang && lang !== 'en') { try { out = await translateText(text, lang); } catch (e) { console.log('Translate failed:', e.message); } }
+  return sendSystem(chatId, out, label);
+}
+
 function msgLine(m) {
   const who = m.fromMe ? 'AESTMO' : 'CUSTOMER';
   let body = m.body || '';
@@ -648,7 +733,7 @@ Our usual replies (use the same facts and tone):
 ${qr}
 
 Rules:
-- Reply in the SAME language and script the customer uses (English, Hindi, or Hinglish in Roman letters).
+- Reply in the customer's language: ${m.lang ? LANG_FOR_AI[m.lang] + ' (the customer chose this language)' : 'the SAME language and script the customer uses (English, Hindi, or Hinglish in Roman letters)'}.
 - Short, polite, friendly, like a real WhatsApp message (1-3 sentences). At most one emoji.
 - Never invent order status, tracking numbers, dates, prices or promises that are not in the chat or the policies above. If information is missing, ask the customer for it (e.g. Order ID, photo).
 - Answer the customer's latest unanswered message.
@@ -765,9 +850,12 @@ app.post('/api/chats/:id/seen', async (req, res) => {
 
 app.post('/api/chats/:id/send', async (req, res) => {
   if (!requireReady(res)) return;
-  let { text, media, sign } = req.body || {};
+  let { text, media, sign, translateTo } = req.body || {};
   try {
     let sent;
+    if (translateTo && translateTo !== 'en' && LANGS[translateTo] && text && text.trim()) {
+      try { text = await translateText(text.trim(), translateTo); } catch (e) { return res.status(500).json({ error: 'Translation failed, message not sent: ' + e.message }); }
+    }
     const sg = config.signature || {};
     if (sg.enabled && sign !== false && text && text.trim()) text = signText(text.trim(), req.staff);
     if (media && media.data) {
@@ -820,7 +908,8 @@ app.get('/api/avatar/:id', async (req, res) => {
 
 app.post('/api/chats/:id/meta', (req, res) => {
   const cur = meta[req.params.id] || { status: 'open' };
-  const { status, label, note, assignedTo, customName, assignKey } = req.body || {};
+  const { status, label, note, assignedTo, customName, assignKey, lang } = req.body || {};
+  if (lang !== undefined) { if (lang && LANGS[lang]) cur.lang = lang; else delete cur.lang; }
   const wasResolved = cur.status === 'resolved';
   if (assignKey !== undefined) {
     if (!assignKey) { delete cur.assignedKey; delete cur.assignedTo; }
@@ -1015,9 +1104,20 @@ app.post('/api/bot-settings', (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
   const b = req.body || {};
   if (['off', 'offline', 'always'].includes(b.mode)) config.bot.mode = b.mode;
+  if (b.askLanguage !== undefined) config.bot.askLanguage = !!b.askLanguage;
+  if (b.langMenu !== undefined && String(b.langMenu).trim()) config.bot.langMenu = String(b.langMenu).slice(0, 500);
   for (const f of ['welcome', 'ticketAssigned', 'ticketWaiting', 'closedNote']) if (b[f] !== undefined) config.bot[f] = String(b[f]).slice(0, 1500);
   if (Array.isArray(b.options)) config.bot.options = b.options.map(x => String(x).trim()).filter(Boolean).slice(0, 9);
   saveJson('config.json', config); res.json(config.bot);
+});
+
+
+app.get('/api/langs', (req, res) => res.json(LANG_ORDER.map(k => ({ code: k, name: LANGS[k] }))));
+app.post('/api/translate', async (req, res) => {
+  const { texts, to } = req.body || {};
+  if (!Array.isArray(texts) || !texts.length) return res.json({ t: [] });
+  try { res.json({ t: await translateMany(texts.slice(0, 40).map(x => String(x || '').slice(0, 2000)), LANGS[to] ? to : 'en') }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/quick-replies', (req, res) => res.json(quickReplies));
