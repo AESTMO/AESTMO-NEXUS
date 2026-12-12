@@ -592,6 +592,8 @@ async function sendWelcome(chatId) {
   await sendSystemTr(chatId, config.bot.welcome.replace(/\{name\}/g, await firstName(chatId)), 'Aestmo Bot');
   if (st.detailed) scheduleTicket(chatId, 30000);
 }
+const RETURN_NOTE = 'Sorry for the trouble. Returns and refunds are handled only by the platform you ordered from. Please raise the return or refund request in the same app (Flipkart, Amazon or Meesho) from My Orders. We cannot process returns or refunds from here, but we do note every complaint to improve our service. If you would like to share what went wrong with the product, please tell me.';
+const returnNote = () => (config.bot.returnNote || RETURN_NOTE);
 // simple rule-based executive, used when the AI is not reachable
 function ruleTurn(st) {
   const all = st.convo.filter(x => x.who === 'CUSTOMER').map(x => x.text).join('\n');
@@ -601,6 +603,7 @@ function ruleTurn(st) {
   const asked = st.asked = st.asked || {};
   const ask = (k, q) => { if (asked[k]) return null; asked[k] = 1; return { action: 'ask', reply: q, ...info }; };
   let r = null;
+  if (/refund|return|wapas|wapis|paisa|money back/i.test(all + ' ' + info.issue) && !asked.ret) { asked.ret = 1; return { action: 'inform', reply: returnNote(), ...info }; }
   if (!info.issue && all.replace(/\[PHOTO\/FILE SENT\]/g, '').trim().split(/\s+/).length < 4) r = ask('issue', 'Sure, I will help you. Please tell me what problem you are facing - wrong item, damaged product, return or refund, or order status?');
   if (!r && !info.orderId) r = ask('order', 'Sorry for the trouble. Please share your Order ID and tell me where you ordered from - Flipkart, Amazon or Meesho.');
   if (!r && /wrong|damag/i.test(info.issue) && !hasPhoto) r = ask('photo', 'Thank you. Please send a clear photo of the product you received and the packet label.');
@@ -626,7 +629,8 @@ Details to collect (skip anything the customer already gave, never ask the same 
 2. Order ID, and where they ordered (Flipkart / Amazon / Meesho). If they do not have the Order ID, ask the platform and the phone number or name used for the order, then continue.
 3. The phone model the cover was ordered for; for a wrong item also what they received; for damage what the damage is.
 4. For wrong or damaged items: a photo of the product and the packet label. A customer line starting with [PHOTO/FILE SENT] means they sent it. You cannot see photos - never describe them.
-5. What they want: replacement or refund (only for wrong item, damage, return).
+
+RETURNS AND REFUNDS - very important: Aestmo Brand Support cannot do returns or refunds. They are handled only by the platform the customer ordered from. As soon as the customer asks for a return, refund or money back, tell them once, politely and directly: "${returnNote()}" (say this in the customer's language) and use action "inform". Do not ask for Order ID or photos for a return/refund request. After that, if the customer shares a complaint about the product or service, collect the details (1-4) and raise a ticket as a complaint; if they only wanted the return/refund, do not raise a ticket.
 For order status only the Order ID and platform are needed.
 
 Rules:
@@ -634,10 +638,10 @@ Rules:
 - First acknowledge what they said (a short sorry if they have a problem), then ask the next thing.
 - No emojis, no markdown, no symbols, no numbered menus.
 - Never promise a refund, replacement, delivery date or timeline. Never invent order information, policies or stock. Do not say you are a human; if asked, say you are the Aestmo Brand Support assistant and a customer executive will take over.
-- Set action "ticket" when you have everything needed, or the customer asks for a human, is angry, says they have nothing more to share, cannot give more details, or asks something you cannot answer. Otherwise action "ask".
+- Set action "ticket" when you have everything needed, or the customer asks for a human, is angry, says they have nothing more to share, cannot give more details, or asks something you cannot answer. Use action "inform" only for the return/refund message above. Otherwise action "ask".
 - This is turn ${st.turns} of at most 6. On turn 6 you must use action "ticket".
 
-Answer ONLY with JSON: {"action":"ask" or "ticket","reply":"your message to the customer (empty when action is ticket)","issue":"","orderId":"","platform":"","product":"","problem":"one line summary in English","wants":""}`;
+Answer ONLY with JSON: {"action":"ask" or "inform" or "ticket","reply":"your message to the customer (empty when action is ticket)","issue":"","orderId":"","platform":"","product":"","problem":"one line summary in English","wants":""}`;
       const text = await callGemini({
         systemInstruction: { parts: [{ text: sys }] },
         contents: [{ role: 'user', parts: [{ text: 'Conversation so far:\n' + st.convo.slice(-24).map(x => `${x.who}: ${x.text}`).join('\n') + '\n\nWrite the JSON now.' }] }],
@@ -661,7 +665,8 @@ Answer ONLY with JSON: {"action":"ask" or "ticket","reply":"your message to the 
   st.convo.push({ who: 'AESTMO', text: reply });
   // customer went quiet: raise the ticket with whatever we have
   clearTimeout(st.timer);
-  st.timer = setTimeout(() => { if (botState[chatId] === st && st.step === 'ai') raiseTicket(chatId).catch(e => console.log('Ticket error:', e.message)); }, 4 * 60 * 1000);
+  const informed = out.action === 'inform';                                          // return/refund answered: no ticket unless they share a complaint
+  st.timer = setTimeout(() => { if (botState[chatId] === st && st.step === 'ai') { if (informed) endBot(chatId); else raiseTicket(chatId).catch(e => console.log('Ticket error:', e.message)); } }, (informed ? 10 : 4) * 60 * 1000);
 }
 async function detectLang(text) {
   if (DEMO && !config.ai.geminiApiKey) return /[\u0900-\u097F]/.test(text) ? 'hi' : 'en';
@@ -1364,7 +1369,7 @@ app.post('/api/rating-settings', (req, res) => {
 });
 
 
-app.get('/api/bot-settings', (req, res) => res.json(config.bot));
+app.get('/api/bot-settings', (req, res) => res.json({ ...config.bot, returnNote: returnNote() }));
 app.post('/api/bot-settings', (req, res) => {
   if (!req.staff.admin) return res.status(403).json({ error: 'Only admin' });
   const b = req.body || {};
@@ -1372,7 +1377,7 @@ app.post('/api/bot-settings', (req, res) => {
   if (b.askLanguage !== undefined) config.bot.askLanguage = !!b.askLanguage;
   if (b.aiChat !== undefined) config.bot.aiChat = !!b.aiChat;
   if (b.langMenu !== undefined && String(b.langMenu).trim()) config.bot.langMenu = String(b.langMenu).slice(0, 500);
-  for (const f of ['welcome', 'ticketAssigned', 'ticketWaiting', 'closedNote']) if (b[f] !== undefined) config.bot[f] = String(b[f]).slice(0, 1500);
+  for (const f of ['returnNote', 'welcome', 'ticketAssigned', 'ticketWaiting', 'closedNote']) if (b[f] !== undefined) config.bot[f] = String(b[f]).slice(0, 1500);
   if (Array.isArray(b.options)) config.bot.options = b.options.map(x => String(x).trim()).filter(Boolean).slice(0, 9);
   saveJson('config.json', config); res.json(config.bot);
 });

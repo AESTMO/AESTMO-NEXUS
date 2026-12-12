@@ -1099,6 +1099,7 @@ async function openInboxSettings(){
         <div class="small" style="margin:6px 0 10px">The bot welcomes the customer, asks the issue, waits for the details (Order ID, photos), then raises a ticket like <b>#T1001</b> and assigns it. When the bot is on, it replaces the separate after-hours message.</div>
         <label class="sw" style="margin-bottom:8px"><input type="checkbox" id="bAi" ${bt.aiChat!==false?'checked':''}> Talk like an executive: the bot asks the issue, Order ID, photo and details one by one, and raises the ticket only when it has everything or cannot handle the chat</label>
         <label class="sw" style="margin-bottom:8px"><input type="checkbox" id="bLang" ${bt.askLanguage?'checked':''}> First ask the customer's language (English, हिंदी, Hinglish, தமிழ், తెలుగు, বাংলা, मराठी, ગુજરાતી, ಕನ್ನಡ) and talk to them in it</label>
+        <label style="display:block;margin-bottom:8px">Return / refund answer <span class="small">— sent when a customer asks for a return or refund. No ticket is raised unless they also share a complaint.</span><textarea id="bRet" style="min-height:90px">${esc(bt.returnNote||'')}</textarea></label>
         <label>Welcome message <span class="small">— {name} = customer's first name. Write it in English; it is translated automatically.</span><textarea id="bWel" style="min-height:150px">${esc(bt.welcome)}</textarea></label>
         <label style="display:block;margin-top:8px">Issue options (in the same order as the numbers, comma separated)<input type="text" id="bOpt" value="${esc((bt.options||[]).join(', '))}"></label>
         <div class="setgrid" style="margin-top:8px">
@@ -1134,7 +1135,7 @@ async function openInboxSettings(){
       const days = [...bg.querySelectorAll('[data-day]')].filter(x=>x.checked).map(x=>+x.dataset.day);
       const res = await api('/api/inbox-settings',{method:'POST', body:{ inbox:{ autoAssign:$('isAuto').checked, warnMin:+$('isWarn').value, lateMin:+$('isLate').value }, hours:{ enabled:$('hOn').checked, days, start:$('hStart').value, end:$('hEnd').value, message:$('hMsg').value, cooldownHours:+$('hCool').value } }});
       await api('/api/rating-settings',{method:'POST', body:{ enabled:$('rOn').checked, message:$('rMsg').value, thanksGood:$('rGood').value, thanksBad:$('rBad').value }});
-      await api('/api/bot-settings',{method:'POST', body:{ askLanguage:$('bLang').checked, aiChat:$('bAi').checked, mode:$('bMode').value, welcome:$('bWel').value, options:$('bOpt').value.split(','), ticketAssigned:$('bAs').value, ticketWaiting:$('bWait').value, closedNote:$('bClosed').value }});
+      await api('/api/bot-settings',{method:'POST', body:{ askLanguage:$('bLang').checked, aiChat:$('bAi').checked, returnNote:$('bRet').value, mode:$('bMode').value, welcome:$('bWel').value, options:$('bOpt').value.split(','), ticketAssigned:$('bAs').value, ticketWaiting:$('bWait').value, closedNote:$('bClosed').value }});
       status.inbox = res.inbox; ratingOn = $('rOn').checked; renderChats(); toast('Settings saved'); bg.remove();
     } catch(err){ toast(err.message); }
   };
