@@ -580,6 +580,35 @@ async function raiseTicket(chatId) {
 }
 function endBot(chatId) { const st = botState[chatId]; if (st) { clearTimeout(st.timer); delete botState[chatId]; } }
 
+// ---------- staff tools: notes, transfer, follow-ups, ticket stages, summary, history ----------
+const STAGES = {
+  new: { label: 'New' },
+  in_progress: { label: 'In progress', msg: 'We are working on your ticket #{ticket}. We will update you soon. 🙏' },
+  waiting_customer: { label: 'Waiting for customer', msg: 'To continue with ticket #{ticket}, please share the requested details (Order ID / photos). Thank you!' },
+  replacement_sent: { label: 'Replacement sent', msg: 'Good news! 🎉 Your replacement for ticket #{ticket} has been dispatched.{awb} You will receive it in a few days. Thank you for your patience!' },
+  refund_raised: { label: 'Refund raised', msg: 'Your refund for ticket #{ticket} has been raised.{awb} The amount will reach your original payment method as per the platform timeline. Thank you for your patience! 🙏' },
+};
+function addNote(chatId, by, text, kind) {
+  const mt = meta[chatId] || { status: 'open' };
+  if (!Array.isArray(mt.notes)) mt.notes = mt.note ? [{ by: mt.updatedBy || 'Team', at: mt.updatedAt || Date.now(), text: mt.note }] : [];
+  mt.notes.push({ by, at: Date.now(), text: String(text).slice(0, 2000), kind: kind || 'note' });
+  if (mt.notes.length > 200) mt.notes.splice(0, mt.notes.length - 200);
+  meta[chatId] = mt; saveJson('chat-meta.json', meta);
+  io.emit('meta', { chatId, meta: mt });
+  return mt;
+}
+// follow-up reminders: check every 30 s
+setInterval(() => {
+  const now = Date.now();
+  for (const [chatId, mt] of Object.entries(meta)) {
+    const f = mt.followUp; if (!f || f.done || f.at > now) continue;
+    f.done = true; f.firedAt = now; saveJson('chat-meta.json', meta);
+    const name = resolveName(chatId, chatNames[chatId] || '').name;
+    io.emit('followup', { chatId, key: f.key, name, note: f.note || '' });
+    io.emit('meta', { chatId, meta: mt });
+  }
+}, 30000);
+
 function hookEvents(client) {
   client.on('message_create', (m) => {
     const chatId = m.fromMe ? m.to : m.from;
@@ -1145,6 +1174,7 @@ app.post('/api/translate', async (req, res) => {
 function ticketView(t) {
   const rn = resolveName(t.chatId, chatNames[t.chatId] || ''); const mt = meta[t.chatId] || {};
   return { ...t, customer: rn.source === 'number' ? (phoneOf(t.chatId) ? fmtNumber(phoneOf(t.chatId)) : 'WhatsApp customer') : rn.name, number: phoneOf(t.chatId) ? fmtNumber(phoneOf(t.chatId)) : '',
+    stageLabel: t.stage && STAGES[t.stage] ? STAGES[t.stage].label : 'New',
     assignedTo: mt.assignedTo || t.assignedTo || null, assignedKey: mt.assignedKey || null, chatStatus: mt.status || 'open', rating: t.status === 'resolved' ? mt.rating || null : null, waitingSince: waitMap[t.chatId] || null };
 }
 app.get('/api/tickets', (req, res) => {
@@ -1185,6 +1215,85 @@ app.post('/api/chats/:id/ticket', async (req, res) => {
     res.json(ticketView(t));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+
+
+// team notes (history)
+app.post('/api/chats/:id/notes', (req, res) => {
+  const t = String((req.body && req.body.text) || '').trim(); if (!t) return res.status(400).json({ error: 'Empty note' });
+  res.json(addNote(req.params.id, req.staff.name, t));
+});
+// transfer to a colleague with a handover note
+app.post('/api/chats/:id/transfer', (req, res) => {
+  const { key, note } = req.body || {}; if (!key) return res.status(400).json({ error: 'Pick a team member' });
+  const u = users.find(x => x.id === key); const on = onlineStaff().find(x => x.key === key);
+  const name = u ? u.name : on ? on.name : String(key).replace(/^name:/, '');
+  const mt = meta[req.params.id] || { status: 'open' };
+  mt.assignedKey = key; mt.assignedTo = name; mt.assignedBy = req.staff.name; mt.assignedAt = Date.now(); meta[req.params.id] = mt;
+  addNote(req.params.id, req.staff.name, `Transferred to ${name}${note ? ': ' + note : ''}`, 'transfer');
+  if (tickets.list[req.params.id]) { tickets.list[req.params.id].assignedTo = name; const t = ticketByNo(tickets.list[req.params.id].no); if (t) t.assignedTo = name; saveTickets(); }
+  io.emit('assigned', { chatId: req.params.id, key, name, by: req.staff.name, note: note || '', transfer: true });
+  res.json(meta[req.params.id]);
+});
+// follow-up reminder
+app.post('/api/chats/:id/followup', (req, res) => {
+  const { at, note } = req.body || {};
+  const mt = meta[req.params.id] || { status: 'open' };
+  if (!at) { delete mt.followUp; }
+  else mt.followUp = { at: +at, note: String(note || '').slice(0, 300), by: req.staff.name, key: staffKey(req.staff), done: false };
+  meta[req.params.id] = mt; saveJson('chat-meta.json', meta); io.emit('meta', { chatId: req.params.id, meta: mt });
+  res.json(mt);
+});
+// ticket progress stage (optionally tells the customer, in their language)
+app.post('/api/tickets/:no/stage', async (req, res) => {
+  const t = ticketByNo(req.params.no); if (!t) return res.status(404).json({ error: 'Ticket not found' });
+  const { stage, awb, notify } = req.body || {}; if (!STAGES[stage]) return res.status(400).json({ error: 'Unknown stage' });
+  t.stage = stage; t.stageAt = Date.now(); t.stageBy = req.staff.name; if (awb) t.awb = String(awb).slice(0, 60);
+  saveTickets();
+  addNote(t.chatId, req.staff.name, `Ticket #${t.no}: ${STAGES[stage].label}${awb ? ' (AWB / ref: ' + awb + ')' : ''}`, 'stage');
+  let sent = false;
+  if (notify !== false && STAGES[stage].msg && wa && waState === 'ready') {
+    try {
+      const text = STAGES[stage].msg.replace(/\{ticket\}/g, t.no).replace(/\{awb\}/g, awb ? ` Tracking / reference: *${awb}*.` : '');
+      await sendSystemTr(t.chatId, text, 'Ticket update'); sent = true;
+      const mt = meta[t.chatId] || {}; if (stage === 'waiting_customer' || stage === 'replacement_sent' || stage === 'refund_raised') { mt.status = 'pending'; meta[t.chatId] = mt; saveJson('chat-meta.json', meta); io.emit('meta', { chatId: t.chatId, meta: mt }); }
+    } catch (e) { console.log('Stage message failed:', e.message); }
+  }
+  io.emit('ticket', { chatId: t.chatId, no: t.no, stage });
+  res.json({ ...ticketView(t), sent });
+});
+// AI summary of a chat
+app.post('/api/chats/:id/summary', async (req, res) => {
+  if (!requireReady(res)) return;
+  try {
+    let text;
+    if (DEMO && !config.ai.geminiApiKey) text = '• Customer received a cracked cover (Order OD432109876543210999) and wants a replacement.\n• Photo shared. Next step: arrange replacement and share AWB.';
+    else {
+      const chat = await wa.getChatById(req.params.id);
+      const msgs = (await chat.fetchMessages({ limit: 40 })).filter(m => !['e2e_notification', 'notification_template', 'revoked'].includes(m.type));
+      text = (await callGemini({
+        systemInstruction: { parts: [{ text: 'Summarise this customer support WhatsApp chat for a support agent of Aestmo (phone covers brand) in English. Max 3 short bullet points starting with "• ": what the customer wants, key facts (Order ID, product/model, what was promised), and the next step. No intro text.' }] },
+        contents: [{ role: 'user', parts: [{ text: msgs.map(msgLine).join('\n') }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 400 }
+      })).trim();
+    }
+    const mt = meta[req.params.id] || { status: 'open' }; mt.summary = { text, at: Date.now() }; meta[req.params.id] = mt; saveJson('chat-meta.json', meta);
+    res.json(mt.summary);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// customer history: all their tickets
+app.get('/api/chats/:id/history', (req, res) => {
+  res.json(tickets.items.filter(t => t.chatId === req.params.id).sort((a, b) => b.at - a.at).slice(0, 30).map(t => ({ no: t.no, issue: t.issue, at: t.at, status: t.status, stage: t.stage || null, rating: t.status === 'resolved' ? (meta[t.chatId] || {}).rating || null : null })));
+});
+// my day
+app.get('/api/my-stats', (req, res) => {
+  const d = stats.days[dayKey()] || { staff: {} }; const s = (d.staff || {})[req.staff.name] || {};
+  const key = staffKey(req.staff);
+  const mine = Object.entries(meta).filter(([, m]) => m.assignedKey === key && m.status !== 'resolved').map(([id]) => id);
+  res.json({ replies: s.replies || 0, avgReplyMin: s.firstReplies ? Math.round(s.replyMs / s.firstReplies / 60000) : null, resolved: s.resolved || 0, rating: s.rCount ? +(s.rSum / s.rCount).toFixed(1) : null,
+    openChats: mine.length, waiting: mine.filter(id => waitMap[id]).length, openTickets: tickets.items.filter(t => t.status === 'open' && (meta[t.chatId] || {}).assignedKey === key).length,
+    followUps: Object.values(meta).filter(m => m.followUp && !m.followUp.done && m.followUp.key === key).length });
+});
+app.get('/api/stages', (req, res) => res.json(Object.entries(STAGES).map(([k, v]) => ({ key: k, label: v.label, notifies: !!v.msg }))));
 
 app.get('/api/quick-replies', (req, res) => res.json(quickReplies));
 app.post('/api/quick-replies', (req, res) => {

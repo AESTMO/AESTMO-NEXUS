@@ -276,6 +276,20 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .introbar .tx{flex:1;font-size:13px;color:var(--text)} .introbar .tx b{color:#4338ca;display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
 .tchip{cursor:pointer;margin-left:6px}
 @media (max-width:760px){ .tlist{width:100%} .tview.indetail .tlist{display:none} .tview:not(.indetail) .tdetail{display:none} .views button span{display:none} .tdetail{padding:12px} }
+.sumbox{background:linear-gradient(180deg,#faf5ff,#f5f3ff);border:1.5px solid #e9d5ff;border-radius:12px;padding:10px 12px;font-size:13px;white-space:pre-wrap;line-height:1.5;color:#3b0764}
+.minirow{display:flex;gap:6px;flex-wrap:wrap}
+.minirow button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:6px 9px;font-size:12px;font-weight:600}
+.minirow button:hover{border-color:var(--blue);color:var(--blue)}
+.minirow button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.note{border-left:3px solid #c7d2fe;padding:6px 10px;margin-bottom:8px;background:#fafbff;border-radius:0 10px 10px 0;font-size:12.5px;white-space:pre-wrap}
+.note.transfer{border-left-color:#f59e0b;background:#fffbeb} .note.stage{border-left-color:#16a37a;background:#f0fdf4}
+.note small{display:block;color:var(--muted);font-size:10.5px;margin-bottom:2px}
+.hist{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12.5px;cursor:pointer}
+.fu{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#fef3c7;color:#92400e;white-space:nowrap}
+.fu.due{background:#fee2e2;color:#b91c1c;animation:pulse 1.6s infinite}
+.stagebar{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.stagebar button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;font-size:12.5px;font-weight:700}
+.stagebar button.on{background:#ecfdf5;border-color:#34d399;color:#047857}
 .lightbox{position:fixed;inset:0;background:rgba(11,23,48,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .lightbox img{max-width:92%;max-height:92%;border-radius:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;z-index:40;font-size:13px;box-shadow:var(--sh2)}
@@ -340,6 +354,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
       <button id="inboxSetBtn" onclick="openInboxSettings()">⚙️ Inbox settings (auto-assign, hours, rating)</button>
       <button id="usersBtn" onclick="openUsers()">👥 Staff accounts</button>
       <button id="myPwBtn" onclick="openMyPassword()">🔑 Change my password</button>
+      <button onclick="openMyDay()">📈 My day</button>
       <button onclick="toggleReadLang()">🌐 <span id="readLangTxt">Translate customer messages to: English</span></button>
       <button onclick="toggleNotif()">🔔 <span id="notifTxt">Windows alerts</span></button>
       <button id="updBtn" onclick="updateApp()">⬆️ Update app to newest version</button>
@@ -457,6 +472,7 @@ async function boot(){
   loadTickets();
   loadSignature(); setTimeout(offerAlerts, 1500);
   api('/api/langs').then(l => { langs = l; if (current) renderSide(); }).catch(()=>{});
+  api('/api/stages').then(x => stages = x).catch(()=>{});
   connectSocket();
 }
 
@@ -491,7 +507,9 @@ function connectSocket(){
   socket.on('meta', d => { if (d.chatId === current) { renderTrBtn(); renderMsgs(true); } });
   socket.on('ticket', d => { const c = chats.find(x=>x.id===d.chatId); if (c) { c.ticket = d.status==='resolved' ? null : d.no; renderChats(); if (current===d.chatId) { renderSide(); renderHeader(); } } loadTicketsSoon(); });
   socket.on('inboxSettings', d => { status.inbox = d.inbox; renderChats(); });
-  socket.on('assigned', d => { if (d.key === status.myKey && d.by !== me.name) { const c = chats.find(x=>x.id===d.chatId); toast(`New chat for you: ${c ? c.name : 'customer'}`); if (!document.hasFocus()) notifyAssigned(c); } });
+  socket.on('assigned', d => { if (d.key === status.myKey && d.by !== me.name) { const c = chats.find(x=>x.id===d.chatId); toast(d.transfer ? `🔁 ${d.by} transferred ${c ? c.name : 'a chat'} to you${d.note ? ': ' + d.note : ''}` : `New chat for you: ${c ? c.name : 'customer'}`); beep(); if (!document.hasFocus()) notifyAssigned(c); } });
+  socket.on('followup', d => { if (d.key !== status.myKey) return; toast(`⏰ Follow up: ${d.name}${d.note ? ' — ' + d.note : ''}`); beep();
+    if (alertScope()!=='off' && 'Notification' in window && Notification.permission==='granted') { try { const n = new Notification(`⏰ Follow up: ${d.name}`, { body: d.note || 'Time to follow up with this customer', tag:'fu-'+d.chatId, icon:'/icon.png' }); n.onclick = () => { try { window.aestmoDesktop && window.aestmoDesktop.show(); } catch {} window.focus(); showView('chats'); openChat(d.chatId); n.close(); }; } catch {} } });
   socket.on('connect_error', e => { if (/Login/.test(e.message)) { localStorage.removeItem('as_token'); show('login'); } });
   socket.on('connect', () => { $('waTxt') && status.state==='ready' && ($('waTxt').textContent = $('waTxt').textContent.replace('Reconnecting… ','')); if (status.state==='ready') loadChats(); });
   socket.on('disconnect', () => { $('waPill').classList.remove('ok'); $('waTxt').textContent = 'Reconnecting… '; });
@@ -516,7 +534,8 @@ function waitClass(m){ const ib = status.inbox || {}; return m >= (ib.lateMin||3
 function fmtWait(m){ return m < 60 ? m + 'm' : m < 1440 ? Math.floor(m/60) + 'h ' + (m%60) + 'm' : Math.floor(m/1440) + 'd'; }
 function renderTabs(){
   const cnt = { mine: chats.filter(c=>isMine(c) && stOf(c)!=='resolved').length, unassigned: chats.filter(c=>!c.meta?.assignedKey && stOf(c)!=='resolved').length, waiting: chats.filter(isWaiting).length, all: chats.length, unread: chats.filter(c=>c.unreadCount>0).length, open: chats.filter(c=>stOf(c)==='open').length, pending: chats.filter(c=>stOf(c)==='pending').length, resolved: chats.filter(c=>stOf(c)==='resolved').length };
-  const names = { mine:'My chats', unassigned:'Unassigned', waiting:'⏱ Waiting', all:'All', unread:'Unread', open:'Open', pending:'Pending', resolved:'Resolved' };
+  cnt.followups = chats.filter(c=>myFollowUp(c)).length;
+  const names = { mine:'My chats', unassigned:'Unassigned', waiting:'⏱ Waiting', followups:'⏰ Follow-ups', all:'All', unread:'Unread', open:'Open', pending:'Pending', resolved:'Resolved' };
   $('tabs').innerHTML = Object.keys(names).map(k=>`<button class="${filter===k?'on':''}" data-f="${k}">${names[k]} <small>${cnt[k]}</small></button>`).join('');
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; filter = b.dataset.f; renderChats(); };
@@ -530,18 +549,20 @@ function renderChats(){
     if (filter==='mine' && !(isMine(c) && stOf(c)!=='resolved')) return false;
     if (filter==='unassigned' && (c.meta?.assignedKey || stOf(c)==='resolved')) return false;
     if (filter==='waiting' && !isWaiting(c)) return false;
+    if (filter==='followups' && !myFollowUp(c)) return false;
     if (['open','pending','resolved'].includes(filter) && stOf(c)!==filter) return false;
     if (q && !(c.name.toLowerCase().includes(q) || (c.meta?.customName||'').toLowerCase().includes(q) || c.number.includes(q.replace(/\D/g,'')||'§') || (c.last && c.last.body.toLowerCase().includes(q)) || (c.meta?.note||'').toLowerCase().includes(q))) return false;
     return true;
   });
   if (filter==='waiting') list.sort((a,b)=>a.waitingSince-b.waitingSince);
+  if (filter==='followups') list.sort((a,b)=>a.meta.followUp.at-b.meta.followUp.at);
   if (!list.length) { $('chats').innerHTML = `<div class="empty">${filter==='mine'?'No chats assigned to you right now 🎉':filter==='waiting'?'Nobody is waiting. Great job! 🎉':'No chats here'}</div>`; return; }
   $('chats').innerHTML = list.map(c => `
     <div class="ci ${c.id===current?'on':''} ${c.unreadCount?'unread':''} ${isWaiting(c)&&waitClass(waitMins(c))==='late'?'late':''}" data-id="${esc(c.id)}">
       <div class="av" style="background:${avColor(c.id)}">${avHtml(c)}</div>
       <div class="mid">
         <div class="r1"><span class="nm">${esc(c.name)}${c.nameSource==='whatsapp'?'<i>~WhatsApp</i>':''}</span><span class="tm">${fmtTime(c.timestamp)}</span></div>
-        <div class="r2"><span class="sdot s-${stOf(c)}" title="${stOf(c)}"></span><span class="lm">${c.last ? (c.last.fromMe?'You: ':'') + esc(c.last.body) : ''}</span>${c.meta?.lang && c.meta.lang!=='en'?`<span class="lang" title="Customer language">${esc(langShort(c.meta.lang))}</span>`:''}${c.ticket?`<span class="tkt">#${esc(c.ticket)}</span>`:''}${c.meta?.label?`<span class="chip">${esc(c.meta.label)}</span>`:''}${isWaiting(c)?`<span class="wait ${waitClass(waitMins(c))}" title="Customer waiting for a reply">⏱ ${fmtWait(waitMins(c))}</span>`:''}${c.meta?.assignedTo?`<span class="owner ${isMine(c)?'me':''}" title="Assigned to ${esc(c.meta.assignedTo)}">${esc(initials(c.meta.assignedTo))}</span>`:''}${c.unreadCount?`<span class="badge">${c.unreadCount}</span>`:''}</div>
+        <div class="r2"><span class="sdot s-${stOf(c)}" title="${stOf(c)}"></span><span class="lm">${c.last ? (c.last.fromMe?'You: ':'') + esc(c.last.body) : ''}</span>${c.meta?.lang && c.meta.lang!=='en'?`<span class="lang" title="Customer language">${esc(langShort(c.meta.lang))}</span>`:''}${myFollowUp(c)?`<span class="fu ${c.meta.followUp.at<=Date.now()?'due':''}" title="Follow-up reminder">⏰ ${fuWhen(c.meta.followUp.at)}</span>`:''}${c.ticket?`<span class="tkt">#${esc(c.ticket)}</span>`:''}${c.meta?.label&&!c.ticket?`<span class="chip">${esc(c.meta.label)}</span>`:''}${isWaiting(c)?`<span class="wait ${waitClass(waitMins(c))}" title="Customer waiting for a reply">⏱ ${fmtWait(waitMins(c))}</span>`:''}${c.meta?.assignedTo?`<span class="owner ${isMine(c)?'me':''}" title="Assigned to ${esc(c.meta.assignedTo)}">${esc(initials(c.meta.assignedTo))}</span>`:''}${c.unreadCount?`<span class="badge">${c.unreadCount}</span>`:''}</div>
       </div>
     </div>`).join('');
   list.slice(0,40).forEach(c => loadAvatar(c));
@@ -650,13 +671,27 @@ function renderSide(){
       <select id="sLabel"><option value="">— Not set —</option>${labels.map(l=>`<option ${mt.label===l?'selected':''}>${esc(l)}</option>`).join('')}</select></div>
     <div class="sec"><label>Assigned to</label><select id="sAssign"><option value="">— Unassigned —</option>${team.list.map(t=>`<option value="${esc(t.key)}" ${mt.assignedKey===t.key?'selected':''}>${t.online?(t.away?'🟠':'🟢'):'⚪'} ${esc(t.name)}${t.key===status.myKey?' (me)':''}</option>`).join('')}${mt.assignedKey && !team.list.some(t=>t.key===mt.assignedKey)?`<option selected value="${esc(mt.assignedKey)}">${esc(mt.assignedTo||'')}</option>`:''}</select>${mt.assignedBy?`<div class="small" style="margin-top:5px">${mt.assignedBy==='auto'?'Given automatically':'Assigned by '+esc(mt.assignedBy)}</div>`:''}</div>
     ${mt.rating?`<div class="sec"><label>Customer rating</label><span class="stars">${'★'.repeat(mt.rating)}${'☆'.repeat(5-mt.rating)}</span> <b>${mt.rating}/5</b></div>`:''}
-    <div class="sec"><label>Internal note (customer can't see)</label><textarea id="sNote" placeholder="e.g. Replacement sent, AWB 1234…">${esc(mt.note||'')}</textarea></div>
+    <div class="sec"><label>🧠 AI summary</label>${mt.summary?`<div class="sumbox">${esc(mt.summary.text)}</div><div class="small" style="margin-top:4px">${new Date(mt.summary.at).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div>`:''}<button class="btn ghost" style="padding:6px 11px;margin-top:6px" id="sumBtn">${mt.summary?'↻ Refresh summary':'Summarise this chat'}</button></div>
+    <div class="sec"><label>🔁 Transfer to a colleague</label><div style="display:flex;gap:6px"><select id="trTo" style="flex:1"><option value="">Choose…</option>${team.list.filter(t=>t.key!==status.myKey).map(t=>`<option value="${esc(t.key)}">${t.online?(t.away?'🟠':'🟢'):'⚪'} ${esc(t.name)}</option>`).join('')}</select><button class="btn" style="padding:7px 11px" id="trGo">Transfer</button></div><input id="trNote" placeholder="Handover note (optional)" style="margin-top:6px"></div>
+    <div class="sec"><label>⏰ Follow-up reminder</label>${mt.followUp&&!mt.followUp.done?`<div class="small" style="margin-bottom:6px">Reminder for <b>${esc(mt.followUp.by)}</b> ${fuWhen(mt.followUp.at)}${mt.followUp.note?' — '+esc(mt.followUp.note):''} <a href="#" id="fuClear">cancel</a></div>`:''}<div class="minirow"><button data-fu="60">1 hour</button><button data-fu="180">3 hours</button><button data-fu="tomorrow">Tomorrow 10 AM</button><button data-fu="2days">2 days</button></div></div>
+    <div class="sec"><label>📝 Team notes (customer can't see)</label><div id="notesList">${(mt.notes||(mt.note?[{by:mt.updatedBy||'Team',at:mt.updatedAt,text:mt.note}]:[])).slice(-8).map(n=>`<div class="note ${n.kind||''}"><small>${esc(n.by)} · ${new Date(n.at).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small>${esc(n.text)}</div>`).join('')||'<div class="small">No notes yet.</div>'}</div><textarea id="sNote" placeholder="Add a note for the team… (Enter to save)" style="min-height:60px"></textarea></div>
+    <div class="sec"><label>🗂 Customer history</label><div id="histList" class="small">Loading…</div></div>
     <div class="sec small">${mt.lastReplyBy?`Last reply by <b>${esc(mt.lastReplyBy)}</b><br>`:''}${mt.updatedBy?`Updated by ${esc(mt.updatedBy)} · ${new Date(mt.updatedAt).toLocaleString()}`:''}</div>`;
   $('sLang').onchange = async e => { await setMeta({ lang: e.target.value }); renderMsgs(true); renderTrBtn(); toast('Language saved'); };
   $('sName').onchange = async e => { await setMeta({ customName: e.target.value.trim() }); await loadChats(); renderHeader(); renderSide(); toast('Customer name saved'); };
   $('sLabel').onchange = e => setMeta({ label: e.target.value });
   $('sAssign').onchange = e => setMeta({ assignKey: e.target.value });
-  $('sNote').onchange = e => { setMeta({ note: e.target.value }); toast('Note saved'); };
+  $('sNote').onkeydown = async e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); const v = e.target.value.trim(); if (!v) return; try { c.meta = await api(`/api/chats/${encodeURIComponent(c.id)}/notes`,{method:'POST', body:{text:v}}); renderSide(); toast('Note saved'); } catch(err){ toast(err.message); } } };
+  $('sumBtn').onclick = async () => { $('sumBtn').disabled = true; $('sumBtn').textContent = 'Summarising…'; try { const r = await api(`/api/chats/${encodeURIComponent(c.id)}/summary`,{method:'POST'}); c.meta = { ...(c.meta||{}), summary:r }; renderSide(); } catch(err){ toast(err.message); $('sumBtn').disabled=false; } };
+  $('trGo').onclick = async () => { const k = $('trTo').value; if (!k) return toast('Choose a team member'); try { c.meta = await api(`/api/chats/${encodeURIComponent(c.id)}/transfer`,{method:'POST', body:{key:k, note:$('trNote').value}}); renderSide(); renderChats(); toast('Transferred to ' + c.meta.assignedTo); } catch(err){ toast(err.message); } };
+  document.querySelectorAll('[data-fu]').forEach(b => b.onclick = async () => {
+    const v = b.dataset.fu; let at;
+    if (v==='tomorrow') { const d = new Date(); d.setDate(d.getDate()+1); d.setHours(10,0,0,0); at = d.getTime(); } else if (v==='2days') at = Date.now()+2*86400000; else at = Date.now()+(+v)*60000;
+    const note = prompt('Reminder note (optional):', '') ; if (note === null) return;
+    try { c.meta = await api(`/api/chats/${encodeURIComponent(c.id)}/followup`,{method:'POST', body:{at, note}}); renderSide(); renderChats(); toast('⏰ Reminder set ' + fuWhen(at)); } catch(err){ toast(err.message); }
+  });
+  if ($('fuClear')) $('fuClear').onclick = async e => { e.preventDefault(); c.meta = await api(`/api/chats/${encodeURIComponent(c.id)}/followup`,{method:'POST', body:{}}); renderSide(); renderChats(); };
+  api(`/api/chats/${encodeURIComponent(c.id)}/history`).then(list => { if (current!==c.id || !$('histList')) return; $('histList').innerHTML = list.length ? list.map(t=>`<div class="hist" onclick="openTicket('${esc(t.no)}')"><span class="tkt">#${esc(t.no)}</span><span style="flex:1">${esc(t.issue)}</span><span class="st ${t.status}">${t.status}</span>${t.rating?`<span class="stars">${'★'.repeat(t.rating)}</span>`:''}<span>${new Date(t.at).toLocaleDateString([], {day:'2-digit',month:'short'})}</span></div>`).join('') : 'First time this customer contacted us.'; }).catch(()=>{});
 }
 
 // ---------- live messages ----------
@@ -1174,8 +1209,10 @@ async function openTicket(no){
         <div><small>Language</small><b>${esc(langShort(t.lang||'en'))}</b></div>
         <div><small>Assigned to</small><b>${esc(t.assignedTo||'Unassigned')}</b></div>
         ${t.status==='open'&&t.waitingSince?`<div><small>Waiting</small><b>${fmtWait(Math.floor((Date.now()-t.waitingSince)/60000))}</b></div>`:''}
+        <div><small>Progress</small><b>${esc(t.stageLabel||'New')}</b>${t.awb?`<span class="small" style="display:block">AWB / ref: ${esc(t.awb)}</span>`:''}</div>
         ${t.rating?`<div><small>Rating</small><b class="stars">${'★'.repeat(t.rating)}${'☆'.repeat(5-t.rating)}</b></div>`:''}
       </div>
+      ${t.status==='open'?`<div class="stagebar">${stages.filter(s=>s.key!=='new').map(s=>`<button class="${t.stage===s.key?'on':''}" onclick="setStage('${esc(t.no)}','${s.key}')" title="${s.notifies?'Also sends an update message to the customer':''}">${s.label}${s.notifies?' 📩':''}</button>`).join('')}</div><div class="small" style="margin-top:6px">📩 = the customer gets an automatic update in their language.</div>`:''}
     </div>
     <div class="tcard"><h4 style="margin:0 0 10px">Order IDs</h4>${(t.orderIds||[]).length?`<div class="oids">${t.orderIds.map(i=>`<span onclick="copyText('${esc(i)}')" title="Click to copy">${esc(i)}</span>`).join('')}</div>`:'<div class="small">No Order ID shared yet.</div>'}</div>
     <div class="tcard"><h4 style="margin:0 0 10px">Details from the customer</h4><div id="tdMsgs">${details.length?details.map(d=>`<div class="dmsg">${linkify(d)}</div>`).join(''):'<div class="small">No text details.</div>'}</div></div>
@@ -1210,6 +1247,32 @@ function renderIntro(){
   $('introX').onclick = () => bar.classList.add('hidden');
 }
 setInterval(() => { if (view==='tickets' && !$('app').classList.contains('hidden')) renderTickets(); }, 30000);
+
+// ---------- staff tools ----------
+let stages = [];
+function myFollowUp(c){ const f = c.meta && c.meta.followUp; return f && !f.done && f.key === status.myKey; }
+function fuWhen(at){ const d = new Date(at), n = new Date(); const t = d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); if (at <= Date.now()) return 'due now'; if (d.toDateString()===n.toDateString()) return 'today ' + t; const y = new Date(n); y.setDate(n.getDate()+1); if (d.toDateString()===y.toDateString()) return 'tomorrow ' + t; return d.toLocaleDateString([], {day:'2-digit',month:'short'}) + ' ' + t; }
+async function setStage(no, stage){
+  const s = stages.find(x=>x.key===stage); let awb = '';
+  if (stage==='replacement_sent' || stage==='refund_raised') { awb = prompt(stage==='replacement_sent' ? 'Tracking / AWB number (optional):' : 'Refund reference (optional):', ''); if (awb === null) return; }
+  if (s && s.notifies && !confirm(`Set "${s.label}" and send the customer an update message?`)) return;
+  try { const r = await api('/api/tickets/'+encodeURIComponent(no)+'/stage', { method:'POST', body:{ stage, awb } }); toast(r.sent ? '📩 Updated and customer informed' : 'Updated'); openTicket(no); loadTickets(); } catch(e){ toast(e.message); }
+}
+async function openMyDay(){
+  closeMenu(); let s; try { s = await api('/api/my-stats'); } catch(e){ return toast(e.message); }
+  const bg = document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML = `<div class="modal" style="max-width:560px"><header><b>📈 My day — ${esc(me.name)}</b><button class="iconbtn" data-x>✕</button></header>
+    <div class="body"><div class="kpis">
+      <div class="kpi"><small>Replies today</small><b>${s.replies}</b></div>
+      <div class="kpi"><small>Avg first reply</small><b>${s.avgReplyMin==null?'—':s.avgReplyMin+' min'}</b></div>
+      <div class="kpi"><small>Resolved today</small><b>${s.resolved}</b></div>
+      <div class="kpi"><small>My rating</small><b>${s.rating?s.rating+' ★':'—'}</b></div>
+      <div class="kpi"><small>My open chats</small><b>${s.openChats}</b><span>${s.waiting} waiting for me</span></div>
+      <div class="kpi"><small>My open tickets</small><b>${s.openTickets}</b><span>${s.followUps} follow-ups set</span></div>
+    </div></div><footer><button class="btn" data-x>Close</button></footer></div>`;
+  bg.onclick = e => { if (e.target===bg || e.target.closest('[data-x]')) bg.remove(); };
+  document.body.appendChild(bg);
+}
 
 boot();
 </script>
