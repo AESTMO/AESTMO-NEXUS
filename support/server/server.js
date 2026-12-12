@@ -61,9 +61,9 @@ if (!config.bot) config.bot = {
   ticketWaiting: 'Thank you! ✅ We have raised your ticket *#{ticket}* ({issue}). Our customer executive will contact you shortly.',
   closedNote: 'Our team is available Monday to Saturday, 10 AM to 7 PM, so we will contact you {opens}.',
   askLanguage: true,
-  langMenu: 'Welcome to *Aestmo Brand Support* 🙏\nPlease choose your language / अपनी भाषा चुनें:'
+  langMenu: 'Welcome to *Aestmo Brand Support*\nPlease choose your language / अपनी भाषा चुनें:'
 };
-if (config.bot.askLanguage === undefined) { config.bot.askLanguage = true; config.bot.langMenu = 'Welcome to *Aestmo Brand Support* 🙏\nPlease choose your language / अपनी भाषा चुनें:'; }
+if (config.bot.askLanguage === undefined) { config.bot.askLanguage = true; config.bot.langMenu = 'Welcome to *Aestmo Brand Support*\nPlease choose your language / अपनी भाषा चुनें:'; }
 if (!config.signature) config.signature = { enabled: true, style: 'bottom', team: 'Aestmo Brand Support' };
 saveJson('config.json', config);
 
@@ -452,8 +452,14 @@ function handleRatingReply(m, chatId) {
 
 // ---------- system messages (bot, auto-reply, rating) ----------
 // Messages the app sends by itself must not count as a staff reply (the customer is still waiting for a human).
+// No emojis in messages the app writes (owner's request). Keycaps 1️⃣ become "1."
+function noEmoji(t) {
+  return String(t || '').replace(/(\d)\uFE0F?\u20E3/g, '$1.').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/[\uFE0F\u200D]/g, '')
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+}
 const systemBodies = new Map();   // body -> label
 async function sendSystem(chatId, text, label) {
+  text = noEmoji(text);
   systemBodies.set(text.trim(), label);
   setTimeout(() => systemBodies.delete(text.trim()), 60000);
   const sent = await wa.sendMessage(chatId, text);
@@ -713,7 +719,7 @@ async function translateText(text, to) {
   const k = trKey(text, to); if (trCache[k]) return trCache[k];
   if (DEMO && !config.ai.geminiApiKey) return `[${to}] ${text}`;
   const out = (await callGemini({
-    systemInstruction: { parts: [{ text: `Translate WhatsApp messages for Aestmo Brand Support into ${LANG_FOR_AI[to] || to}. The input may be English, Hinglish (Hindi in Roman letters) or Hindi. Fix spelling and make it sound polite and professional, but keep the meaning, a warm polite tone, emojis, line breaks, *bold* markers, numbers, Order IDs, ticket numbers like #T1001 and names exactly. Return ONLY the translated message.` }] },
+    systemInstruction: { parts: [{ text: `Translate WhatsApp messages for Aestmo Brand Support into ${LANG_FOR_AI[to] || to}. The input may be English, Hinglish (Hindi in Roman letters) or Hindi. Fix spelling and make it sound polite and professional. Do NOT add any emojis. Keep the meaning, a warm polite tone, emojis, line breaks, *bold* markers, numbers, Order IDs, ticket numbers like #T1001 and names exactly. Return ONLY the translated message.` }] },
     contents: [{ role: 'user', parts: [{ text: String(text) }] }],
     generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
   })).trim();
@@ -744,7 +750,7 @@ function parseLang(text) {
   return null;
 }
 function langMenu() {
-  return (config.bot.langMenu || 'Welcome to *Aestmo Brand Support* 🙏\nPlease choose your language / अपनी भाषा चुनें:') + '\n\n' +
+  return (config.bot.langMenu || 'Welcome to *Aestmo Brand Support*\nPlease choose your language / अपनी भाषा चुनें:') + '\n\n' +
     LANG_ORDER.map((k, i) => `${i + 1}️⃣ ${LANGS[k]}`).join('\n') + '\n\nReply with the number.';
 }
 // send an automatic message in the customer's chosen language
@@ -784,7 +790,7 @@ ${qr}
 
 Rules:
 - Reply in the customer's language: ${m.lang ? LANG_FOR_AI[m.lang] + ' (the customer chose this language)' : 'the SAME language and script the customer uses (English, Hindi, or Hinglish in Roman letters)'}.
-- Short, polite, friendly, like a real WhatsApp message (1-3 sentences). At most one emoji.
+- Short, polite, friendly, like a real WhatsApp message (1-3 sentences). Do NOT use any emojis.
 - Never invent order status, tracking numbers, dates, prices or promises that are not in the chat or the policies above. If information is missing, ask the customer for it (e.g. Order ID, photo).
 - Answer the customer's latest unanswered message.
 - Use the customer's first name when known (only if it looks like a real name).
@@ -809,7 +815,7 @@ Write the suggested replies now.`;
   });
   let replies = [];
   try { replies = JSON.parse(text).replies || []; } catch { replies = [text.trim()]; }
-  return replies.map(r => String(r).trim()).filter(Boolean).slice(0, 3);
+  return replies.map(r => noEmoji(r)).filter(Boolean).slice(0, 3);
 }
 
 // ---------- HTTP ----------
@@ -904,7 +910,9 @@ app.post('/api/chats/:id/send', async (req, res) => {
   try {
     let sent;
     if (translateTo && LANGS[translateTo] && text && text.trim()) {
+      const hadEmoji = /\p{Extended_Pictographic}/u.test(text);
       try { text = await translateText(text.trim(), translateTo); } catch (e) { return res.status(500).json({ error: 'Translation failed, message not sent: ' + e.message }); }
+      if (!hadEmoji) text = noEmoji(text);
     }
     const sg = config.signature || {};
     // staff-name signature removed at the owner's request (Dec 2026)

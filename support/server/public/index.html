@@ -1278,7 +1278,7 @@ function renderIntro(){
   const cust = c.nameSource==='number' ? '' : ' ' + c.name.split(' ')[0];
   const raw = (sig && sig.myName) || (me.name||'').split(' ')[0]; const my = raw.charAt(0).toUpperCase() + raw.slice(1);
   const issue = c.meta?.label && c.meta.label !== 'Other' ? ` about the ${c.meta.label.toLowerCase()} issue` : '';
-  const txtIntro = `Hi${cust}! 👋 I'm ${my}, your customer executive from Aestmo Brand Support.` + (c.ticket ? ` I'm now handling your ticket #${c.ticket}${issue}.` : ` I'm here to help you${issue}.`) + ` Let me check this for you right away.`;
+  const txtIntro = `Hi${cust}! I'm ${my}, your customer executive from Aestmo Brand Support.` + (c.ticket ? ` I'm now handling your ticket #${c.ticket}${issue}.` : ` I'm here to help you${issue}.`) + ` Let me check this for you right away.`;
   $('introTx').textContent = txtIntro; bar.classList.remove('hidden');
   $('introUse').onclick = () => { txt.value = txtIntro; bar.classList.add('hidden'); txt.dispatchEvent(new Event('input')); txt.focus(); };
   $('introX').onclick = () => bar.classList.add('hidden');
