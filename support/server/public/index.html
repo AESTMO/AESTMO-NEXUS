@@ -94,7 +94,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .ch{height:70px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px;flex-shrink:0}
 .ch .who{flex:1;min-width:0}
 .ch .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15.5px;color:var(--ink)}
-.ch .who span{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.ch .who span{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
 .src{font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;background:#eef2ff;color:#4f46e5;text-transform:uppercase;letter-spacing:.04em}
 .back{display:none;border:0;background:transparent;font-size:22px;padding:4px 8px;color:var(--ink)}
 .seg{display:flex;background:#f1f3f9;border-radius:12px;padding:3px;gap:2px}
@@ -240,6 +240,42 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 .langbtn{border:1.5px solid #bbf7d0;background:#f0fdf4;color:#047857;border-radius:10px;height:34px;padding:0 10px;font-size:12px;font-weight:700;white-space:nowrap;align-self:center}
 .langbtn.off{border-color:#d9dff0;background:#fff;color:var(--muted)}
 .lang{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#f0fdf4;color:#047857;white-space:nowrap}
+.views{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:3px;gap:2px;margin-left:10px}
+.views button{border:0;background:transparent;color:#cbd5e1;padding:6px 12px;border-radius:9px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
+.views button.on{background:#fff;color:var(--navy)}
+.views button i{font-style:normal;background:#ef4444;color:#fff;border-radius:99px;font-size:10.5px;padding:1px 6px}
+.views button.on i{background:var(--grad)}
+.tview{flex:1;display:flex;min-height:0}
+.tlist{width:400px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;flex-shrink:0}
+.titem{padding:12px 14px;border-radius:14px;cursor:pointer;margin:2px 6px;display:flex;flex-direction:column;gap:5px;transition:background .12s}
+.titem:hover{background:#f5f7fc}
+.titem.on{background:linear-gradient(90deg,rgba(59,111,224,.10),rgba(124,92,240,.06))}
+.titem .r{display:flex;align-items:center;gap:7px}
+.titem .no{font-weight:800;color:#047857;font-size:13px}
+.titem .cu{font-weight:700;color:var(--ink);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titem .tm{font-size:11px;color:var(--muted)}
+.titem .ds{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em}
+.st.open{background:#dbeafe;color:#1d4ed8} .st.resolved{background:#dcfce7;color:#15803d}
+.tdetail{flex:1;overflow-y:auto;background:var(--bg);padding:24px}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;max-width:900px;margin:0 auto 16px;box-shadow:var(--sh1)}
+.thead{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.thead h2{margin:0;font-size:22px;color:var(--ink)}
+.thead .grow{flex:1;min-width:220px}
+.tmeta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.tmeta div{background:#f8f9fd;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tmeta small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;margin-bottom:3px}
+.tmeta b{font-size:14px;color:var(--ink)}
+.tact{display:flex;gap:8px;flex-wrap:wrap}
+.btn.green{background:linear-gradient(135deg,#16a37a,#0f8a66);box-shadow:0 8px 20px rgba(22,163,122,.3)}
+.dmsg{background:#f8f9fd;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;white-space:pre-wrap;line-height:1.45}
+.dmsg .trn{color:#475569}
+.photos{display:flex;gap:10px;flex-wrap:wrap}
+.photos img{width:130px;height:130px;object-fit:cover;border-radius:12px;cursor:zoom-in;border:1px solid var(--line);background:#e5e7eb}
+.introbar{position:absolute;bottom:72px;left:14px;right:14px;background:#fff;border:1.5px solid #c7d2fe;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:var(--sh2);z-index:4}
+.introbar .tx{flex:1;font-size:13px;color:var(--text)} .introbar .tx b{color:#4338ca;display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.tchip{cursor:pointer;margin-left:6px}
+@media (max-width:760px){ .tlist{width:100%} .tview.indetail .tlist{display:none} .tview:not(.indetail) .tdetail{display:none} .views button span{display:none} .tdetail{padding:12px} }
 .lightbox{position:fixed;inset:0;background:rgba(11,23,48,.9);display:flex;align-items:center;justify-content:center;z-index:30;cursor:zoom-out}
 .lightbox img{max-width:92%;max-height:92%;border-radius:12px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;z-index:40;font-size:13px;box-shadow:var(--sh2)}
@@ -291,6 +327,7 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
 <div id="app" class="hidden">
   <div class="top">
     <div class="brand"><div class="mark"><svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect x="5.5" y="1.8" width="13" height="20.4" rx="3.2" stroke="url(#g1)" stroke-width="1.6"/><path d="M8.6 17.2 12 7.4l3.4 9.8M9.8 13.6h4.4" stroke="#e8edff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7.4" r="1.3" fill="#d4a84b"/></svg></div><div class="brandtxt"><b>AESTMO</b><span>Brand Support</span></div></div>
+    <div class="views"><button class="on" id="vChats" onclick="showView('chats')">💬 <span>Chats</span></button><button id="vTickets" onclick="showView('tickets')">🎫 <span>Tickets</span> <i id="tCount" class="hidden">0</i></button></div>
     <div class="pill" id="waPill"><span class="dot"></span><span class="txt" id="waTxt">Connecting</span></div>
     <div class="sp"></div>
     <button class="avail" id="availBtn" title="When you are Away, new chats are not given to you"><span class="dot"></span><span id="availTxt">Available</span></button>
@@ -331,12 +368,13 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
       <div class="composer">
         <div class="qr-pop hidden" id="qrPop"></div>
         <div class="ai-pop hidden" id="aiPop"></div>
+        <div class="introbar hidden" id="introBar"><div class="tx"><b>👋 Suggested first message</b><span id="introTx"></span></div><button class="btn" style="padding:8px 12px" id="introUse">Use</button><button class="iconbtn" id="introX">✕</button></div>
         <div class="attach-prev hidden" id="attPrev"></div>
         <div class="bar">
           <button class="iconbtn" title="Quick replies ( / )" onclick="toggleQrPop()">⚡</button>
           <button class="iconbtn" title="Attach photo / file" onclick="document.getElementById('file').click()">📎</button>
           <input type="file" id="file" class="hidden">
-          <textarea id="txt" rows="1" placeholder="Reply as Aestmo…  ( / = quick replies )"></textarea>
+          <textarea id="txt" rows="1" placeholder="Type in English or Hinglish…  ( / = quick replies )"></textarea>
           <button class="langbtn hidden" id="trBtn" title="You type in English, the customer receives it in their language">🌐<span class="t"></span></button>
           <button class="signbtn hidden" id="signBtn" title="Customer sees your name under this message. Click to turn off for this message.">✍️<span class="t"></span></button>
           <button class="aibtn" id="aiBtn" title="AI reads the chat and suggests a reply. Tip: type a few words first (e.g. 'refund tomorrow') and AI writes it nicely.">✨<span class="t"> AI reply</span></button>
@@ -345,6 +383,14 @@ button{font:inherit;cursor:pointer} input,textarea,select{font:inherit;color:inh
       </div>
     </div>
     <div class="side hidden" id="side"></div>
+  </div>
+  <div class="tview hidden" id="tview">
+    <div class="tlist">
+      <div class="search"><input id="tq" placeholder="Search ticket no, customer, Order ID…"></div>
+      <div class="tabs" id="ttabs"></div>
+      <div class="chats" id="tickets"><div class="empty">Loading tickets…</div></div>
+    </div>
+    <div class="tdetail" id="tdetail"><div class="noconv" style="background:transparent;height:100%"><b>🎫 Tickets</b><div>Pick a ticket to see the customer's details.</div></div></div>
   </div>
 </div>
 
@@ -408,6 +454,7 @@ async function boot(){
   $('myPwBtn').classList.toggle('hidden', !me.userId);
   $('updBtn').classList.toggle('hidden', !me.admin || status.demo);
   quickReplies = await api('/api/quick-replies').catch(()=>[]);
+  loadTickets();
   loadSignature(); setTimeout(offerAlerts, 1500);
   api('/api/langs').then(l => { langs = l; if (current) renderSide(); }).catch(()=>{});
   connectSocket();
@@ -442,7 +489,7 @@ function connectSocket(){
   socket.on('signature', () => loadSignature());
   socket.on('team', () => loadTeamSoon());
   socket.on('meta', d => { if (d.chatId === current) { renderTrBtn(); renderMsgs(true); } });
-  socket.on('ticket', d => { const c = chats.find(x=>x.id===d.chatId); if (c) { c.ticket = d.no; renderChats(); if (current===d.chatId) renderSide(); } });
+  socket.on('ticket', d => { const c = chats.find(x=>x.id===d.chatId); if (c) { c.ticket = d.status==='resolved' ? null : d.no; renderChats(); if (current===d.chatId) { renderSide(); renderHeader(); } } loadTicketsSoon(); });
   socket.on('inboxSettings', d => { status.inbox = d.inbox; renderChats(); });
   socket.on('assigned', d => { if (d.key === status.myKey && d.by !== me.name) { const c = chats.find(x=>x.id===d.chatId); toast(`New chat for you: ${c ? c.name : 'customer'}`); if (!document.hasFocus()) notifyAssigned(c); } });
   socket.on('connect_error', e => { if (/Login/.test(e.message)) { localStorage.removeItem('as_token'); show('login'); } });
@@ -512,7 +559,7 @@ function updateTitle(){ const n = chats.reduce((a,c)=>a+(c.unreadCount?1:0),0); 
 
 // ---------- conversation ----------
 async function openChat(id){
-  current = id; attachment = null; hideAttach(); $('aiPop').classList.add('hidden'); aiReq++;
+  current = id; attachment = null; hideAttach(); $('aiPop').classList.add('hidden'); $('introBar').classList.add('hidden'); aiReq++;
   $('noconv').classList.add('hidden'); $('conv').classList.remove('hidden'); $('main').classList.add('inchat');
   if (window.innerWidth > 1100) $('side').classList.remove('hidden');
   renderHeader(); renderSide(); renderChats(); renderTrBtn();
@@ -520,7 +567,7 @@ async function openChat(id){
   try {
     messages = await api(`/api/chats/${encodeURIComponent(id)}/messages?limit=80`);
     if (current !== id) return;
-    renderMsgs(); renderSide();
+    renderMsgs(); renderSide(); renderIntro();
     const c = chats.find(x=>x.id===id);
     if (c && c.unreadCount){ c.unreadCount = 0; renderChats(); updateTitle(); api(`/api/chats/${encodeURIComponent(id)}/seen`,{method:'POST'}).catch(()=>{}); }
   } catch(e){ $('msgs').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -533,7 +580,7 @@ function renderHeader(){
   const c = chats.find(x=>x.id===current); if(!c) return;
   $('cName').textContent = c.name;
   const srcTxt = { staff:'Name set by team', saved:'Saved contact', whatsapp:'WhatsApp name', number:'Name unknown' }[c.nameSource] || '';
-  $('cNum').innerHTML = (c.numberText && c.numberText !== c.name ? esc(c.numberText) + ' ' : '') + (srcTxt ? `<span class="src">${srcTxt}</span>` : '') + (isWaiting(c) ? `<span class="wait ${waitClass(waitMins(c))} hdrwait">⏱ waiting ${fmtWait(waitMins(c))}</span>` : '');
+  $('cNum').innerHTML = (c.numberText && c.numberText !== c.name ? esc(c.numberText) + ' ' : '') + (srcTxt ? `<span class="src">${srcTxt}</span>` : '') + (isWaiting(c) ? `<span class="wait ${waitClass(waitMins(c))} hdrwait">⏱ waiting ${fmtWait(waitMins(c))}</span>` : '') + (c.ticket ? `<span class="tkt tchip" onclick="openTicket('${esc(c.ticket)}')" title="Open ticket">🎫 #${esc(c.ticket)}</span>` : '');
   $('cAv').innerHTML = avHtml(c); $('cAv').style.background = avColor(c.id);
   [...$('cSeg').children].forEach(b => b.classList.toggle('on', b.dataset.s === stOf(c)));
 }
@@ -595,7 +642,7 @@ function renderSide(){
       <div class="num">${esc(c.numberText||'')} ${c.number?`<button class="copy" onclick="copyText('${esc(c.number)}')">Copy</button>`:''}</div>
       <div style="margin-top:8px"><span class="src">${srcTxt}</span></div>
     </div>
-    ${c.ticket?`<div class="sec"><label>Open ticket</label><span class="tkt" style="font-size:13px;padding:4px 10px">#${esc(c.ticket)}</span> <span class="small">raised by the welcome bot</span></div>`:''}
+    <div class="sec"><label>Ticket</label>${c.ticket?`<span class="tkt tchip" style="font-size:13px;padding:4px 10px;margin:0" onclick="openTicket('${esc(c.ticket)}')">🎫 #${esc(c.ticket)} — open</span>`:`<button class="btn ghost" style="padding:7px 12px" onclick="createTicketHere()">🎫 Create ticket</button>`}</div>
     <div class="sec"><label>Customer language</label><select id="sLang"><option value="">— Not chosen (English) —</option>${langs.map(l=>`<option value="${l.code}" ${mt.lang===l.code?'selected':''}>${esc(l.name)}</option>`).join('')}</select><div class="small" style="margin-top:5px">Chosen by the customer in the bot. Your replies are translated into it.</div></div>
     <div class="sec"><label>Customer name</label><input id="sName" placeholder="Type the customer's name" value="${esc(mt.customName||'')}"><div class="small" style="margin-top:5px">Leave empty to use their WhatsApp name automatically.</div></div>
     <div class="sec"><label>Order IDs in chat</label>${ids.length?`<div class="oids">${ids.map(i=>`<span onclick="copyText('${i}')" title="Click to copy">${i}</span>`).join('')}</div>`:'<div class="small">None found yet</div>'}</div>
@@ -709,12 +756,12 @@ async function send(){
   if (!text && !attachment) return;
   $('sendBtn').disabled = true;
   try {
-    const m = await api(`/api/chats/${encodeURIComponent(current)}/send`, { method:'POST', body: { text, media: attachment, sign: signOn, translateTo: (trOn() && text !== aiText) ? chatLang() : undefined } });
+    const m = await api(`/api/chats/${encodeURIComponent(current)}/send`, { method:'POST', body: { text, media: attachment, sign: signOn, translateTo: (trOn() && text !== aiText) ? (chatLang() || 'en') : undefined } });
     m.sentBy = me.name;
     if (!messages.find(x=>x.id===m.id)) { messages.push(m); renderMsgs(); }
     else { const ex = messages.find(x=>x.id===m.id); ex.sentBy = me.name; renderMsgs(); }
     const cc = chats.find(x=>x.id===current); if (cc) { cc.waitingSince = null; renderChats(); renderHeader(); }
-    txt.value=''; txt.style.height='auto'; attachment=null; hideAttach(); aiText = null;
+    txt.value=''; txt.style.height='auto'; attachment=null; hideAttach(); aiText = null; $('introBar').classList.add('hidden');
   } catch(e){ toast('Not sent: ' + e.message); }
   $('sendBtn').disabled = false; txt.focus();
 }
@@ -1054,12 +1101,12 @@ function langShort(c){ return SHORT[c] || c; }
 function readLang(){ return localStorage.getItem('as_readLang') || 'en'; }
 function chatLang(){ const c = chats.find(x=>x.id===current); return c && c.meta && c.meta.lang || ''; }
 function needsTranslation(){ const l = chatLang(); return l && l !== readLang() && !(l==='hinglish' && readLang()==='hinglish'); }
-function trOn(){ const l = chatLang(); return l && l !== 'en' && trForce[current] !== false; }
+function trOn(){ return !!current && trForce[current] !== false; }
 function trK(t){ return readLang() + '|' + t; }
 function renderTrBtn(){
-  const l = chatLang(), b = $('trBtn'); b.classList.toggle('hidden', !l || l === 'en');
-  b.classList.toggle('off', !trOn()); b.querySelector('.t').textContent = trOn() ? ' Auto → ' + langShort(l) : ' No translation';
-  b.title = trOn() ? `You type in English — the customer receives it in ${langShort(l)}. Click to send as typed.` : 'Your message is sent exactly as typed. Click to translate again.';
+  const l = chatLang() || 'en', b = $('trBtn'); b.classList.toggle('hidden', !current);
+  b.classList.toggle('off', !trOn()); b.querySelector('.t').textContent = trOn() ? ' Auto → ' + langShort(l) : ' As typed';
+  b.title = trOn() ? `Type in English or Hinglish — the customer receives a polite ${langShort(l)} message. Click to send exactly as typed.` : 'Your message is sent exactly as typed. Click to translate again.';
 }
 $('trBtn').onclick = () => { trForce[current] = trOn() ? false : true; renderTrBtn(); };
 let trBusy = false;
@@ -1078,6 +1125,91 @@ function toggleReadLang(){
 }
 function updReadLangTxt(){ $('readLangTxt').textContent = 'Translate customer messages to: ' + langShort(readLang()); }
 updReadLangTxt();
+
+// ---------- views: chats / tickets ----------
+let view = 'chats', tickets = [], tCounts = {}, tFilter = 'open', curTicket = null, tT;
+function showView(v){
+  view = v; $('vChats').classList.toggle('on', v==='chats'); $('vTickets').classList.toggle('on', v==='tickets');
+  $('main').classList.toggle('hidden', v!=='chats'); $('tview').classList.toggle('hidden', v!=='tickets');
+  if (v==='tickets') loadTickets();
+}
+async function loadTickets(){ try { const r = await api('/api/tickets?status='+tFilter); tickets = r.list; tCounts = r.counts; renderTickets(); } catch {} }
+function loadTicketsSoon(){ clearTimeout(tT); tT = setTimeout(loadTickets, 600); }
+function renderTickets(){
+  $('tCount').textContent = tCounts.open || 0; $('tCount').classList.toggle('hidden', !tCounts.open);
+  const names = { open:'Open', mine:'My tickets', resolved:'Resolved', all:'All' };
+  $('ttabs').innerHTML = Object.keys(names).map(k=>`<button class="${tFilter===k||(k==='mine'&&tMine)?'on':''}" data-tf="${k}">${names[k]} ${k==='open'?`<small>${tCounts.open||0}</small>`:k==='resolved'?`<small>${tCounts.resolved||0}</small>`:''}</button>`).join('');
+  const q = $('tq').value.trim().toLowerCase();
+  const list = tickets.filter(t => (!tMine || t.assignedKey===status.myKey) && (!q || [t.no,t.customer,t.number,t.issue,(t.orderIds||[]).join(' '),(t.details||[]).join(' ')].join(' ').toLowerCase().includes(q)));
+  if (!list.length) { $('tickets').innerHTML = `<div class="empty">${tFilter==='open'?'No open tickets 🎉':'No tickets here'}</div>`; return; }
+  $('tickets').innerHTML = list.map(t=>`<div class="titem ${curTicket&&curTicket.no===t.no?'on':''}" data-no="${esc(t.no)}">
+    <div class="r"><span class="no">#${esc(t.no)}</span><span class="cu">${esc(t.customer)}</span><span class="tm">${fmtTime(Math.floor(t.at/1000))}</span></div>
+    <div class="r"><span class="st ${t.status}">${t.status}</span><span class="chip">${esc(t.issue)}</span>${t.lang&&t.lang!=='en'?`<span class="lang">${esc(langShort(t.lang))}</span>`:''}${t.status==='open'&&t.waitingSince?`<span class="wait ${waitClass(Math.floor((Date.now()-t.waitingSince)/60000))}">⏱ ${fmtWait(Math.floor((Date.now()-t.waitingSince)/60000))}</span>`:''}${t.assignedTo?`<span class="owner ${t.assignedKey===status.myKey?'me':''}" title="${esc(t.assignedTo)}">${esc(initials(t.assignedTo))}</span>`:''}</div>
+    <div class="ds">${esc((t.details||[]).filter(Boolean).slice(-1)[0] || (t.media&&t.media.length?'📷 Photos':'—'))}</div></div>`).join('');
+}
+let tMine = false;
+$('ttabs').onclick = e => { const b = e.target.closest('[data-tf]'); if (!b) return; const f = b.dataset.tf; if (f==='mine') { tMine = !tMine; tFilter = 'open'; } else { tMine = false; tFilter = f; } loadTickets(); };
+$('tq').oninput = renderTickets;
+$('tickets').onclick = e => { const el = e.target.closest('.titem'); if (el) openTicket(el.dataset.no); };
+async function openTicket(no){
+  if (view !== 'tickets') showView('tickets');
+  let t; try { t = await api('/api/tickets/'+encodeURIComponent(no)); } catch(e){ return toast(e.message); }
+  curTicket = t; renderTickets(); $('tview').classList.add('indetail');
+  const created = new Date(t.at).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+  const details = (t.details||[]).filter(x=>x && x.trim());
+  $('tdetail').innerHTML = `
+    <div class="tcard">
+      <div class="thead">
+        <button class="back" style="display:${window.innerWidth<=760?'block':'none'}" onclick="$('tview').classList.remove('indetail')">←</button>
+        <div class="grow"><h2>🎫 #${esc(t.no)} <span class="st ${t.status}" style="vertical-align:middle">${t.status}</span></h2>
+          <div class="small" style="margin-top:4px">${esc(t.issue)} · raised ${created} by ${esc(t.createdBy||'Aestmo Bot')}${t.resolvedAt?` · resolved by ${esc(t.resolvedBy||'')} ${new Date(t.resolvedAt).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}`:''}</div></div>
+        <div class="tact">
+          <button class="btn ghost" onclick="openChatFromTicket('${esc(t.chatId)}')">💬 Open chat</button>
+          ${t.status==='open' ? `<button class="btn green" onclick="resolveTicket('${esc(t.no)}')">✅ Mark resolved</button>` : `<button class="btn ghost" onclick="reopenTicket('${esc(t.no)}')">↺ Reopen</button>`}
+        </div>
+      </div>
+      <div class="tmeta">
+        <div><small>Customer</small><b>${esc(t.customer)}</b>${t.number && t.number!==t.customer?`<span class="small" style="display:block">${esc(t.number)}</span>`:''}</div>
+        <div><small>Issue</small><b>${esc(t.issue)}</b></div>
+        <div><small>Language</small><b>${esc(langShort(t.lang||'en'))}</b></div>
+        <div><small>Assigned to</small><b>${esc(t.assignedTo||'Unassigned')}</b></div>
+        ${t.status==='open'&&t.waitingSince?`<div><small>Waiting</small><b>${fmtWait(Math.floor((Date.now()-t.waitingSince)/60000))}</b></div>`:''}
+        ${t.rating?`<div><small>Rating</small><b class="stars">${'★'.repeat(t.rating)}${'☆'.repeat(5-t.rating)}</b></div>`:''}
+      </div>
+    </div>
+    <div class="tcard"><h4 style="margin:0 0 10px">Order IDs</h4>${(t.orderIds||[]).length?`<div class="oids">${t.orderIds.map(i=>`<span onclick="copyText('${esc(i)}')" title="Click to copy">${esc(i)}</span>`).join('')}</div>`:'<div class="small">No Order ID shared yet.</div>'}</div>
+    <div class="tcard"><h4 style="margin:0 0 10px">Details from the customer</h4><div id="tdMsgs">${details.length?details.map(d=>`<div class="dmsg">${linkify(d)}</div>`).join(''):'<div class="small">No text details.</div>'}</div></div>
+    ${(t.media||[]).length?`<div class="tcard"><h4 style="margin:0 0 10px">Photos / files</h4><div class="photos">${t.media.map(id=>`<img loading="lazy" src="/api/media/${encodeURIComponent(id)}?t=${token}" onclick="lightbox(this.src)" onerror="this.replaceWith(Object.assign(document.createElement('a'),{href:this.src,target:'_blank',className:'copy',textContent:'📎 Open file'}))">`).join('')}</div></div>`:''}`;
+  // translate details for staff
+  if (t.lang && t.lang !== readLang() && details.length) {
+    try { const r = await api('/api/translate', { method:'POST', body:{ texts: details, to: readLang() } });
+      if (curTicket && curTicket.no === t.no) $('tdMsgs').innerHTML = details.map((d,i)=>`<div class="dmsg">${linkify(d)}${r.t[i] && r.t[i].trim()!==d.trim()?`<span class="trn"><b>${esc(langShort(readLang()).toUpperCase())}</b>${esc(r.t[i])}</span>`:''}</div>`).join(''); } catch {}
+  }
+}
+function openChatFromTicket(chatId){ showView('chats'); openChat(chatId); }
+async function resolveTicket(no){ try { await api('/api/tickets/'+encodeURIComponent(no)+'/resolve', { method:'POST', body:{} }); toast(ratingOn ? 'Resolved ✓ — rating request sent to the customer' : 'Resolved ✓'); await loadTickets(); openTicket(no); } catch(e){ toast(e.message); } }
+async function reopenTicket(no){ try { await api('/api/tickets/'+encodeURIComponent(no)+'/reopen', { method:'POST', body:{} }); toast('Ticket reopened'); await loadTickets(); openTicket(no); } catch(e){ toast(e.message); } }
+async function createTicketHere(){
+  const c = chats.find(x=>x.id===current); if (!c) return;
+  try { const t = await api(`/api/chats/${encodeURIComponent(current)}/ticket`, { method:'POST', body:{ issue: c.meta?.label || 'Other' } }); c.ticket = t.no; renderSide(); renderHeader(); renderChats(); toast('Ticket #' + t.no + ' created'); loadTickets(); } catch(e){ toast(e.message); }
+}
+
+// ---------- suggested first message with the staff member's name ----------
+function renderIntro(){
+  const c = chats.find(x=>x.id===current); const bar = $('introBar');
+  if (!c || stOf(c)==='resolved') return bar.classList.add('hidden');
+  const iReplied = messages.some(m => m.fromMe && m.sentBy === me.name);
+  const owner = !c.meta?.assignedKey || isMine(c);
+  if (iReplied || !owner || !messages.some(m=>!m.fromMe)) return bar.classList.add('hidden');
+  const cust = c.nameSource==='number' ? '' : ' ' + c.name.split(' ')[0];
+  const my = (sig && sig.myName) || (me.name||'').split(' ')[0];
+  const issue = c.meta?.label && c.meta.label !== 'Other' ? ` about the ${c.meta.label.toLowerCase()} issue` : '';
+  const txtIntro = `Hi${cust}! 👋 I'm ${my} from Aestmo Brand Support.` + (c.ticket ? ` I'm now handling your ticket #${c.ticket}${issue}.` : ` I'm here to help you${issue}.`) + ` Let me check this for you right away.`;
+  $('introTx').textContent = txtIntro; bar.classList.remove('hidden');
+  $('introUse').onclick = () => { txt.value = txtIntro; bar.classList.add('hidden'); txt.dispatchEvent(new Event('input')); txt.focus(); };
+  $('introX').onclick = () => bar.classList.add('hidden');
+}
+setInterval(() => { if (view==='tickets' && !$('app').classList.contains('hidden')) renderTickets(); }, 30000);
 
 boot();
 </script>
