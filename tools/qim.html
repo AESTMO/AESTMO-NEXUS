@@ -231,6 +231,8 @@ function save(){if(!READY)return;
   for(const u of UP)put(upId(u),ser(u));
   const live=new Set(UP.map(upId));Object.keys(SAVED).filter(k=>k.startsWith('up_')&&!live.has(k)).forEach(del);
   const lk=new Set(UP.map(upKey));Object.keys(SAVED).filter(k=>k.startsWith('pr_')&&!lk.has(k.slice(3).split('__')[0])).forEach(del);
+  /* alerts sent to pickers: removed with their list, and after a day in any case */
+  Object.keys(SAVED).filter(k=>k.startsWith('ng_')).forEach(k=>{try{const g=JSON.parse(SAVED[k]);if(!lk.has(g.up)||Date.now()-(+g.ts||0)>864e5)del(k)}catch(e){del(k)}});
   const m=metaDoc(),prev=SAVED.meta?JSON.parse(SAVED.meta):null;
   if(!prev||prev.ver!==m.ver||!!prev.none!==!!m.none||JSON.stringify(prev.fold||{})!==JSON.stringify(m.fold||{}))put('meta',m);
   setSync('Saved to cloud',true)}
