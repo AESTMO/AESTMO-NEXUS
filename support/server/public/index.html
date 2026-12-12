@@ -667,7 +667,7 @@ function renderMsgs(keepScroll){
     if (day !== lastDay) { lastDay = day; html += `<div class="day">${d.toLocaleDateString([], {weekday:'short', day:'numeric', month:'short', year:'numeric'})}</div>`; }
     const body = (m.type==='chat' || m.body) && !(m.type==='image' && !m.body) ? linkify(m.body) : '';
     const unsupported = !m.hasMedia && !m.body ? `<i class="small">[${esc(m.type)} message]</i>` : '';
-    const trTxt = !m.fromMe && m.body && wantTr(m.body) ? trMap[trK(m.body)] : null;
+    const trTxt = m.body && wantTr(m.body) ? trMap[trK(m.body)] : null;
     html += `<div class="m ${m.fromMe?'out':'in'}" data-mid="${esc(m.id)}">${mediaHtml(m)}${body}${unsupported}${trTxt && trTxt.trim() !== m.body.trim() ? `<span class="trn"><b>${esc(langShort(readLang()).toUpperCase())}</b>${esc(trTxt)}</span>` : ''}
       <div class="meta">${m.fromMe && m.sentBy ? `<span class="by">${esc(m.sentBy)}</span>` : ''}<span>${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>${m.fromMe?tickHtml(m.ack):''}</div></div>`;
   }
@@ -1097,6 +1097,7 @@ async function openInboxSettings(){
           <option value="always" ${bt.mode==='always'?'selected':''}>For every new conversation</option>
           <option value="off" ${bt.mode==='off'?'selected':''}>Off</option></select></label>
         <div class="small" style="margin:6px 0 10px">The bot welcomes the customer, asks the issue, waits for the details (Order ID, photos), then raises a ticket like <b>#T1001</b> and assigns it. When the bot is on, it replaces the separate after-hours message.</div>
+        <label class="sw" style="margin-bottom:8px"><input type="checkbox" id="bAi" ${bt.aiChat!==false?'checked':''}> Talk like an executive: the bot asks the issue, Order ID, photo and details one by one, and raises the ticket only when it has everything or cannot handle the chat</label>
         <label class="sw" style="margin-bottom:8px"><input type="checkbox" id="bLang" ${bt.askLanguage?'checked':''}> First ask the customer's language (English, हिंदी, Hinglish, தமிழ், తెలుగు, বাংলা, मराठी, ગુજરાતી, ಕನ್ನಡ) and talk to them in it</label>
         <label>Welcome message <span class="small">— {name} = customer's first name. Write it in English; it is translated automatically.</span><textarea id="bWel" style="min-height:150px">${esc(bt.welcome)}</textarea></label>
         <label style="display:block;margin-top:8px">Issue options (in the same order as the numbers, comma separated)<input type="text" id="bOpt" value="${esc((bt.options||[]).join(', '))}"></label>
@@ -1133,7 +1134,7 @@ async function openInboxSettings(){
       const days = [...bg.querySelectorAll('[data-day]')].filter(x=>x.checked).map(x=>+x.dataset.day);
       const res = await api('/api/inbox-settings',{method:'POST', body:{ inbox:{ autoAssign:$('isAuto').checked, warnMin:+$('isWarn').value, lateMin:+$('isLate').value }, hours:{ enabled:$('hOn').checked, days, start:$('hStart').value, end:$('hEnd').value, message:$('hMsg').value, cooldownHours:+$('hCool').value } }});
       await api('/api/rating-settings',{method:'POST', body:{ enabled:$('rOn').checked, message:$('rMsg').value, thanksGood:$('rGood').value, thanksBad:$('rBad').value }});
-      await api('/api/bot-settings',{method:'POST', body:{ askLanguage:$('bLang').checked, mode:$('bMode').value, welcome:$('bWel').value, options:$('bOpt').value.split(','), ticketAssigned:$('bAs').value, ticketWaiting:$('bWait').value, closedNote:$('bClosed').value }});
+      await api('/api/bot-settings',{method:'POST', body:{ askLanguage:$('bLang').checked, aiChat:$('bAi').checked, mode:$('bMode').value, welcome:$('bWel').value, options:$('bOpt').value.split(','), ticketAssigned:$('bAs').value, ticketWaiting:$('bWait').value, closedNote:$('bClosed').value }});
       status.inbox = res.inbox; ratingOn = $('rOn').checked; renderChats(); toast('Settings saved'); bg.remove();
     } catch(err){ toast(err.message); }
   };
@@ -1202,7 +1203,7 @@ $('trBtn').onclick = () => { trForce[current] = trOn() ? false : true; renderTrB
 let trBusy = false;
 async function queueTranslations(){
   if (trBusy) return;
-  const todo = [...new Set(messages.filter(m => !m.fromMe && m.body && m.body.trim() && wantTr(m.body) && trMap[trK(m.body)] === undefined).map(m => m.body))].slice(-25);
+  const todo = [...new Set(messages.filter(m => m.body && m.body.trim() && wantTr(m.body) && trMap[trK(m.body)] === undefined).map(m => m.body))].slice(-25);
   if (!todo.length) return;
   trBusy = true; todo.forEach(t => trMap[trK(t)] = null);
   try { const r = await api('/api/translate', { method:'POST', body:{ texts: todo, to: readLang() } }); todo.forEach((t,i) => trMap[trK(t)] = r.t[i] || ''); }
@@ -1211,9 +1212,9 @@ async function queueTranslations(){
 }
 function toggleReadLang(){
   closeMenu(); const order = ['en','hi','hinglish']; const next = order[(order.indexOf(readLang())+1)%order.length];
-  localStorage.setItem('as_readLang', next); updReadLangTxt(); if (current) renderMsgs(true); toast('Customer messages will be shown in ' + langShort(next));
+  localStorage.setItem('as_readLang', next); updReadLangTxt(); if (current) renderMsgs(true); toast('All messages will be shown to you in ' + langShort(next));
 }
-function updReadLangTxt(){ $('readLangTxt').textContent = 'Translate customer messages to: ' + langShort(readLang()); }
+function updReadLangTxt(){ $('readLangTxt').textContent = 'Show all messages to me in: ' + langShort(readLang()); }
 updReadLangTxt();
 
 // ---------- views: chats / tickets ----------

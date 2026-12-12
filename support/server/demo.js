@@ -91,8 +91,11 @@ function demoClient() {
   ev.say = (num, text) => { const id = num + '@c.us'; const c = chats.get(id); c.seen = false; const m = makeMsg(id, false, text, Math.floor(Date.now() / 1000)); c.msgs.push(m); ev.emit('message_create', m); };
   if (process.env.DEMO_SCRIPT) {
     setTimeout(() => ev.say('919812345605', 'Hello'), 3000);
-    setTimeout(() => ev.say('919812345605', '2'), 8000);
-    setTimeout(() => ev.say('919812345605', 'order OD432109876543210999 cover cracked'), 10000);
+    setTimeout(() => ev.say('919812345605', '1'), 6000);
+    setTimeout(() => ev.say('919812345605', 'cover is damaged'), 9000);
+    setTimeout(() => ev.say('919812345605', 'OD432109876543210999 flipkart'), 19000);
+    setTimeout(() => ev.say('919812345605', '[img]'), 29000);
+    setTimeout(() => ev.say('919812345605', 'Vivo Y28 cover, want replacement'), 42000);
   }
   // a new customer message every ~40s so you can see live updates
   const incoming = ['Hello?', 'Any update on my order?', 'Please reply', 'Thanks for the quick help!', 'Which cover fits Samsung M34?'];

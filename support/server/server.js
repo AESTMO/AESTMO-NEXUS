@@ -520,8 +520,8 @@ function pickIssue(text) {
 async function firstName(chatId) {
   let chatName = '';
   try { await refreshContacts(); const ch = await wa.getChatById(chatId); chatName = ch && ch.name; } catch {}
-  const n = resolveName(chatId, chatName).name;
-  return /^[+\d\s]|WhatsApp customer/.test(n) ? '' : ' ' + n.split(' ')[0];
+  const n = String(resolveName(chatId, chatName).name || '').normalize('NFKC').replace(/[^\p{L}\p{M}\s.'-]/gu, '').trim();
+  return !n || /^[+\d\s]|WhatsApp customer/.test(n) ? '' : ' ' + n.split(' ')[0];
 }
 async function botHandle(m, chatId) {
   const b = config.bot || {};
@@ -562,6 +562,12 @@ async function botHandle(m, chatId) {
     await sendWelcome(chatId);
     return true;
   }
+  if (st.step === 'ai') {
+    st.texts.push(m.body || ''); if (m.hasMedia) (st.media = st.media || []).push(m.id._serialized);
+    st.convo.push({ who: 'CUSTOMER', text: (m.hasMedia ? '[PHOTO/FILE SENT] ' : '') + (m.body || '') });
+    clearTimeout(st.timer); st.timer = setTimeout(() => aiTurn(chatId).catch(e => console.log('Bot AI error:', e.message)), m.hasMedia ? 9000 : 6000);
+    return true;
+  }
   if (st.step === 'asked' || st.step === 'collect') {
     st.texts.push(m.body || ''); if (m.hasMedia) (st.media = st.media || []).push(m.id._serialized); if (!st.issue) st.issue = pickIssue(m.body);
     st.step = 'collect'; scheduleTicket(chatId, 20000);              // wait for photos / more lines, then answer once
@@ -571,9 +577,91 @@ async function botHandle(m, chatId) {
 }
 async function sendWelcome(chatId) {
   const st = botState[chatId]; if (!st) return;
+  if (config.bot.aiChat !== false) {                                 // talk like an executive: ask one thing at a time
+    st.step = 'ai'; st.turns = 0; st.info = {};
+    const first = st.texts.filter(x => x && x.trim()).join('\n');
+    st.convo = [];
+    const hasSubstance = st.detailed || st.issue || first.split(/\s+/).length >= 4;
+    if (hasSubstance) { st.convo.push({ who: 'CUSTOMER', text: ((st.media || []).length ? '[PHOTO/FILE SENT] ' : '') + first }); return aiTurn(chatId, true); }
+    const hi = (config.bot.aiGreeting || 'Hi{name}! Welcome to Aestmo Brand Support. Please tell me, what issue are you facing with your order?').replace(/\{name\}/g, await firstName(chatId));
+    const sent = await sendSystemTr(chatId, hi, 'Aestmo Bot');
+    st.convo.push({ who: 'AESTMO', text: hi });
+    return sent;
+  }
   st.step = 'asked';
   await sendSystemTr(chatId, config.bot.welcome.replace(/\{name\}/g, await firstName(chatId)), 'Aestmo Bot');
   if (st.detailed) scheduleTicket(chatId, 30000);
+}
+// simple rule-based executive, used when the AI is not reachable
+function ruleTurn(st) {
+  const all = st.convo.filter(x => x.who === 'CUSTOMER').map(x => x.text).join('\n');
+  const info = { issue: st.issue || pickIssue(all) || '' };
+  info.orderId = (all.match(/\b(OD\d{12,21}|\d{3}-\d{7}-\d{7}|\d{10,20}(?:_\d)?)\b/) || [])[1] || '';
+  const hasPhoto = /\[PHOTO\/FILE SENT\]/.test(all);
+  const asked = st.asked = st.asked || {};
+  const ask = (k, q) => { if (asked[k]) return null; asked[k] = 1; return { action: 'ask', reply: q, ...info }; };
+  let r = null;
+  if (!info.issue && all.replace(/\[PHOTO\/FILE SENT\]/g, '').trim().split(/\s+/).length < 4) r = ask('issue', 'Sure, I will help you. Please tell me what problem you are facing - wrong item, damaged product, return or refund, or order status?');
+  if (!r && !info.orderId) r = ask('order', 'Sorry for the trouble. Please share your Order ID and tell me where you ordered from - Flipkart, Amazon or Meesho.');
+  if (!r && /wrong|damag/i.test(info.issue) && !hasPhoto) r = ask('photo', 'Thank you. Please send a clear photo of the product you received and the packet label.');
+  if (!r) r = ask('more', 'Got it. Please tell me the phone model you ordered the cover for, and anything else you want us to know.');
+  return r || { action: 'ticket', ...info };
+}
+async function aiTurn(chatId, first) {
+  const st = botState[chatId]; if (!st || st.step !== 'ai') return;
+  if (st.busy) { st.again = true; return; }
+  st.busy = true; st.turns++;
+  let out = null;
+  try {
+    if (DEMO && !config.ai.geminiApiKey) out = ruleTurn(st);
+    else {
+      const lang = (meta[chatId] || {}).lang || 'en';
+      const langName = lang === 'hinglish' ? 'Hinglish (Hindi written in English letters)' : lang === 'en' ? 'simple English' : LANGS[lang];
+      const name = (await firstName(chatId)).trim();
+      const sys = `You are the first-line customer executive of "Aestmo Brand Support" on WhatsApp. Aestmo sells mobile phone back covers and cases on Flipkart, Amazon and Meesho.
+No human colleague is free right now. Your job: talk to the customer politely like a real, caring support executive, understand the problem and collect the details a colleague needs, then hand over by raising a ticket.
+
+Details to collect (skip anything the customer already gave, never ask the same thing twice):
+1. What the problem is. Issue must be one of: ${(config.bot.options || []).join(' / ')}.
+2. Order ID, and where they ordered (Flipkart / Amazon / Meesho). If they do not have the Order ID, ask the platform and the phone number or name used for the order, then continue.
+3. The phone model the cover was ordered for; for a wrong item also what they received; for damage what the damage is.
+4. For wrong or damaged items: a photo of the product and the packet label. A customer line starting with [PHOTO/FILE SENT] means they sent it. You cannot see photos - never describe them.
+5. What they want: replacement or refund (only for wrong item, damage, return).
+For order status only the Order ID and platform are needed.
+
+Rules:
+- Write the reply in ${langName}. Short and warm: 1 to 3 short sentences. Ask only ONE thing per message.${first && name ? ` Greet the customer by first name (${name}) in this first message only.` : ' Do not greet again and do not repeat the customer name.'}
+- First acknowledge what they said (a short sorry if they have a problem), then ask the next thing.
+- No emojis, no markdown, no symbols, no numbered menus.
+- Never promise a refund, replacement, delivery date or timeline. Never invent order information, policies or stock. Do not say you are a human; if asked, say you are the Aestmo Brand Support assistant and a customer executive will take over.
+- Set action "ticket" when you have everything needed, or the customer asks for a human, is angry, says they have nothing more to share, cannot give more details, or asks something you cannot answer. Otherwise action "ask".
+- This is turn ${st.turns} of at most 6. On turn 6 you must use action "ticket".
+
+Answer ONLY with JSON: {"action":"ask" or "ticket","reply":"your message to the customer (empty when action is ticket)","issue":"","orderId":"","platform":"","product":"","problem":"one line summary in English","wants":""}`;
+      const text = await callGemini({
+        systemInstruction: { parts: [{ text: sys }] },
+        contents: [{ role: 'user', parts: [{ text: 'Conversation so far:\n' + st.convo.slice(-24).map(x => `${x.who}: ${x.text}`).join('\n') + '\n\nWrite the JSON now.' }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 700, responseMimeType: 'application/json' }
+      });
+      try { out = JSON.parse(text); } catch { const mm = text.match(/\{[\s\S]*\}/); out = mm ? JSON.parse(mm[0]) : null; }
+      if (!out || (out.action !== 'ticket' && !String(out.reply || '').trim())) throw new Error('empty AI answer');
+    }
+  } catch (e) {
+    console.log('Bot AI failed, using simple questions:', e.message);
+    try { out = ruleTurn(st); } catch { out = { action: 'ticket' }; }
+  }
+  st.busy = false;
+  if (!botState[chatId] || botState[chatId] !== st || st.step !== 'ai') return;     // a staff member took over meanwhile
+  for (const k of ['issue', 'orderId', 'platform', 'product', 'problem', 'wants']) if (out[k] && String(out[k]).trim()) st.info[k] = String(out[k]).trim().slice(0, 300);
+  if (st.info.issue) st.issue = (config.bot.options || []).find(o => o.toLowerCase() === st.info.issue.toLowerCase()) || pickIssue(st.info.issue) || st.issue;
+  if (st.again) { st.again = false; st.turns--; return aiTurn(chatId); }            // customer wrote more while we were thinking
+  if (out.action === 'ticket' || st.turns >= 6) return raiseTicket(chatId);
+  const reply = cleanAi(out.reply);
+  await sendSystem(chatId, reply, 'Aestmo Bot');
+  st.convo.push({ who: 'AESTMO', text: reply });
+  // customer went quiet: raise the ticket with whatever we have
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => { if (botState[chatId] === st && st.step === 'ai') raiseTicket(chatId).catch(e => console.log('Ticket error:', e.message)); }, 4 * 60 * 1000);
 }
 async function detectLang(text) {
   if (DEMO && !config.ai.geminiApiKey) return /[\u0900-\u097F]/.test(text) ? 'hi' : 'en';
@@ -593,12 +681,15 @@ async function raiseTicket(chatId) {
   const b = config.bot;
   const issue = st.issue || pickIssue(st.texts.join(' ')) || 'Other';
   const mt0 = meta[chatId] || { status: 'open' }; delete mt0.assignedKey; delete mt0.assignedTo; meta[chatId] = mt0;
-  const t = createTicket(chatId, issue, st.texts, st.media, 'Aestmo Bot'); const no = t.no;
+  clearTimeout(st.timer);
+  const inf = st.info || {};
+  const summary = [inf.problem && 'Problem: ' + inf.problem, inf.orderId && 'Order ID: ' + inf.orderId, inf.platform && 'Platform: ' + inf.platform, inf.product && 'Product / model: ' + inf.product, inf.wants && 'Customer wants: ' + inf.wants].filter(Boolean);
+  const t = createTicket(chatId, issue, [...summary, ...st.texts.filter(x => x && x.trim() && !/^\d$/.test(x.trim()))], st.media, 'Aestmo Bot'); const no = t.no;
   autoAssign(chatId);
   const m2 = meta[chatId];
   t.assignedTo = m2.assignedTo || null; tickets.list[chatId].assignedTo = t.assignedTo; saveTickets();
   const assignedOnline = m2.assignedKey && onlineStaff().some(x => x.key === m2.assignedKey && !x.away);
-  let text = (assignedOnline ? b.ticketAssigned : b.ticketWaiting).replace(/\{ticket\}/g, no).replace(/\{issue\}/g, issue).replace(/\{agent\}/g, (m2.assignedTo || '').split(' ')[0]);
+  let text = (assignedOnline ? b.ticketAssigned : b.ticketWaiting).replace(/\{ticket\}/g, no).replace(/\{issue\}/g, issue).replace(/\{agent\}/g, (m2.assignedTo || '').split(' ')[0].replace(/^./, c => c.toUpperCase()));
   if (!isOpenNow() && b.closedNote) text += '\n\n' + b.closedNote.replace(/\{opens\}/g, nextOpenText());
   await sendSystemTr(chatId, text, 'Aestmo Bot');
   io.emit('meta', { chatId, meta: m2 });
@@ -1279,6 +1370,7 @@ app.post('/api/bot-settings', (req, res) => {
   const b = req.body || {};
   if (['off', 'offline', 'always'].includes(b.mode)) config.bot.mode = b.mode;
   if (b.askLanguage !== undefined) config.bot.askLanguage = !!b.askLanguage;
+  if (b.aiChat !== undefined) config.bot.aiChat = !!b.aiChat;
   if (b.langMenu !== undefined && String(b.langMenu).trim()) config.bot.langMenu = String(b.langMenu).slice(0, 500);
   for (const f of ['welcome', 'ticketAssigned', 'ticketWaiting', 'closedNote']) if (b[f] !== undefined) config.bot[f] = String(b[f]).slice(0, 1500);
   if (Array.isArray(b.options)) config.bot.options = b.options.map(x => String(x).trim()).filter(Boolean).slice(0, 9);
