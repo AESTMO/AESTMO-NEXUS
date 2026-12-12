@@ -521,13 +521,16 @@ async function botHandle(m, chatId) {
     const mt = meta[chatId] || {};
     const fresh = !t || t.status === 'resolved' || mt.status === 'resolved' || Date.now() - t.at > 24 * 3600 * 1000;
     if (!fresh) return false;                                        // ongoing ticket - let the team handle it
-    if (mt.assignedKey && mt.status !== 'resolved' && onlineStaff().some(x => x.key === mt.assignedKey && !x.away)) return false;
-    if (b.mode === 'offline' && teamAvailable()) return false;
+    const needLang = !!b.askLanguage && !mt.lang;                    // language is asked at the start of every new customer, even if staff are online
+    let botActive = b.mode === 'always' || (b.mode === 'offline' && !teamAvailable());
+    if (mt.assignedKey && mt.status !== 'resolved' && onlineStaff().some(x => x.key === mt.assignedKey && !x.away)) botActive = false;
+    if (!botActive && !needLang) return false;
     try { if (wa.getContactById) { const ct = await wa.getContactById(chatId); if (ct && (ct.isEnterprise || ct.isMe)) return false; } } catch {}
     // customer already explained in detail (order id / long text / photo) -> raise ticket soon after the welcome
     const detailed = /\b(OD\d{12,}|\d{3}-\d{7}-\d{7})\b/.test(m.body || '') || (m.body || '').split(/\s+/).length >= 8 || m.hasMedia;
-    botState[chatId] = { step: 'asked', issue: pickIssue(m.body), texts: [m.body || ''], media: m.hasMedia ? [m.id._serialized] : [], detailed };
-    if (b.askLanguage && !mt.lang) {
+    botState[chatId] = { step: 'asked', issue: pickIssue(m.body), texts: [m.body || ''], media: m.hasMedia ? [m.id._serialized] : [], detailed, langOnly: !botActive };
+    if (!botActive) autoAssign(chatId);                              // staff online: give them the chat right away
+    if (needLang) {
       botState[chatId].step = 'lang';
       await sendSystem(chatId, langMenu(), 'Aestmo Bot');
       return true;
@@ -540,6 +543,11 @@ async function botHandle(m, chatId) {
     if (!lg && m.body && m.body.trim().length > 3) { try { lg = await detectLang(m.body); } catch {} st.texts.push(m.body); if (!st.issue) st.issue = pickIssue(m.body); }
     const mt = meta[chatId] || { status: 'open' }; mt.lang = lg || 'en'; meta[chatId] = mt; saveJson('chat-meta.json', meta);
     io.emit('meta', { chatId, meta: mt });
+    if (st.langOnly) {                                               // staff are online: confirm and hand over
+      endBot(chatId); autoAssign(chatId);
+      await sendSystemTr(chatId, b.langThanks || 'Thank you! Our customer executive will reply to you shortly. Please share your query, Order ID and a photo if possible.', 'Aestmo Bot');
+      return true;
+    }
     await sendWelcome(chatId);
     return true;
   }

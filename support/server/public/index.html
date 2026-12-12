@@ -652,7 +652,7 @@ function renderMsgs(keepScroll){
     if (day !== lastDay) { lastDay = day; html += `<div class="day">${d.toLocaleDateString([], {weekday:'short', day:'numeric', month:'short', year:'numeric'})}</div>`; }
     const body = (m.type==='chat' || m.body) && !(m.type==='image' && !m.body) ? linkify(m.body) : '';
     const unsupported = !m.hasMedia && !m.body ? `<i class="small">[${esc(m.type)} message]</i>` : '';
-    const trTxt = !m.fromMe && m.body && needsTranslation() ? trMap[trK(m.body)] : null;
+    const trTxt = !m.fromMe && m.body && wantTr(m.body) ? trMap[trK(m.body)] : null;
     html += `<div class="m ${m.fromMe?'out':'in'}" data-mid="${esc(m.id)}">${mediaHtml(m)}${body}${unsupported}${trTxt && trTxt.trim() !== m.body.trim() ? `<span class="trn"><b>${esc(langShort(readLang()).toUpperCase())}</b>${esc(trTxt)}</span>` : ''}
       <div class="meta">${m.fromMe && m.sentBy ? `<span class="by">${esc(m.sentBy)}</span>` : ''}<span>${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>${m.fromMe?tickHtml(m.ack):''}</div></div>`;
   }
@@ -1173,6 +1173,9 @@ function langShort(c){ return SHORT[c] || c; }
 function readLang(){ return localStorage.getItem('as_readLang') || 'en'; }
 function chatLang(){ const c = chats.find(x=>x.id===current); return c && c.meta && c.meta.lang || ''; }
 function needsTranslation(){ const l = chatLang(); return l && l !== readLang() && !(l==='hinglish' && readLang()==='hinglish'); }
+// translate a customer message for staff when the chat language differs, or when it is written in another script (Hindi, Tamil, Urdu...)
+const OTHER_SCRIPT = /[\u0900-\u0D7F\u0600-\u06FF\u0E00-\u0E7F\u4E00-\u9FFF]/;
+function wantTr(t){ return needsTranslation() || (readLang()==='en' ? OTHER_SCRIPT.test(t) : /[a-z]{3}/i.test(t) && !/[\u0900-\u097F]/.test(t)); }
 function trOn(){ return !!current && trForce[current] !== false; }
 function trK(t){ return readLang() + '|' + t; }
 function renderTrBtn(){
@@ -1183,8 +1186,8 @@ function renderTrBtn(){
 $('trBtn').onclick = () => { trForce[current] = trOn() ? false : true; renderTrBtn(); };
 let trBusy = false;
 async function queueTranslations(){
-  if (trBusy || !needsTranslation()) return;
-  const todo = [...new Set(messages.filter(m => !m.fromMe && m.body && m.body.trim() && trMap[trK(m.body)] === undefined).map(m => m.body))].slice(-25);
+  if (trBusy) return;
+  const todo = [...new Set(messages.filter(m => !m.fromMe && m.body && m.body.trim() && wantTr(m.body) && trMap[trK(m.body)] === undefined).map(m => m.body))].slice(-25);
   if (!todo.length) return;
   trBusy = true; todo.forEach(t => trMap[trK(t)] = null);
   try { const r = await api('/api/translate', { method:'POST', body:{ texts: todo, to: readLang() } }); todo.forEach((t,i) => trMap[trK(t)] = r.t[i] || ''); }
