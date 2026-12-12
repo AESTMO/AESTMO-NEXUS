@@ -64,6 +64,7 @@ if (!config.bot) config.bot = {
   langMenu: 'Welcome to *Aestmo Brand Support*\nPlease choose your language / अपनी भाषा चुनें:'
 };
 if (config.bot.askLanguage === undefined) { config.bot.askLanguage = true; config.bot.langMenu = 'Welcome to *Aestmo Brand Support*\nPlease choose your language / अपनी भाषा चुनें:'; }
+if (config.ai && Array.isArray(config.ai.models) && config.ai.models[0] === 'gemini-2.5-flash') config.ai.models = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 if (!config.signature) config.signature = { enabled: true, style: 'bottom', team: 'Aestmo Brand Support' };
 saveJson('config.json', config);
 
@@ -670,7 +671,7 @@ async function gceAuth() {
   return gceToken.value;
 }
 
-let goodModel = null;   // remember the model that worked, try it first next time
+let goodModel = (config.ai && config.ai.goodModel) || null;   // remember the model that worked, try it first next time
 async function callGemini(body) {
   let models = (config.ai && config.ai.models) || ['gemini-2.5-flash'];
   if (goodModel) models = [goodModel, ...models.filter(m => m !== goodModel)];
@@ -678,6 +679,7 @@ async function callGemini(body) {
   for (const model of models) {
     const b = JSON.parse(JSON.stringify(body));
     if (model.startsWith('gemini-2.5-flash')) b.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    else if (model.startsWith('gemini-3')) b.generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };   // fast answers, no long thinking
     let url, headers = { 'Content-Type': 'application/json' };
     if (config.ai.geminiApiKey) {
       url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(config.ai.geminiApiKey)}`;
@@ -698,7 +700,7 @@ async function callGemini(body) {
         continue;
       }
       const text = (((d.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || '').join('') || '';
-      if (text) { goodModel = model; return text; }
+      if (text) { if (goodModel !== model) { goodModel = model; config.ai.goodModel = model; saveJson('config.json', config); } return text; }
       lastErr = 'Empty AI answer';
     } catch (e) { lastErr = e.message; }
   }
@@ -780,6 +782,7 @@ async function suggestReplies(chatId, staffHint) {
   if (!msgs.length) throw new Error('No messages in this chat yet');
   const m = meta[chatId] || {};
   const rn = resolveName(chatId, chat.name); const name = rn.source === 'number' ? '' : rn.name;
+  const alreadyReplied = msgs.some(x => x.fromMe && !isSystemMsg(x, x.id._serialized));
   const qr = quickReplies.map(q => `- ${q.title}: ${q.text}`).join('\n');
   const system = `You write WhatsApp replies for AESTMO BRAND SUPPORT - the official support team of the Aestmo brand itself (the company that makes the covers). We are NOT Flipkart, Amazon or Meesho customer care; customers bought our brand's products on those apps and are now talking directly to the brand. Speak as the brand team ("we at Aestmo"), warm, premium and caring, and make the customer feel the brand takes personal responsibility. A staff member will check and send your reply.
 About the business and policies:
@@ -793,7 +796,8 @@ Rules:
 - Short, polite, friendly, like a real WhatsApp message (1-3 sentences). Do NOT use any emojis.
 - Never invent order status, tracking numbers, dates, prices or promises that are not in the chat or the policies above. If information is missing, ask the customer for it (e.g. Order ID, photo).
 - Answer the customer's latest unanswered message.
-- Use the customer's first name when known (only if it looks like a real name).
+- ${alreadyReplied ? 'The team has ALREADY replied in this chat: do NOT greet again and do NOT start with "Hi" or the customer\'s name - continue the conversation naturally.' : 'This is the first reply: you may greet the customer once by first name (only if it looks like a real name).'}
+- Each of the 3 replies must be a complete, separate message on its own. Never combine them.
 - Never say you are Flipkart, Amazon or Meesho support. If something can only be done in their app (e.g. raising a return), explain that clearly as the brand.
 - Return 3 different options: [0] the best complete reply, [1] a shorter one, [2] a different approach (e.g. asking for details or apologising more).`;
   const user = `Customer: ${name || 'unknown name'}${phoneOf(chatId) ? ' (+' + phoneOf(chatId) + ')' : ''}
@@ -808,13 +812,20 @@ Write the suggested replies now.`;
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
     generationConfig: {
-      temperature: 0.6, maxOutputTokens: 800,
+      temperature: 0.6, maxOutputTokens: 1500,
       responseMimeType: 'application/json',
       responseSchema: { type: 'OBJECT', properties: { replies: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['replies'] }
     }
   });
   let replies = [];
-  try { replies = JSON.parse(text).replies || []; } catch { replies = [text.trim()]; }
+  try { replies = JSON.parse(text).replies || []; }
+  catch {
+    // model ignored the JSON format: split into separate options
+    const m = text.match(/"replies"\s*:\s*\[([\s\S]*)/);
+    if (m) replies = [...m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(x => { try { return JSON.parse('"' + x[1] + '"'); } catch { return x[1]; } });
+    if (!replies.length) replies = text.split(/\n\s*\n|\n(?=\s*(?:\d[.)]|option\s*\d|[-•*])\s)/i).map(x => x.replace(/^\s*(?:\d[.)]|option\s*\d\s*[:.-]?|[-•*])\s*/i, '').trim()).filter(x => x.length > 3);
+  }
+  if (replies.length === 1 && /\n\s*\n/.test(replies[0])) replies = replies[0].split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
   return replies.map(r => noEmoji(r)).filter(Boolean).slice(0, 3);
 }
 
