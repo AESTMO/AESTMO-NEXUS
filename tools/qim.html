@@ -63,7 +63,14 @@ body.picker #sfin{width:100%;min-height:56px;font-size:18px;font-weight:800;back
 body.picker .ck{margin:8px 0}body.picker .prog{font-size:16px}
 body.picker #tbl tr.on{opacity:.45}body.picker #tbl td{font-size:15px;padding:9px 8px}
 body.picker #psum{margin-top:8px;font-size:14px;font-weight:600;color:var(--mut)}
+.as{margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;min-width:230px;background:var(--card)}.as .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.as .pkbar{margin:6px 0 4px}
+.stg{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;color:#fff;white-space:nowrap}.stg.go{background:var(--ok)}.stg.idle{background:#d97706}.stg.stop{background:var(--bad)}.stg.fin{background:#2563eb}.stg.no{background:#94a3b8}
+.as .ngb{min-height:30px;padding:0 10px;font-size:12.5px;font-weight:700;margin-top:4px;border-color:#d97706;color:#b45309}
+#ngb{display:none;position:fixed;left:8px;right:8px;top:8px;z-index:9999;padding:16px;border-radius:16px;background:#b45309;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.4);font-size:19px;font-weight:800;line-height:1.3}
+#ngb.on{display:block;animation:ngp 1s ease-in-out 6}#ngb .s{font-size:14px;font-weight:600;opacity:.9;margin-top:4px}#ngb button{margin-top:12px;width:100%;min-height:52px;font-size:18px;font-weight:800;background:#fff;color:#b45309;border:0;border-radius:12px}
+@keyframes ngp{50%{transform:scale(1.02);background:#dc2626}}
 </style></head><body>
+<div id="ngb"><div id="ngt"></div><div class="s" id="ngs"></div><button id="ngok">OK — I am picking faster</button></div>
 <header class="band" style="padding-bottom:6px"><div class="wrap top">
 <div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span><button id="pkvT" style="display:none;min-height:36px;padding:0 12px;font-size:13px"></button></div></div>
 <div class="acts mgr"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)" title="Old way: stock goes down and the Minus file fills only as pieces are scanned. Leave it off to get the Minus file right after the upload - scanning is then only a check of the picking."> Minus only when scanned (old way)</label><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
@@ -244,6 +251,7 @@ function fromCloud(docs){const D={};docs.forEach(d=>{const v=d.data();if(v)D[d.i
   const mid=MU?upId(MU):null,aid=AU?upId(AU):null;
   UP=Object.keys(D).filter(k=>k.startsWith('up_')).map(k=>D[k]).sort((a,b)=>b.at-a.at);
   for(const k in PROG)delete PROG[k];
+  NG={};Object.keys(D).filter(k=>k.startsWith('ng_')).forEach(k=>{NG[k.slice(3)]=D[k]});setTimeout(checkNudge,300);
   Object.keys(D).filter(k=>k.startsWith('pr_')).forEach(k=>{const [uk,w]=k.slice(3).split('__');(PROG[uk]||(PROG[uk]={}))[w]={s:Object.assign({},D[k].s),t:Object.assign({},D[k].t),f:D[k].f||0,a:D[k].a||0,z:D[k].z||0,x:D[k].x||0,rt:Object.assign({},D[k].rt)}});
   for(const u of UP){if(u.v!==2){if(u.mode==='scan')u.plan.forEach(p=>{p.s0=+p.s||0});else if(u.ticks)u.ticks0=u.ticks;u.v=2}derive(u)}   // (lists saved by the first version kept their counts inside the list)
   rebuild();READY=true;if(aid){AU=UP.find(u=>upId(u)===aid)||null;if(AU)drawAsg();else $('ap').classList.remove('on')}setSync('Saved to cloud',true);
@@ -349,6 +357,25 @@ $('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
 
 /* ---------- table ---------- */
 const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+' at '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})};
+/* manager screen: live status of each account on a list - how far, how fast, when the last scan was - and a "Hurry up" alert to that picker */
+let NG={},NGSEEN=0;
+const ago=t=>{const m=Math.floor((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h '+(m%60)+' min ago'};
+function asgHtml(u){const A=u.asg||[];if(!A.length)return `<div class="sm">${esc(u.by)}</div>`;
+  if(u.mode!=='scan'||u.rev)return A.map(a=>`<div><b>${esc(a.name)}</b>${a.from===''?'':` <span class="sm">Bin ${esc(a.from)}–${esc(a.to)}</span>`}</div>`).join('');
+  const S=pickStats(u),seen={};
+  return A.filter(a=>!seen[a.uid]&&(seen[a.uid]=1)).map(a=>{const s=S.find(x=>x.w===a.uid)||{plan:0,pk:0,a:0,z:0,fin:false,rate:0,min:0,bins:''},idle=s.z?(Date.now()-s.z)/60000:0,done=s.plan>0&&s.pk>=s.plan;
+    const st=s.fin||done?['fin','Finished']:!s.a?['no','Not started']:idle<3?['go','Picking now']:idle<10?['idle','Slow · '+Math.floor(idle)+' min no scan']:['stop','Stopped · '+ago(s.z).replace(' ago','')];
+    const g=NG[a.uid],gl=g&&g.up===upKey(u)&&Date.now()-g.ts<6*3600e3?`<span class="sm"> ⚡ sent ${hm(g.ts)}${g.ack>=g.ts?' · seen ✓':' · not seen yet'}</span>`:'';
+    return `<div class="as"><div class="h"><b>${esc(a.name)}</b><span class="sm">Bin ${esc(s.bins||'all')}</span><span class="stg ${st[0]}">${st[1]}</span></div><div class="pkbar"><i style="width:${s.plan?s.pk*100/s.plan:0}%"></i></div><div class="sm"><b>${fmt(s.pk)} / ${fmt(s.plan)} pcs</b>${s.plan?' · '+Math.floor(s.pk*100/s.plan)+'%':''}${s.rate?' · '+s.rate.toFixed(1)+' pcs/min':''}${s.a?' · started '+hm(s.a):''}${s.z&&!s.fin&&!done?' · last scan '+ago(s.z):''}${s.fin?' · finished '+hm(s.end)+(s.plan-s.pk>0?' · '+fmt(s.plan-s.pk)+' not found':''):''}</div>${s.fin||done?'':`<button class="cv ngb" data-a="ng" data-uid="${esc(a.uid)}">⚡ Hurry up</button>`}${gl}</div>`}).join('')}
+setInterval(()=>{if(!mgrView())return;document.querySelectorAll('[data-st]').forEach(el=>{const u=UP.find(x=>String(x.id)===el.dataset.st);if(u){const h=asgHtml(u);if(el.innerHTML!==h)el.innerHTML=h}})},20000);
+function nudge(u,uid){const a=(u.asg||[]).find(x=>x.uid===uid);if(!a)return;const s=pickStats(u).find(x=>x.w===uid);
+  put('ng_'+uid,{ts:Date.now(),by:ME||'mgr',from:ME&&USERS[ME]?uName(ME):'Manager',file:u.file,up:upKey(u),left:s?s.plan-s.pk:0});NG[uid]={ts:Date.now(),up:upKey(u),ack:0};
+  msg('⚡ Alert sent to '+a.name+' — it shows on the picker\'s screen now.',true);draw()}
+function checkNudge(){const g=ME&&NG[ME];if(!g||g.ack>=g.ts||g.ts===NGSEEN||Date.now()-g.ts>30*60000||g.by===ME)return;NGSEEN=g.ts;
+  $('ngt').textContent='⚡ '+(g.from||'Manager')+': please pick faster';$('ngs').textContent=(g.file||'')+(g.left?' · '+fmt(g.left)+' pcs still to pick':'')+' · '+hm(g.ts);$('ngb').classList.add('on');
+  let k=0;const t=setInterval(()=>{beep(false);try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}if(++k>=4)clearInterval(t)},700);
+  try{if(HOST!==window&&HOST.toast)HOST.toast('⚡ '+(g.from||'Manager')+': please pick faster','error')}catch(e){}}
+$('ngok').onclick=()=>{$('ngb').classList.remove('on');const g=ME&&NG[ME];if(g){g.ack=Date.now();put('ng_'+ME,g)}};
 function drawPick(){const el=$('pkl'),mg=mgrView();if(!UREADY||!READY){el.innerHTML='<div class="empty">Loading…</div>';return}
   const L=UP.filter(u=>!u.rev&&(u.asg||[]).some(a=>a.uid===ME));document.body.classList.toggle('hasmine',mg&&L.length>0);if(mg&&!L.length){el.innerHTML='';return}
   const mineR=(u)=>u.plan.map((p,i)=>i).filter(i=>mineRow(u,i));
@@ -364,7 +391,7 @@ function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!mgr
   if(!UP.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${READY?'No uploads yet. Load the inventory, then use “Add Quick Inventory Manager Upload File”.':'Loading from the cloud…'}</td></tr>`;return}
   tb.innerHTML=UP.map(u=>`<tr data-id="${esc(u.id)}">
   <td><span class="fn">⬇ ${esc(u.file)}</span><div class="sm">${u.mode==='scan'?`Scanned ${fmt(u.picked)} / ${fmt(u.planQ)} pcs`:`${fmt(u.picked)} / ${fmt(u.asked)} pcs`}</div></td>
-  <td>${(u.asg||[]).length?u.asg.map(a=>`<div><b>${esc(a.name)}</b>${a.from===''?'':` <span class="sm">Bin ${esc(a.from)}–${esc(a.to)}</span>`}</div>`).join(''):`<div class="sm">${esc(u.by)}</div>`}<button class="cv" data-a="acc" style="min-height:32px;margin-top:4px"${u.rev?' disabled':''}>👤 ${(u.asg||[]).length?'Change account':'Select account'}</button></td>
+  <td><div data-st="${esc(u.id)}">${asgHtml(u)}</div><button class="cv" data-a="acc" style="min-height:32px;margin-top:4px"${u.rev?' disabled':''}>👤 ${(u.asg||[]).length?'Change account':'Select account'}</button></td>
   <td>${esc(when(u.at))}</td>
   <td>${u.rev?'<span class="st r">Reverted</span>':`<span class="st">Processed - ${u.errs.length?`(With ${u.errs.length} Errors)`:'0 Errors'}</span>`}${u.errs.length?`<button class="lk" data-a="err">⬇ Download Errors File</button>`:''}</td>
   <td><button class="cv" data-a="plan"${u.plan.length?'':' disabled'}>⬇ CSV</button> <button class="cv" data-a="mx"${(u.picked||u.cf)&&!u.rev?'':' disabled'} title="Inventory Entries REMOVE file">⬇ Minus Excel</button> <button class="cv" data-a="rp"${u.mode==='scan'&&u.plan.length?'':' disabled'} title="Who picked, start and finish time, pcs per minute, found / not found">⬇ Picking report</button>${u.rev?'<span class="bdg r">Inventory Restored</span>':u.cf?`<span class="bdg">Inventory Deducted</span> <span class="bdg" style="background:${u.picked>=u.planQ?'var(--ok)':'var(--or)'}">Checked ${fmt(u.picked)}/${fmt(u.planQ)}</span>`:u.mode==='scan'&&u.picked<u.planQ?`<span class="bdg" style="background:var(--or)">Scan ${fmt(u.picked)}/${fmt(u.planQ)}</span>`:'<span class="bdg">Inventory Deducted</span>'}</td>
@@ -377,6 +404,7 @@ $('tbody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;con
   if(a==='asg'){openAsg(u);return}
   if(a==='acc'){PQ=[u];nextPick(true);return}
   if(a==='menu'){b.nextElementSibling.classList.toggle('on');return}
+  if(a==='ng'){nudge(u,b.dataset.uid);return}
   if(a==='mx')minusXlsx(u);
   if(a==='rp')reportXlsx(u);
   if(a==='plan')saveFile(`${u.by}_picking-plan_${stamp()}.csv`,toCsv(planRows()));
@@ -588,7 +616,7 @@ function pickStats(u){const P=PROG[upKey(u)]||{},A=u.asg||[],ids=[...new Set([..
     const plan=R.reduce((a,i)=>a+u.plan[i].q,0),pk=R.reduce((a,i)=>a+got(i),0),full=R.filter(i=>got(i)>=u.plan[i].q).length,none=R.filter(i=>!got(i)).length;
     const allDone=R.length>0&&full===R.length,fin=m.f||(allDone?m.z:0),end=fin||m.z||0,min=m.a&&end>m.a?(end-m.a)/60000:0;
     const nm=(A.find(a=>a.uid===w)||{}).name||(USERS[w]?uName(w):w==='mgr'?'Manager':w);
-    return {w,name:nm,bins:mine.map(a=>a.from===''&&a.to===''?'all':a.from+'–'+a.to).join(', ')||'all',a:m.a||0,end,fin:!!fin,min,R,plan,pk,full,short:R.length-full-none,none,wrong:+m.x||0,rate:min>0?pk/min:0}})}
+    return {w,z:m.z||0,name:nm,bins:mine.map(a=>a.from===''&&a.to===''?'all':a.from+'–'+a.to).join(', ')||'all',a:m.a||0,end,fin:!!fin,min,R,plan,pk,full,short:R.length-full-none,none,wrong:+m.x||0,rate:min>0?pk/min:0}})}
 function pickLine(s){return s.a?`Started ${hm(s.a)}${s.fin?' · finished '+hm(s.end):''} · ${s.min?s.min.toFixed(1)+' min':'—'} · ${fmt(s.pk)}/${fmt(s.plan)} pcs${s.rate?' · '+s.rate.toFixed(1)+' pcs/min':''}${s.plan-s.pk>0&&s.fin?' · '+fmt(s.plan-s.pk)+' not found':''}`:''}
 async function reportXlsx(u){try{const X=await loadXL(),S=pickStats(u),P=PROG[upKey(u)]||{},A=u.asg||[];
   const r1=n=>Math.round(n*10)/10,st=Math.min(...S.filter(s=>s.a).map(s=>s.a),Infinity),en=Math.max(...S.map(s=>s.end),0),tm=isFinite(st)&&en>st?(en-st)/60000:0;

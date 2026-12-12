@@ -30,7 +30,14 @@ const scan=async c=>{await pf.evaluate(c=>{const i=document.getElementById('scan
 console.log('   next card:',(await pf.textContent('#pnx')).replace(/\s+/g,' '));
 await scan('5');console.log('   after bin 5:',(await pf.textContent('#pnx')).replace(/\s+/g,' '));await p.screenshot({path:'/tmp/st/pick-b.png'});
 await scan('SKU A');await scan('SKU A');await scan('SKU Z');await scan('SKU A');console.log('   feedback:',await pf.textContent('#sfb'));
-await sleep(2500);await scan('7');await scan('SKU C');console.log('   after 1 of 3 SKU C:',(await pf.textContent('#pnx')).replace(/\s+/g,' '),'|',await pf.textContent('#mh'));
+await m.waitForTimeout(1500);console.log('Manager sees live status and sends an alert');
+const stx=async()=>(await mf.evaluate(()=>document.querySelector('[data-st]').innerText)).replace(/\s+/g,' ');let st=await stx();console.log('   status:',st);
+ok(/Ravi/.test(st)&&/Picking now/.test(st)&&/25 \/ 33 pcs/.test(st)&&/pcs\/min/.test(st)&&/Hurry up/.test(st),'row shows the account live: picking now, 25/33, speed');await m.screenshot({path:'/tmp/st/mgr-status.png'});
+await mf.evaluate(()=>document.querySelector('[data-a=ng]').click());await p.waitForTimeout(2500);
+const bn=await pf.evaluate(()=>({on:document.getElementById('ngb').classList.contains('on'),t:document.getElementById('ngt').textContent,s:document.getElementById('ngs').textContent}));ok(bn.on&&/Boss: please pick faster/.test(bn.t),'picker phone shows the alert at once',bn);await p.screenshot({path:'/tmp/st/pick-alert.png'});
+st=await stx();ok(/sent/.test(st)&&/not seen yet/.test(st),'manager sees: sent, not seen yet',st.slice(-60));
+await pf.evaluate(()=>document.getElementById('ngok').click());await m.waitForTimeout(2500);st=await stx();ok(/seen ✓/.test(st),'after the picker taps OK → manager sees "seen ✓"',st.slice(-50));
+await sleep(500);await scan('7');await scan('SKU C');console.log('   after 1 of 3 SKU C:',(await pf.textContent('#pnx')).replace(/\s+/g,' '),'|',await pf.textContent('#mh'));
 await pf.evaluate(()=>document.getElementById('sfin').click());await p.waitForTimeout(600);await p.screenshot({path:'/tmp/st/pick-c.png'});
 await pf.evaluate(()=>document.getElementById('sfsend').click());await p.waitForTimeout(1500);console.log('   finish:',await pf.textContent('#sfb'));await p.screenshot({path:'/tmp/st/pick-d.png'});
 console.log('Manager gets the alert and the report');
@@ -41,4 +48,4 @@ if(rf){const wb=XLSX.readFile(rf);ok(wb.SheetNames.join()==='Summary,Pickers,SKU
  const pr=J('Pickers')[1],sk=J('SKUs');ok(pr[0]==='Ravi'&&pr[5]==='Finished'&&pr[12]===26&&pr[13]===7&&pr[16]===1&&pr[6]>0&&pr[14]>0,'picker row: finished, 26 picked, 7 not found, 1 wrong scan, time and speed filled');
  ok(sk.find(r=>r[1]==='SKU A')[5]==='Found'&&sk.find(r=>r[1]==='SKU C')[5]==='Short'&&sk.find(r=>r[1]==='SKU B')[5]==='Not found','SKU results: found / short / not found')}
 ok(!(await mf.textContent('#al')).trim(),'alert gone after the report was downloaded');
-console.log('errs',JSON.stringify(m.errs.concat(p.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
+console.log('   status after finish:',await stx());console.log('errs',JSON.stringify(m.errs.concat(p.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
