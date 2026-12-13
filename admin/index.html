@@ -94,7 +94,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr:ho
 
   <section class="sec" id="s-staff">
     <div class="top"><h1>Staff &amp; permissions</h1><span class="sp"></span><input type="text" id="stQ" placeholder="Search name, ID, job…" style="max-width:240px"><button class="btn g" id="stJobs">Job roles &amp; tabs</button><button class="btn" id="stAdd">+ New staff</button></div>
-    <div class="card"><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Login code goes to</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div></div>
+    <div class="card"><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Quick Inventory</th><th>Login code goes to</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody id="stRows"></tbody></table></div></div>
   </section>
 
   <section class="sec" id="s-act">
@@ -226,7 +226,7 @@ fetch('../version.json',{cache:'no-store'}).then(function(r){return r.json();}).
 /* ---------- staff ---------- */
 $('stQ').addEventListener('input',drawStaff);
 function drawStaff(){var q=$('stQ').value.trim().toLowerCase();var U=Object.keys(users).map(function(k){return users[k];}).filter(function(u){return !q||(nameOf(u)+' '+(u.loginId||'')+' '+(u.job||'')).toLowerCase().indexOf(q)>=0;}).sort(function(a,b){return nameOf(a).localeCompare(nameOf(b));});
-  $('stRows').innerHTML=U.map(function(u){var li=lastIn(u.id);return '<tr><td><b>'+esc(nameOf(u))+'</b>'+(u.job?'<div class="muted small">'+esc(u.job)+'</div>':'')+'</td><td>'+esc(u.loginId||'—')+'</td><td>'+(jobRuleOf(u.job)&&jobRuleOf(u.job).on!==false?esc(u.job)+' <span class="pill ok" title="Tabs come from the job role">Job role</span>':esc(RNAME[u.role]||u.role||'Custom'))+(u.adm?' <span class="pill b">Admin</span>':'')+'</td><td class="small">'+(u.email?esc(u.email):'<span class="muted">Company Gmail</span>')+'</td><td><span class="pill '+(u.blocked?'bad':'ok')+'">'+(u.blocked?'Paused':'Active')+'</span></td><td class="muted small">'+(li?when(li):'—')+'</td><td><button class="btn g s" data-edit="'+esc(u.id)+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="7" class="muted">No staff found.</td></tr>';}
+  $('stRows').innerHTML=U.map(function(u){var li=lastIn(u.id);return '<tr><td><b>'+esc(nameOf(u))+'</b>'+(u.job?'<div class="muted small">'+esc(u.job)+'</div>':'')+'</td><td>'+esc(u.loginId||'—')+'</td><td>'+(jobRuleOf(u.job)&&jobRuleOf(u.job).on!==false?esc(u.job)+' <span class="pill ok" title="Tabs come from the job role">Job role</span>':esc(RNAME[u.role]||u.role||'Custom'))+(u.adm?' <span class="pill b">Admin</span>':'')+'</td><td>'+qimPill(u)+'</td><td class="small">'+(u.email?esc(u.email):'<span class="muted">Company Gmail</span>')+'</td><td><span class="pill '+(u.blocked?'bad':'ok')+'">'+(u.blocked?'Paused':'Active')+'</span></td><td class="muted small">'+(li?when(li):'—')+'</td><td><button class="btn g s" data-edit="'+esc(u.id)+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="8" class="muted">No staff found.</td></tr>';}
 $('stRows').addEventListener('click',function(e){var b=e.target.closest('[data-edit]');if(b)openUser(b.dataset.edit);});
 $('stAdd').addEventListener('click',function(){openUser(null);});
 /* ---- job roles: one set of tabs per job / department; everyone with that job gets exactly those tabs ---- */
@@ -236,6 +236,14 @@ function jobRuleOf(j){j=jnorm(j);return j?jobRoles.filter(function(r){return jno
 function jobNames(){var seen={},out=[];jobRoles.forEach(function(r){if(r.name&&!seen[jnorm(r.name)]){seen[jnorm(r.name)]=1;out.push(r.name);}});Object.keys(users).forEach(function(k){var j=String(users[k].job||'').trim();if(j&&!seen[jnorm(j)]){seen[jnorm(j)]=1;out.push(j);}});return out.sort(function(a,b){return a.localeCompare(b);});}
 function jobCount(j){return Object.keys(users).filter(function(k){return jnorm(users[k].job)===jnorm(j);}).length;}
 async function saveJobRoles(){await db.doc('meta/jobroles').set({list:jobRoles,ts:Date.now()});}
+/* Quick Inventory Manager: who gets the upload screen and who gets only the picking list */
+function qimSel(id,dn,what){var v=dn.indexOf('tab:qim')>=0?'hide':dn.indexOf('qim:upload')>=0?'pick':'up',o=function(k,t){return '<option value="'+k+'"'+(v===k?' selected':'')+'>'+t+'</option>';};
+  return '<label class="f">Quick Inventory Manager — what '+what+' sees</label><select id="'+id+'">'+o('up','Upload screen — uploads lists, picks accounts, Minus file (on phone / HHT: picking page first)')+o('pick','Picking only — sees just his own picking list, on every device')+o('hide','Hidden — no Quick Inventory Manager tab')+'</select><div class="muted small" style="margin:4px 0 8px">Needs the <b>Scan</b> section ticked below. A <b>Picker</b> role account is always picking only.</div>';}
+function qimApply(v,deny){deny=deny.filter(function(x){return x!=='tab:qim'&&x!=='qim:upload';});if(v==='hide')deny.push('tab:qim');if(v==='pick')deny.push('qim:upload');return deny;}
+function qimWire(sel,box){var s=$(sel);if(!s)return;s.onchange=function(){var b=$(box);if(!b)return;[].forEach.call(b.querySelectorAll('[data-fk]'),function(c){if(c.dataset.fk==='tab:qim')c.checked=s.value!=='hide';if(c.dataset.fk==='qim:upload')c.checked=s.value==='up';});};}
+function qimPill(u){var jr=jobRuleOf(u.job),dn=(u.deny||[]).concat(jr&&jr.on!==false?(jr.deny||[]):[]),al=jr&&jr.on!==false?(jr.allow||[]):(u.allow||[]);
+  if(['owner','manager','developer','invplan'].indexOf(u.role)>=0||u.adm)return '<span class="pill ok">Upload</span>';if(al.indexOf('scan')<0||dn.indexOf('tab:qim')>=0)return '<span class="muted small">—</span>';
+  return u.role==='picker'||dn.indexOf('qim:upload')>=0?'<span class="pill b">Picking</span>':'<span class="pill ok">Upload</span>';}
 function openJobs(){
   $('pan').innerHTML='<div class="row"><h2 style="flex:1">Job roles &amp; tabs</h2><button class="btn g s" id="dClose">Close</button></div>'+
    '<p class="muted small">Set the tabs once for a job role (for example RETURN DEPARTMENT). Everyone whose <b>Job / department</b> is that name sees exactly those tabs — also every new ID you create with that job. A job with no rule keeps using each person\'s own ticks.</p>'+
@@ -250,13 +258,14 @@ function openJob(name){var r=jobRuleOf(name),isNew=!r,al=r?(r.allow||[]):(ROLES.
   $('pan').innerHTML='<div class="row"><h2 style="flex:1">'+esc(name)+'</h2><button class="btn g s" id="jBack">‹ All job roles</button></div>'+
    '<p class="muted small">'+(people.length?'<b>'+people.length+' staff:</b> '+esc(people.join(', ')):'No staff has this job yet. Type this exact name in a person\'s <b>Job / department</b> to give it.')+'</p>'+
    '<label class="chk"><input type="checkbox" id="jOn"'+(!r||r.on!==false?' checked':'')+'> <b>Use these tabs for everyone with this job</b></label>'+
+   qimSel('jQim',dn,'this job role')+
    '<label class="f">Main sections (tabs) this job can open</label><div id="jAllow">'+SECT.map(function(s){return '<label class="chk"><input type="checkbox" data-al="'+s[0]+'"'+(al.indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>';}).join('')+'</div>'+
    '<details style="margin-top:10px"'+(dn.length?' open':'')+'><summary style="cursor:pointer;font-weight:700">Every tab, button and option ('+F.length+') — untick to hide just that one</summary><div id="jDeny">'+(F.length?featBoxes(dn):'<p class="muted small">The feature list could not be loaded.</p>')+'</div></details>'+
    '<div class="row" style="margin-top:16px"><button class="btn" id="jSave">Save job role</button>'+(isNew?'':'<button class="btn r" id="jDel">Remove rule</button>')+'</div><div class="err" id="jErr"></div>';
-  $('jBack').onclick=openJobs;
+  $('jBack').onclick=openJobs;qimWire('jQim','jDeny');
   $('jSave').onclick=async function(){var allow=[].filter.call($('jAllow').querySelectorAll('[data-al]'),function(c){return c.checked;}).map(function(c){return c.dataset.al;});
     var deny=F.length?[].filter.call($('jDeny').querySelectorAll('[data-fk]'),function(c){return !c.checked;}).map(function(c){return c.dataset.fk;}):dn.slice();
-    var n={name:name,on:!!$('jOn').checked,allow:allow,deny:deny,ts:Date.now()};jobRoles=jobRoles.filter(function(x){return jnorm(x.name)!==jnorm(name);}).concat([n]);
+    deny=qimApply($('jQim').value,deny);var n={name:name,on:!!$('jOn').checked,allow:allow,deny:deny,ts:Date.now()};jobRoles=jobRoles.filter(function(x){return jnorm(x.name)!==jnorm(name);}).concat([n]);
     try{await saveJobRoles();log('Admin panel: job role tabs',name+' · '+allow.length+' sections');toast('Saved. It applies on their screens within a moment.');drawStaff();openJobs();}catch(e){$('jErr').textContent='Could not save: '+(e&&e.message||e);}};
   if(!isNew)$('jDel').onclick=async function(){if(!confirm('Remove the tab rule for '+name+'? Staff with this job go back to their own ticks.'))return;jobRoles=jobRoles.filter(function(x){return jnorm(x.name)!==jnorm(name);});try{await saveJobRoles();log('Admin panel: job role rule removed',name);toast('Removed.');drawStaff();openJobs();}catch(e){$('jErr').textContent='Could not remove.';}};
 }
@@ -273,12 +282,13 @@ function openUser(id){var u=id?users[id]:null,isNew=!u;u=u||{role:defRole,allow:
   '<label class="f">Role</label><div class="muted small" style="margin:-2px 0 4px"><b>Picker</b>: sees only his picking list on phone / HHT. <b>Inventory plan</b>: uploads the inventory and picking lists and gives bins to pickers.</div><select id="dRole">'+(function(){var jr=jobRuleOf(u.job),jsel=jr&&jr.on!==false?jnorm(u.job):'';
     return '<optgroup label="App roles">'+['picker','invplan','staff','manager','viewer','owner','developer','custom'].map(function(r){return '<option value="'+r+'"'+(!jsel&&(u.role||'custom')===r?' selected':'')+'>'+esc(RNAME[r])+'</option>';}).join('')+'</optgroup>'+
      (jobNames().length?'<optgroup label="Job roles (your departments)">'+jobNames().map(function(j){var r=jobRuleOf(j);return '<option value="job:'+esc(j)+'"'+(jsel&&jsel===jnorm(j)?' selected':'')+'>'+esc(j)+(r&&r.on!==false?' — '+(r.allow||[]).length+' sections':' — tabs not set yet')+'</option>';}).join('')+'</optgroup>':'');})()+'</select>'+
+  qimSel('dQim',dn,'this person')+
   '<label class="f">Main sections this person can open</label><div id="dAllow">'+SECT.map(function(s){return '<label class="chk"><input type="checkbox" data-al="'+s[0]+'"'+(al.indexOf(s[0])>=0?' checked':'')+'> '+s[1]+'</label>';}).join('')+'</div>'+
   '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Every button and option ('+F.length+')</summary><div id="dDeny">'+(F.length?featBoxes(dn):'<p class="muted small">The feature list could not be loaded.</p>')+'</div></details>'+
   (isOwner()?'<label class="chk" style="margin-top:14px"><input type="checkbox" id="dAdm"'+(u.adm?' checked':'')+'> <b>Can open this admin panel</b></label>':'')+
   '<div class="row" style="margin-top:16px"><button class="btn" id="dSave">'+(isNew?'Create staff':'Save changes')+'</button>'+
   (isNew?'':'<button class="btn g" id="dPw">New password</button><button class="btn g" id="dBlock">'+(u.blocked?'Restore access':'Pause access')+'</button><button class="btn r" id="dDel">Delete</button>')+'</div><div class="err" id="dErr"></div>';
-  $('drawer').style.display='block';$('dClose').onclick=closeDrawer;
+  $('drawer').style.display='block';$('dClose').onclick=closeDrawer;qimWire('dQim','dDeny');
   var jn=function(){var r=jobRuleOf($('dJob').value);var want=r&&r.on!==false?'job:'+r.name:'';if(want){var o=[].filter.call($('dRole').options,function(x){return jnorm(x.value)===jnorm(want);})[0];if(o)$('dRole').value=o.value;}else if($('dRole').value.indexOf('job:')===0&&jnorm($('dRole').value.slice(4))!==jnorm($('dJob').value))$('dRole').value=u.role&&ROLES[u.role]?u.role:'custom';$('dJobNote').innerHTML=r&&r.on!==false?'<div class="cred" style="margin:8px 0">This job role has its own tabs ('+(r.allow||[]).length+' sections). <b>They are used for this person</b> — the section ticks below are only used if the job rule is removed. Change them in Staff → Job roles &amp; tabs.</div>':'';};jn();$('dJob').oninput=jn;
   var tick=function(list){[].forEach.call($('dAllow').querySelectorAll('[data-al]'),function(c){c.checked=list.indexOf(c.dataset.al)>=0;});};
   $('dRole').onchange=function(){var r=$('dRole').value;if(r.indexOf('job:')===0){var j=r.slice(4),ru=jobRuleOf(j);$('dJob').value=j;if(ru&&ru.on!==false)tick(ru.allow||[]);jn();return;}if(ROLES[r])[].forEach.call($('dAllow').querySelectorAll('[data-al]'),function(c){c.checked=ROLES[r].indexOf(c.dataset.al)>=0;});};
@@ -290,6 +300,7 @@ function openUser(id){var u=id?users[id]:null,isNew=!u;u=u||{role:defRole,allow:
     if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){er.textContent='Enter a valid email or leave it empty.';return;}
     if(Object.keys(users).some(function(k){return k!==id&&String(users[k].loginId||'').toLowerCase()===lid;})){er.textContent='That user ID is already taken.';return;}
     var extra=F.length?[].filter.call($('dDeny').querySelectorAll('[data-fk]'),function(c){return !c.checked;}).map(function(c){return c.dataset.fk;}):dn.slice();
+    extra=qimApply($('dQim').value,extra);
     var rv=$('dRole').value,isJob=rv.indexOf('job:')===0;
     var n=Object.assign({},u,{label:nm,loginId:lid,job:isJob?rv.slice(4):$('dJob').value.trim(),email:em,role:isJob?'custom':rv,allow:picked(),deny:extra});if(isOwner())n.adm=!!$('dAdm').checked;
     try{if(isNew){var pw=randPw();n.id='u_'+lid;if(users[n.id])n.id='u_'+lid+'_'+Date.now().toString(36);n.salt=randPw()+randPw();n.hash=await sha(n.salt,pw);n.created=Date.now();await db.doc('users/'+n.id).set(n);users[n.id]=n;log('Created user',nm+' ('+lid+')');drawStaff();openUser(n.id);cred('Staff created: '+nm,lid,pw);toast('Staff created.');}

@@ -173,7 +173,9 @@ const SMALL=isHHT||/Phone app|iPhone app|Web \(mobile\)/.test(DEV);let PKV=SMALL
 const uName=id=>{const u=USERS[id];return u?(u.label||u.loginId||id):''};
 const uFull=id=>{const u=USERS[id];return u?uName(id)+(u.job?' · '+u.job:''):''};
 /* managers (owner, manager, developer, admin) upload and assign; every other user is a picker and sees only the bins given to him */
-const isMgr=()=>{if(!ME)return true;const u=USERS[ME];if(!u)return !UREADY?false:true;return ['owner','manager','developer','invplan'].includes(u.role)||!!u.adm};
+/* who gets the upload / manager screen: everyone except a "Picker" account - unless the owner unticked "Quick Inventory: upload lists" for that person or his job role */
+const noUpload=()=>{try{return !!(HOST!==window&&HOST.nxDenySet&&HOST.nxDenySet.has('qim:upload'))}catch(e){return false}};
+const isMgr=()=>{if(!ME)return true;const u=USERS[ME];if(!u)return !UREADY?false:true;if(['owner','manager','developer','invplan'].includes(u.role)||u.adm)return true;return u.role!=='picker'&&!noUpload()};
 const binNum=b=>{const m=String(b).match(/\d+/);return m?+m[0]:NaN};
 const inAsg=(a,bin)=>(a.from===''&&a.to==='')||(binNum(bin)>=(a.from===''?-Infinity:+a.from)&&binNum(bin)<=(a.to===''?Infinity:+a.to));
 const asgOf=(u,bin)=>(u.asg||[]).find(a=>inAsg(a,bin));
@@ -650,7 +652,7 @@ window.nxQimScan=c=>{if(MU&&c)scanCode(String(c).trim())};   // the HHT app hand
 if(isHHT){$('scan').setAttribute('inputmode','none');   // HHT: the trigger scans, so keep the box ready and the on-screen keyboard away
   setInterval(()=>{if(!MU)return;const a=document.activeElement,tag=a&&a.tagName;if(tag!=='INPUT'&&tag!=='SELECT'&&tag!=='TEXTAREA')$('scan').focus({preventScroll:true})},700)}
 /* the signed-in user can change (sign out / sign in): follow it */
-setInterval(()=>{const m=meNow();if(m!==ME){ME=m;if(MU){MU=null;$('mp').classList.remove('on');camStop()}draw()}},2500);
+let NOUP=noUpload();setInterval(()=>{const m=meNow(),nu=noUpload();if(m!==ME||nu!==NOUP){ME=m;NOUP=nu;if(MU){MU=null;$('mp').classList.remove('on');camStop()}draw()}},2500);
 /* ---------- connect to the Nexus cloud ---------- */
 (async()=>{try{DB=await HOST.claude.use('db');if(!DB)throw 0;
   DB.collection('users').onSnapshot(sn=>{const o={};sn.forEach(d=>{const v=d.data();if(v){v.id=v.id||d.id;o[v.id]=v}});USERS=o;UREADY=true;drawUsers();drawNames();draw();if(AU)drawAsg()});
