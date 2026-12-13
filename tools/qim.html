@@ -65,12 +65,20 @@ body.picker #tbl tr.on{opacity:.45}body.picker #tbl td{font-size:15px;padding:9p
 body.picker #psum{margin-top:8px;font-size:14px;font-weight:600;color:var(--mut)}
 .as{margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;min-width:230px;background:var(--card)}.as .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.as .pkbar{margin:6px 0 4px}
 .stg{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;color:#fff;white-space:nowrap}.stg.go{background:var(--ok)}.stg.idle{background:#d97706}.stg.stop{background:var(--bad)}.stg.fin{background:#2563eb}.stg.no{background:#94a3b8}
+.as .ngm{min-height:30px;padding:0 10px;font-size:12.5px;font-weight:700;margin:4px 0 0 4px}
+#ngd{display:none;position:fixed;inset:0;z-index:9998;background:rgba(10,16,30,.5);align-items:center;justify-content:center;padding:14px}#ngd.on{display:flex}
+#ngd .b{background:var(--card);border-radius:16px;padding:18px;width:min(460px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)}#ngd h3{margin:0 0 4px;font-size:18px}
+#ngd textarea{width:100%;box-sizing:border-box;margin-top:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:var(--card);color:inherit}
+#ngdq{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#ngdq button{min-height:32px;padding:0 10px;font-size:13px;border-radius:99px}
 .as .ngb{min-height:30px;padding:0 10px;font-size:12.5px;font-weight:700;margin-top:4px;border-color:#d97706;color:#b45309}
 #ngb{display:none;position:fixed;left:8px;right:8px;top:8px;z-index:9999;padding:16px;border-radius:16px;background:#b45309;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.4);font-size:19px;font-weight:800;line-height:1.3}
 #ngb.on{display:block;animation:ngp 1s ease-in-out 6}#ngb .s{font-size:14px;font-weight:600;opacity:.9;margin-top:4px}#ngb button{margin-top:12px;width:100%;min-height:52px;font-size:18px;font-weight:800;background:#fff;color:#b45309;border:0;border-radius:12px}
 @keyframes ngp{50%{transform:scale(1.02);background:#dc2626}}
 </style></head><body>
 <div id="ngb"><div id="ngt"></div><div class="s" id="ngs"></div><button id="ngok">OK — I am picking faster</button></div>
+<div id="ngd"><div class="b"><h3 id="ngdh">Message</h3><div class="sm">It shows on the picker's phone / HHT at once, with a beep.</div>
+<div id="ngdq"></div><textarea id="ngdt" rows="3" maxlength="200" placeholder="Type your message…"></textarea>
+<div class="acts" style="justify-content:flex-end;margin-top:10px"><button id="ngdx">Cancel</button><button class="pri" id="ngds">Send message</button></div></div></div>
 <header class="band" style="padding-bottom:6px"><div class="wrap top">
 <div style="display:flex;align-items:center;gap:10px"><span class="sync" id="sync">Loading…</span><button id="pkvT" style="display:none;min-height:36px;padding:0 12px;font-size:13px"></button></div></div>
 <div class="acts mgr"><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px"><input type="checkbox" id="scm" style="width:18px;height:18px;accent-color:var(--or)" title="Old way: stock goes down and the Minus file fills only as pieces are scanned. Leave it off to get the Minus file right after the upload - scanning is then only a check of the picking."> Minus only when scanned (old way)</label><datalist id="pbl"></datalist><button id="tpl">⬇ Sample template</button><label class="fl" id="addw"><span class="btn add">＋ Add Quick Inventory Manager Upload File</span><input type="file" id="up" accept=".xlsx,.xls,.csv,.txt,.tsv" multiple></label></div>
@@ -87,6 +95,9 @@ body.picker #psum{margin-top:8px;font-size:14px;font-weight:600;color:var(--mut)
 <section class="band" style="padding-top:8px"><div class="wrap">
 <div class="card pkonly" id="pkl"></div>
 <div class="card tw mgr"><table><thead><tr><th>FILE</th><th>ACCOUNT</th><th>UPLOAD DATE &amp; TIME</th><th>STATUS</th><th>PICKING PLAN</th><th>QTY MATCH</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
+<div class="card mgr" id="hsc" style="display:none;margin-top:14px;padding:16px 18px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="flex:1;margin:0">History — finished pickings</h2><span class="sm" id="hsn"></span></div>
+<div class="tw" style="margin-top:10px"><table><thead><tr><th>FILE</th><th>FINISHED</th><th>ACCOUNTS</th><th>RESULT</th><th>FILES</th><th></th></tr></thead><tbody id="hsb"></tbody></table></div>
+<div class="sm" style="margin-top:8px">A list moves here by itself one minute after every account has finished. Its stock stays deducted. History is kept for 45 days.</div></div>
 <div class="card ap mgr" id="ap"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 id="ah" style="flex:1">Assign bins</h2><button id="ax">Close</button></div>
 <div class="sm" id="ai"></div>
 <div class="acts" style="margin:12px 0;align-items:flex-end"><label class="sm">Account<br><select id="au"></select></label><label class="sm">From bin<br><input type="number" id="af" inputmode="numeric" style="width:110px"></label><label class="sm">To bin<br><input type="number" id="at" inputmode="numeric" style="width:110px"></label><button class="pri" id="aadd">＋ Assign these bins</button><button id="aall">Give the whole list to this account</button></div>
@@ -204,11 +215,11 @@ const needAl=u=>{const f=finState(u);if(!f||!f.all)return null;if(u.cf)return u.
 const ALSEEN={},ALHIDE={};
 function drawAl(){const el=$('al');if(!el)return;let n=0;
   if(!isMgr()||!READY||!UREADY)el.innerHTML='';
-  else{const L=UP.map(u=>[u,needAl(u)]).filter(x=>x[1]);n=L.length;
+  else{const L=UP.map(u=>[u,needAl(u)]).filter(x=>x[1]).concat(HIST.filter(h=>!h.rp&&Date.now()-h.finAt<24*3600e3).map(h=>{const u=histU(h);return [u,{all:true,L:(h.S||[]).map(s=>({name:s.name,dn:s.pk,tot:s.plan}))}]}));n=L.length;
     for(const k in ALSEEN)if(!L.some(x=>String(x[0].id)===k)){delete ALSEEN[k];delete ALHIDE[k]}
     const fresh=L.filter(x=>!ALSEEN[x[0].id]);fresh.forEach(x=>{ALSEEN[x[0].id]=1});
     el.innerHTML=L.filter(x=>!ALHIDE[x[0].id]).map(([u,f])=>{const sh=u.planQ-u.picked;
-      return `<div class="alb" data-id="${esc(u.id)}"><div class="t"><b>✅ Picking finished — ${esc(u.file)}</b><div>${f.L.map(a=>`${esc(a.name)} <b>${fmt(a.dn)}/${fmt(a.tot)}</b>${a.dn<a.tot?` <span class="sh">(${fmt(a.tot-a.dn)} not found)</span>`:' ✓'}`).join(' · ')}</div><div>${sh>0?`<span class="sh">${fmt(sh)} pcs were not found</span>`+(u.cf?' — see them in the report.':' — the Minus file has only the scanned pcs.'):'All pcs scanned.'} ${u.cf?'Download the picking report (time, speed, found / not found).':'Download the Minus file now.'}</div></div>${u.cf?'':'<button class="pri" data-al="mx" style="min-height:46px;padding:0 20px;font-size:16px">⬇ Minus Excel</button>'}<button class="${u.cf?'pri':''}" data-al="rp" style="min-height:46px;padding:0 18px;font-size:15px">⬇ Picking report</button><button data-al="open">Open list</button><button data-al="x">Later</button></div>`}).join('');
+      return `<div class="alb" data-id="${esc(u.id)}"><div class="t"><b>✅ Picking finished — ${esc(u.file)}</b><div>${f.L.map(a=>`${esc(a.name)} <b>${fmt(a.dn)}/${fmt(a.tot)}</b>${a.dn<a.tot?` <span class="sh">(${fmt(a.tot-a.dn)} not found)</span>`:' ✓'}`).join(' · ')}</div><div>${sh>0?`<span class="sh">${fmt(sh)} pcs were not found</span>`+(u.cf?' — see them in the report.':' — the Minus file has only the scanned pcs.'):'All pcs scanned.'} ${u.cf?'Download the picking report (time, speed, found / not found).':'Download the Minus file now.'}</div></div>${u.cf?'':'<button class="pri" data-al="mx" style="min-height:46px;padding:0 20px;font-size:16px">⬇ Minus Excel</button>'}<button class="${u.cf?'pri':''}" data-al="rp" style="min-height:46px;padding:0 18px;font-size:15px">⬇ Picking report</button>${u.hist?'<span class="sm">Moved to History</span>':'<button data-al="open">Open list</button>'}<button data-al="x">Later</button></div>`}).join('');
     if(fresh.length){beep(true);try{if(HOST!==window&&HOST.toast)HOST.toast('Picking finished: '+fresh.map(x=>x[0].file).join(', ')+' — report is ready (Quick Inventory Manager)','info')}catch(e){}}}
   try{if(HOST!==window)HOST.document.querySelectorAll('button[data-tab="qim"]').forEach(b=>{if(n)b.dataset.al=n;else delete b.dataset.al})}catch(e){}}
 function markFin(u){if(!u||!(u.asg||[]).some(a=>a.uid===ME))return false;const m=myProg(u);if(!m.f){m.f=Date.now();putProg(u)}return true}
@@ -233,6 +244,7 @@ function save(){if(!READY)return;
   for(const u of UP)put(upId(u),ser(u));
   const live=new Set(UP.map(upId));Object.keys(SAVED).filter(k=>k.startsWith('up_')&&!live.has(k)).forEach(del);
   const lk=new Set(UP.map(upKey));Object.keys(SAVED).filter(k=>k.startsWith('pr_')&&!lk.has(k.slice(3).split('__')[0])).forEach(del);
+  Object.keys(SAVED).filter(k=>k.startsWith('hs_')).forEach(k=>{try{if(Date.now()-(+JSON.parse(SAVED[k]).finAt||0)>45*864e5)del(k)}catch(e){}});
   /* alerts sent to pickers: removed with their list, and after a day in any case */
   Object.keys(SAVED).filter(k=>k.startsWith('ng_')).forEach(k=>{try{const g=JSON.parse(SAVED[k]);if(!lk.has(g.up)||Date.now()-(+g.ts||0)>864e5)del(k)}catch(e){del(k)}});
   const m=metaDoc(),prev=SAVED.meta?JSON.parse(SAVED.meta):null;
@@ -255,6 +267,7 @@ function fromCloud(docs){const D={};docs.forEach(d=>{const v=d.data();if(v)D[d.i
   const mid=MU?upId(MU):null,aid=AU?upId(AU):null;
   UP=Object.keys(D).filter(k=>k.startsWith('up_')).map(k=>D[k]).sort((a,b)=>b.at-a.at);
   for(const k in PROG)delete PROG[k];
+  HIST=Object.keys(D).filter(k=>k.startsWith('hs_')).map(k=>D[k]).filter(h=>h&&h.plan).sort((a,b)=>b.finAt-a.finAt);
   NG={};Object.keys(D).filter(k=>k.startsWith('ng_')).forEach(k=>{NG[k.slice(3)]=D[k]});setTimeout(checkNudge,300);
   Object.keys(D).filter(k=>k.startsWith('pr_')).forEach(k=>{const [uk,w]=k.slice(3).split('__');(PROG[uk]||(PROG[uk]={}))[w]={s:Object.assign({},D[k].s),t:Object.assign({},D[k].t),f:D[k].f||0,a:D[k].a||0,z:D[k].z||0,x:D[k].x||0,rt:Object.assign({},D[k].rt)}});
   for(const u of UP){if(u.v!==2){if(u.mode==='scan')u.plan.forEach(p=>{p.s0=+p.s||0});else if(u.ticks)u.ticks0=u.ticks;u.v=2}derive(u)}   // (lists saved by the first version kept their counts inside the list)
@@ -369,16 +382,23 @@ function asgHtml(u){const A=u.asg||[];if(!A.length)return `<div class="sm">${esc
   const S=pickStats(u),seen={};
   return A.filter(a=>!seen[a.uid]&&(seen[a.uid]=1)).map(a=>{const s=S.find(x=>x.w===a.uid)||{plan:0,pk:0,a:0,z:0,fin:false,rate:0,min:0,bins:''},idle=s.z?(Date.now()-s.z)/60000:0,done=s.plan>0&&s.pk>=s.plan;
     const st=s.fin||done?['fin','Finished']:!s.a?['no','Not started']:idle<3?['go','Picking now']:idle<10?['idle','Slow · '+Math.floor(idle)+' min no scan']:['stop','Stopped · '+ago(s.z).replace(' ago','')];
-    const g=NG[a.uid],gl=g&&g.up===upKey(u)&&Date.now()-g.ts<6*3600e3?`<span class="sm"> ⚡ sent ${hm(g.ts)}${g.ack>=g.ts?' · seen ✓':' · not seen yet'}</span>`:'';
-    return `<div class="as"><div class="h"><b>${esc(a.name)}</b><span class="sm">Bin ${esc(s.bins||'all')}</span><span class="stg ${st[0]}">${st[1]}</span></div><div class="pkbar"><i style="width:${s.plan?s.pk*100/s.plan:0}%"></i></div><div class="sm"><b>${fmt(s.pk)} / ${fmt(s.plan)} pcs</b>${s.plan?' · '+Math.floor(s.pk*100/s.plan)+'%':''}${s.rate?' · '+s.rate.toFixed(1)+' pcs/min':''}${s.a?' · started '+hm(s.a):''}${s.z&&!s.fin&&!done?' · last scan '+ago(s.z):''}${s.fin?' · finished '+hm(s.end)+(s.plan-s.pk>0?' · '+fmt(s.plan-s.pk)+' not found':''):''}</div>${s.fin||done?'':`<button class="cv ngb" data-a="ng" data-uid="${esc(a.uid)}">⚡ Hurry up</button>`}${gl}</div>`}).join('')}
+    const g=NG[a.uid],gl=g&&g.up===upKey(u)&&Date.now()-g.ts<6*3600e3?`<div class="sm" style="margin-top:4px">${g.msg?'✉ “'+esc(String(g.msg).slice(0,60))+'”':'⚡ Hurry up'} · sent ${hm(g.ts)}${g.ack>=g.ts?' · <b style="color:var(--ok)">seen ✓</b>':' · not seen yet'}</div>`:'';
+    return `<div class="as"><div class="h"><b>${esc(a.name)}</b><span class="sm">Bin ${esc(s.bins||'all')}</span><span class="stg ${st[0]}">${st[1]}</span></div><div class="pkbar"><i style="width:${s.plan?s.pk*100/s.plan:0}%"></i></div><div class="sm"><b>${fmt(s.pk)} / ${fmt(s.plan)} pcs</b>${s.plan?' · '+Math.floor(s.pk*100/s.plan)+'%':''}${s.rate?' · '+s.rate.toFixed(1)+' pcs/min':''}${s.a?' · started '+hm(s.a):''}${s.z&&!s.fin&&!done?' · last scan '+ago(s.z):''}${s.fin?' · finished '+hm(s.end)+(s.plan-s.pk>0?' · '+fmt(s.plan-s.pk)+' not found':''):''}</div>${s.fin||done?'':`<button class="cv ngb" data-a="ng" data-uid="${esc(a.uid)}">⚡ Hurry up</button>`}<button class="cv ngm" data-a="ngm" data-uid="${esc(a.uid)}">✉ Message</button>${gl}</div>`}).join('')}
 setInterval(()=>{if(!mgrView())return;document.querySelectorAll('[data-st]').forEach(el=>{const u=UP.find(x=>String(x.id)===el.dataset.st);if(u){const h=asgHtml(u);if(el.innerHTML!==h)el.innerHTML=h}})},20000);
-function nudge(u,uid){const a=(u.asg||[]).find(x=>x.uid===uid);if(!a)return;const s=pickStats(u).find(x=>x.w===uid);
-  put('ng_'+uid,{ts:Date.now(),by:ME||'mgr',from:ME&&USERS[ME]?uName(ME):'Manager',file:u.file,up:upKey(u),left:s?s.plan-s.pk:0});NG[uid]={ts:Date.now(),up:upKey(u),ack:0};
-  msg('⚡ Alert sent to '+a.name+' — it shows on the picker\'s screen now.',true);draw()}
+function nudge(u,uid,text){const a=(u.asg||[]).find(x=>x.uid===uid);if(!a)return;const s=pickStats(u).find(x=>x.w===uid),g={ts:Date.now(),by:ME||'mgr',from:ME&&USERS[ME]?uName(ME):'Manager',file:u.file,up:upKey(u),left:s?s.plan-s.pk:0};if(text)g.msg=String(text).slice(0,200);
+  put('ng_'+uid,g);NG[uid]=Object.assign({ack:0},g);
+  msg((text?'✉ Message':'⚡ Alert')+' sent to '+a.name+' — it shows on the picker\'s screen now.',true);draw()}
+/* a message in the manager's own words */
+let NGD=null;const NGQ=['Please pick faster','Check the bin again','Come to the office','Call me','Stop and wait','Good work!'];
+function openMsg(u,uid){const a=(u.asg||[]).find(x=>x.uid===uid);if(!a)return;NGD={u,uid};$('ngdh').textContent='Message to '+a.name;$('ngdt').value='';$('ngdq').innerHTML=NGQ.map(t=>`<button type="button">${esc(t)}</button>`).join('');$('ngd').classList.add('on');setTimeout(()=>$('ngdt').focus(),50)}
+$('ngdq').onclick=e=>{const b=e.target.closest('button');if(b){$('ngdt').value=b.textContent;$('ngdt').focus()}};
+$('ngdx').onclick=()=>{$('ngd').classList.remove('on');NGD=null};
+$('ngds').onclick=()=>{const t=$('ngdt').value.trim();if(!t){$('ngdt').focus();return}if(NGD)nudge(NGD.u,NGD.uid,t);$('ngd').classList.remove('on');NGD=null};
+$('ngdt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('ngds').click()}});
 function checkNudge(){const g=ME&&NG[ME];if(!g||g.ack>=g.ts||g.ts===NGSEEN||Date.now()-g.ts>30*60000||g.by===ME)return;NGSEEN=g.ts;
-  $('ngt').textContent='⚡ '+(g.from||'Manager')+': please pick faster';$('ngs').textContent=(g.file||'')+(g.left?' · '+fmt(g.left)+' pcs still to pick':'')+' · '+hm(g.ts);$('ngb').classList.add('on');
+  $('ngt').textContent=g.msg?'✉ '+(g.from||'Manager')+': '+g.msg:'⚡ '+(g.from||'Manager')+': please pick faster';$('ngok').textContent=g.msg?'OK':'OK — I am picking faster';$('ngs').textContent=(g.file||'')+(g.left?' · '+fmt(g.left)+' pcs still to pick':'')+' · '+hm(g.ts);$('ngb').classList.remove('on');void $('ngb').offsetWidth;$('ngb').classList.add('on');
   let k=0;const t=setInterval(()=>{beep(false);try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}if(++k>=4)clearInterval(t)},700);
-  try{if(HOST!==window&&HOST.toast)HOST.toast('⚡ '+(g.from||'Manager')+': please pick faster','error')}catch(e){}}
+  try{if(HOST!==window&&HOST.toast)HOST.toast(g.msg?'✉ '+(g.from||'Manager')+': '+g.msg:'⚡ '+(g.from||'Manager')+': please pick faster','error')}catch(e){}}
 $('ngok').onclick=()=>{$('ngb').classList.remove('on');const g=ME&&NG[ME];if(g){g.ack=Date.now();put('ng_'+ME,g)}};
 function drawPick(){const el=$('pkl'),mg=mgrView();if(!UREADY||!READY){el.innerHTML='<div class="empty">Loading…</div>';return}
   const L=UP.filter(u=>!u.rev&&(u.asg||[]).some(a=>a.uid===ME));document.body.classList.toggle('hasmine',mg&&L.length>0);if(mg&&!L.length){el.innerHTML='';return}
@@ -391,7 +411,7 @@ const nxB=()=>{try{return HOST.NX_BUILD?' · build '+HOST.NX_BUILD:''}catch(e){r
 const cloudSt=()=>{try{return HOST.document.body.dataset.cloud||''}catch(e){return ''}};
 const cloudTxt=()=>({on:'cloud connected',wait:'cloud is still sending / connecting',off:'CLOUD OFFLINE — lists cannot arrive'}[cloudSt()]||'cloud state unknown');
 $('pkl').onclick=e=>{const b=e.target.closest('button[data-a=match]');if(!b)return;const u=UP.find(x=>String(x.id)===b.closest('.pk').dataset.id);if(u){MYONLY=true;openMatch(u)}};
-function draw(){const tb=$('tbody');document.body.classList.toggle('picker',!mgrView());const sw=$('pkvT');sw.style.display=isMgr()&&(SMALL||PKV)?'':'none';sw.textContent=PKV?'🗂 Manager screen':'← Picking page';drawPick();drawAl();if(!mgrView())return;
+function draw(){drawHist();const tb=$('tbody');document.body.classList.toggle('picker',!mgrView());const sw=$('pkvT');sw.style.display=isMgr()&&(SMALL||PKV)?'':'none';sw.textContent=PKV?'🗂 Manager screen':'← Picking page';drawPick();drawAl();if(!mgrView())return;
   if(!UP.length){tb.innerHTML=`<tr><td colspan="7" class="empty">${READY?'No uploads yet. Load the inventory, then use “Add Quick Inventory Manager Upload File”.':'Loading from the cloud…'}</td></tr>`;return}
   tb.innerHTML=UP.map(u=>`<tr data-id="${esc(u.id)}">
   <td><span class="fn">⬇ ${esc(u.file)}</span><div class="sm">${u.mode==='scan'?`Scanned ${fmt(u.picked)} / ${fmt(u.planQ)} pcs`:`${fmt(u.picked)} / ${fmt(u.asked)} pcs`}</div></td>
@@ -409,6 +429,7 @@ $('tbody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;con
   if(a==='acc'){PQ=[u];nextPick(true);return}
   if(a==='menu'){b.nextElementSibling.classList.toggle('on');return}
   if(a==='ng'){nudge(u,b.dataset.uid);return}
+  if(a==='ngm'){openMsg(u,b.dataset.uid);return}
   if(a==='mx')minusXlsx(u);
   if(a==='rp')reportXlsx(u);
   if(a==='plan')saveFile(`${u.by}_picking-plan_${stamp()}.csv`,toCsv(planRows()));
@@ -518,7 +539,7 @@ $('sfin').onclick=()=>{if(!MU)return;const u=MU,pk=(!isMgr()||MYONLY)&&(u.asg||[
   if(pk&&!myProg(u).f)$('miss').insertAdjacentHTML('beforeend','<div style="margin-top:10px"><button class="pri" id="sfsend" style="min-height:46px">These were NOT FOUND — finish picking</button></div>')};
 $('miss').addEventListener('click',e=>{if(e.target.id!=='sfsend'||!MU)return;if(markFin(MU)){e.target.remove();const s=pickStats(MU).find(x=>x.w===ME);fb('✓ Finished — the manager has been told what was not found. '+(s?pickLine(s):''),true);draw();drawNext()}});
 $('pkvT').onclick=()=>{PKV=!PKV;if(MU){MU=null;$('mp').classList.remove('on');camStop()}draw()};
-$('al').onclick=e=>{const b=e.target.closest('button[data-al]');if(!b)return;const id=b.closest('.alb').dataset.id,u=UP.find(x=>String(x.id)===id);if(!u)return;const a=b.dataset.al;
+$('al').onclick=e=>{const b=e.target.closest('button[data-al]');if(!b)return;const id=b.closest('.alb').dataset.id,hh=HIST.find(x=>String(x.id)===id),u=UP.find(x=>String(x.id)===id)||(hh&&histU(hh));if(!u)return;const a=b.dataset.al;
   if(a==='x'){ALHIDE[id]=1;drawAl()}else if(a==='open'){MYONLY=false;openMatch(u)}else if(a==='rp')reportXlsx(u);else minusXlsx(u)};
 /* split "SKUSKUSKU" (scanner fired again before submit) into separate SKUs */
 function splitCodes(v){const skus=[...new Set(MU.plan.map(p=>p.sku.trim()))].sort((a,b)=>b.length-a.length);const out=[];let rest=v.trim();
@@ -611,7 +632,7 @@ $('sphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 /* ---------- minus excel (Inventory Entries REMOVE) ---------- */
 function minusRows(list){const m=new Map();for(const u of list)if(!u.rev)for(const p of u.plan){const d=u.mode==='scan'&&!u.cf?p.s:p.q;if(!d)continue;const k=key(p.sku)+'|'+p.bin;const x=m.get(k)||{sku:p.sku,bin:p.bin,q:0,by:byOf(u,p)};x.q+=d;m.set(k,x)}
   return [['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)'],...[...m.values()].sort((a,b)=>(+a.bin||0)-(+b.bin||0)).map(e=>[e.sku,e.q,isNum(e.bin)?+e.bin:e.bin,'REMOVE','GOOD','','Picked by '+e.by])]}
-function minusXlsx(u){if(!u.picked&&!u.cf){msg('Nothing scanned yet for '+u.file);return}saveXlsx(`${u.by}_minus_${stamp()}.xlsx`,minusRows([u]),[50,10,8,16,14,14,22]);if(isMgr()){u.mxAt=Date.now();u.mxQ=u.picked;save();drawAl()}}
+function minusXlsx(u){if(!u.picked&&!u.cf){msg('Nothing scanned yet for '+u.file);return}saveXlsx(`${u.by}_minus_${stamp()}.xlsx`,minusRows([u]),[50,10,8,16,14,14,22]);if(isMgr()&&!u.hist){u.mxAt=Date.now();u.mxQ=u.picked;save();drawAl()}}
 /* PICKING REPORT: one Excel with who picked, when he started and finished, how fast, and every SKU as found / short / not found */
 const hm=t=>t?new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true}):'';
 const dmy=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'';
@@ -623,18 +644,38 @@ function pickStats(u){const P=PROG[upKey(u)]||{},A=u.asg||[],ids=[...new Set([..
     const nm=(A.find(a=>a.uid===w)||{}).name||(USERS[w]?uName(w):w==='mgr'?'Manager':w);
     return {w,z:m.z||0,name:nm,bins:mine.map(a=>a.from===''&&a.to===''?'all':a.from+'–'+a.to).join(', ')||'all',a:m.a||0,end,fin:!!fin,min,R,plan,pk,full,short:R.length-full-none,none,wrong:+m.x||0,rate:min>0?pk/min:0}})}
 function pickLine(s){return s.a?`Started ${hm(s.a)}${s.fin?' · finished '+hm(s.end):''} · ${s.min?s.min.toFixed(1)+' min':'—'} · ${fmt(s.pk)}/${fmt(s.plan)} pcs${s.rate?' · '+s.rate.toFixed(1)+' pcs/min':''}${s.plan-s.pk>0&&s.fin?' · '+fmt(s.plan-s.pk)+' not found':''}`:''}
-async function reportXlsx(u){try{const X=await loadXL(),S=pickStats(u),P=PROG[upKey(u)]||{},A=u.asg||[];
+async function reportXlsx(u){try{const X=await loadXL(),H=u.hist||null,S=H?H.S:pickStats(u),P=H?{}:(PROG[upKey(u)]||{}),A=u.asg||[];
   const r1=n=>Math.round(n*10)/10,st=Math.min(...S.filter(s=>s.a).map(s=>s.a),Infinity),en=Math.max(...S.map(s=>s.end),0),tm=isFinite(st)&&en>st?(en-st)/60000:0;
   const sum=[['Picking report',u.file],['Uploaded',when(u.at)],['Picked by',u.by],[],['Pcs in the list',u.planQ],['Pcs found (scanned)',u.picked],['Pcs not found / not scanned',u.planQ-u.picked],['SKUs in the list',u.plan.length],['SKUs fully found',u.plan.filter(p=>p.s>=p.q).length],['SKUs short',u.plan.filter(p=>p.s>0&&p.s<p.q).length],['SKUs not found',u.plan.filter(p=>!p.s).length],[],['First scan',isFinite(st)?dmy(st)+' '+hm(st):''],['Last scan / finish',en?dmy(en)+' '+hm(en):''],['Total time (minutes)',r1(tm)],['Average pcs per minute (whole list)',tm?r1(u.picked/tm):''],['Pickers',S.length]];
-  const pk=[['Account','Bins','Date','Started','Finished','Status','Minutes','SKUs given','SKUs found','SKUs short','SKUs not found','Pcs planned','Pcs picked','Pcs not found','Pcs per minute','Seconds per pc','Wrong scans'],...S.map(s=>[s.name,s.bins,dmy(s.a),hm(s.a),s.fin?hm(s.end):(s.a?hm(s.end)+' (last scan)':''),s.fin?'Finished':s.a?'Still picking':'Not started',r1(s.min),s.R.length,s.full,s.short,s.none,s.plan,s.pk,s.plan-s.pk,s.rate?r1(s.rate):'',s.pk&&s.min?r1(s.min*60/s.pk):'',s.wrong])];
-  const who=i=>{const n=[];for(const w in P)if(+((P[w].s||{})[i])>0)n.push((S.find(s=>s.w===w)||{}).name||w);if(!n.length){const a=asgOf(u,u.plan[i].bin);if(a)n.push(a.name)}return n.join(', ')},at=i=>{let t=0;for(const w in P)t=Math.max(t,+((P[w].rt||{})[i])||0);return t};
+  const pk=[['Account','Bins','Date','Started','Finished','Status','Minutes','SKUs given','SKUs found','SKUs short','SKUs not found','Pcs planned','Pcs picked','Pcs not found','Pcs per minute','Seconds per pc','Wrong scans'],...S.map(s=>[s.name,s.bins,dmy(s.a),hm(s.a),s.fin?hm(s.end):(s.a?hm(s.end)+' (last scan)':''),s.fin?'Finished':s.a?'Still picking':'Not started',r1(s.min),s.R?s.R.length:s.rn,s.full,s.short,s.none,s.plan,s.pk,s.plan-s.pk,s.rate?r1(s.rate):'',s.pk&&s.min?r1(s.min*60/s.pk):'',s.wrong])];
+  const who=i=>{if(H)return H.who[i]||'';const n=[];for(const w in P)if(+((P[w].s||{})[i])>0)n.push((S.find(s=>s.w===w)||{}).name||w);if(!n.length){const a=asgOf(u,u.plan[i].bin);if(a)n.push(a.name)}return n.join(', ')},at=i=>{if(H)return +H.at[i]||0;let t=0;for(const w in P)t=Math.max(t,+((P[w].rt||{})[i])||0);return t};
   const finOf=i=>{const a=asgOf(u,u.plan[i].bin),s=a&&S.find(x=>x.w===a.uid);return s?s.fin:S.length>0&&S.every(x=>x.fin)};
   const sk=[['Bin','Master SKU','Planned','Found','Not found','Result','Picker','Scanned at'],...u.plan.map((p,i)=>[isNum(p.bin)?+p.bin:p.bin,p.sku,p.q,p.s,p.q-p.s,p.s>=p.q?'Found':p.s>0?'Short':finOf(i)?'Not found':'Not picked yet',who(i),at(i)?hm(at(i)):''])];
   const nf=[['Bin','Master SKU','Planned','Found','Not found','Picker'],...u.plan.map((p,i)=>({p,i})).filter(({p})=>p.s<p.q).map(({p,i})=>[isNum(p.bin)?+p.bin:p.bin,p.sku,p.q,p.s,p.q-p.s,who(i)])];
   const wb=X.utils.book_new(),add=(rows,name,w)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,name)};
   add(sum,'Summary',[36,34]);add(pk,'Pickers',[20,12,14,14,22,14,9,11,11,10,14,12,11,13,14,14,12]);add(sk,'SKUs',[8,50,9,8,10,16,20,14]);add(nf,'Not found',[8,50,9,8,10,20]);
   await saveFile(`${u.by}_picking-report_${stamp()}.xlsx`,new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  if(isMgr()){u.rpAt=Date.now();u.rpQ=u.picked;save();drawAl()}}catch(e){msg('Could not make the report — '+((e&&e.message)||e))}}
+  if(isMgr()){if(H){const h=HIST.find(x=>x.id===u.id);if(h&&!h.rp){h.rp=Date.now();put('hs_'+h.id,h)}}else{u.rpAt=Date.now();u.rpQ=u.picked;save()}drawAl()}}catch(e){msg('Could not make the report — '+((e&&e.message)||e))}}
+/* HISTORY: one minute after every account has finished, the list leaves the main table and is kept here as a small record
+   (enough to make the Picking report and the Minus Excel again). Its stock stays deducted. */
+let HIST=[];
+const histU=h=>({id:h.id,file:h.file,by:h.by,at:h.at,asked:h.asked,planQ:h.planQ,picked:h.picked,mode:'scan',cf:1,rev:false,asg:h.asg||[],plan:h.plan.map(r=>({sku:r[0],q:r[1],bin:r[2],s:r[3],by:r[4]||''})),hist:{S:h.S||[],who:h.who||[],at:h.rt||[]}});
+function archive(u){if(HIST.some(h=>h.id===u.id))return;const P=PROG[upKey(u)]||{},S=pickStats(u).map(s=>{const o=Object.assign({},s);o.rn=s.R.length;delete o.R;return o});
+  const who=u.plan.map((p,i)=>{const n=[];for(const w in P)if(+((P[w].s||{})[i])>0)n.push((S.find(s=>s.w===w)||{}).name||w);if(!n.length){const a=asgOf(u,p.bin);if(a)n.push(a.name)}return n.join(', ')});
+  const rt=u.plan.map((p,i)=>{let t=0;for(const w in P)t=Math.max(t,+((P[w].rt||{})[i])||0);return t});
+  const h={id:u.id,file:u.file,by:u.by,at:u.at,finAt:Date.now(),asked:u.asked,planQ:u.planQ,picked:u.picked,errs:(u.errs||[]).length,asg:u.asg||[],plan:u.plan.map(p=>[p.sku,p.q,p.bin,p.s,p.by||'']),S,who,rt,rp:u.rpAt||0};
+  put('hs_'+h.id,h);HIST.unshift(h);
+  if(!u.rev&&!u.lock)for(const d of (u.deltas||[]))FOLD[d[0]]=(+FOLD[d[0]]||0)+d[1];   // its stock stays deducted after it leaves the list
+  if(MU===u){MU=null;$('mp').classList.remove('on')}if(AU===u){AU=null;$('ap').classList.remove('on')}
+  UP=UP.filter(x=>x!==u);delete PROG[upKey(u)];save();rebuild();drawInv();draw()}
+function autoArchive(){if(!READY||!UREADY||!isMgr()||(USERS[ME]&&USERS[ME].role==='picker'))return;
+  for(const u of UP.slice()){const f=finState(u);if(!f||!f.all||u.rev)continue;const P=PROG[upKey(u)]||{};let last=0;for(const w in P)last=Math.max(last,+P[w].f||0,+P[w].z||0);let ms=60000;try{if(HOST.__qimArchMs)ms=HOST.__qimArchMs}catch(e){}if(Date.now()-last>=ms)archive(u)}}
+setInterval(autoArchive,5000);
+function drawHist(){const c=$('hsc');if(!c)return;const L=HIST.slice(0,40);c.style.display=mgrView()&&L.length?'':'none';$('hsn').textContent=HIST.length+' list'+(HIST.length===1?'':'s');
+  $('hsb').innerHTML=L.map(h=>{const nf=h.planQ-h.picked;return `<tr data-h="${esc(h.id)}"><td><b>${esc(h.file)}</b><div class="sm">uploaded ${when(h.at)}</div></td><td>${dmy(h.finAt)}<div class="sm">${hm(h.finAt)}</div></td><td>${(h.S||[]).map(s=>`<div><b>${esc(s.name)}</b> <span class="sm">${fmt(s.pk)}/${fmt(s.plan)} pcs${s.min?' · '+s.min.toFixed(0)+' min':''}${s.rate?' · '+s.rate.toFixed(1)+' pcs/min':''}</span></div>`).join('')||'<span class="sm">'+esc(h.by)+'</span>'}</td><td><b>${fmt(h.picked)} / ${fmt(h.planQ)}</b> pcs found${nf>0?`<div class="sm" style="color:var(--bad);font-weight:700">${fmt(nf)} not found</div>`:'<div class="sm">all found ✓</div>'}</td><td><button class="cv" data-ha="rp">⬇ Picking report</button> <button class="cv" data-ha="mx">⬇ Minus Excel</button></td><td><button class="cv" data-ha="del" title="Remove this record from the history (and from the cloud)">🗑</button></td></tr>`}).join('')}
+$('hsb').onclick=e=>{const b=e.target.closest('[data-ha]');if(!b)return;const id=b.closest('tr').dataset.h,h=HIST.find(x=>String(x.id)===id);if(!h)return;const a=b.dataset.ha;
+  if(a==='rp')reportXlsx(histU(h));else if(a==='mx')minusXlsx(histU(h));
+  else if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to delete';return}HIST=HIST.filter(x=>x!==h);del('hs_'+h.id);drawHist();drawAl()}};
 $('smx').onclick=()=>{if(!MU)return;showMissing('Excel has only scanned pcs');minusXlsx(MU)};
 $('sq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('scan').focus()}});
 /* ---------- sample templates ---------- */
