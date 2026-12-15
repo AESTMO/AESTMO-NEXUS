@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=82;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=83;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1100,7 +1100,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     <div class="sx-step" style="margin-top:14px"><b class="n">3</b><div>Check the settings and press <b>Assign shelves</b>. Files are only read in this view; nothing is stored.</div></div>
     <div class="sx-row">
       <div><label>Shelf limit (pcs)</label><input type="number" id="arLim" value="400" min="1"></div>
-      <div><label>Floor for new shelves</label><select id="arFloor"><option value="all">All floors</option><option value="3">Third floor (146&ndash;589)</option><option value="2">Second floor (590&ndash;end)</option></select></div>
+      <div><label>Floor (all shelves used)</label><select id="arFloor"><option value="all">All floors</option><option value="3">Third floor (146&ndash;589)</option><option value="2">Second floor (590&ndash;end)</option></select></div>
       <div><label>Last bin no</label><input type="number" id="arEnd" value="1002"></div>
       <div><label>Group by</label><select id="arBy"><option value="art">Article (D10, D60&hellip; / Article column)</option><option value="mod">Model (all colours together)</option></select></div>
     </div>
@@ -10485,9 +10485,11 @@ function assign(){
   pre=String($('arPre').value||'').toUpperCase().replace(/\s+/g,''),w=Math.max(0,parseInt($('arW').value,10)||0),skip={};
  String($('arSkip').value||'').split(/[\s,;]+/).forEach(function(t){if(t){var k=bkey(t);skip[k]=1;var x=bnum(k);if(!isNaN(x))skip['#'+x]=1;}});
  var sh={}; // key -> {label,n,occ,art:{},skus:{},base:occ}
- Object.keys(inv).forEach(function(k){var o={label:labels[k]||k,n:bnum(k),occ:0,art:{},add:0};Object.keys(inv[k]).forEach(function(s){var q=Math.max(0,inv[k][s]);o.occ+=q;if(q>0){var a=artOfSku(s,mode);o.art[a]=(o.art[a]||0)+q;}});o.skus=inv[k];sh[k]=o;});
+ Object.keys(inv).forEach(function(k){var o={label:labels[k]||k,n:bnum(k),occ:0,art:{},add:0};Object.keys(inv[k]).forEach(function(s){var q=Math.max(0,inv[k][s]);o.occ+=q;if(q>0){var a=artOfSku(s,mode);o.art[a]=(o.art[a]||0)+q;}});o.skus=Object.assign({},inv[k]);   /* a copy: pressing Assign again (e.g. after changing the floor) must start from the uploaded inventory, not from the last result */
+  sh[k]=o;});
  function domArt(o){var b=null,bq=0;Object.keys(o.art).forEach(function(a){if(o.art[a]>bq){bq=o.art[a];b=a;}});return b;}
- function ok(o){var k=bkey(o.label);if(skip[k]||(!isNaN(o.n)&&skip['#'+o.n]))return false;return true;}
+ function ok(o){var k=bkey(o.label);if(skip[k]||(!isNaN(o.n)&&skip['#'+o.n]))return false;if(fl!=='all'&&floorOf(o.n)!==parseInt(fl,10))return false;   /* a floor is chosen: shelves already in use on the OTHER floor are not topped up either */
+  return true;}
  var empties=[];for(var n=146;n<=end;n++){var lab=fmtShelf(n,pre,w),k=bkey(lab);if(sh[k]&&sh[k].occ>0)continue;if(fl!=='all'&&floorOf(n)!==parseInt(fl,10))continue;if(skip[k]||skip['#'+n])continue;empties.push({k:k,lab:lab,n:n});}
  var lines=arrival.map(function(x){return {sku:x.sku,qty:x.qty,art:artOf(x,mode),ctn:x.ctn||''};});
  lines.sort(function(a,b){return a.art<b.art?-1:a.art>b.art?1:(a.sku<b.sku?-1:a.sku>b.sku?1:ctnCmp(a.ctn,b.ctn));});
