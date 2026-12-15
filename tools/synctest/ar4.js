@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto'),fs=require('fs');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
+(async()=>{const now=Date.now(),AL=['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'];
+const rows=[];for(let b=146;b<=160;b++)rows.push(['AT_Model'+b+'_D10_Black',String(b),'400']);rows.push(['AT_Vivo_V30_D10_Black','161','100']);
+await admin('reset');await admin('seed',{docs:[{p:'users/u_boss',d:{id:'u_boss',loginId:'boss',label:'Boss',role:'owner',allow:AL,deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}},{p:'meta/appsettings',d:{otp:false}},
+ {p:'qim/meta',d:{name:'inventory(112).csv',h:['Sku','Shelf','Available Stock'],sku:0,sh:1,av:2,tt:-1,n:rows.length,ver:'v9',fold:{}}},{p:'qim/inv_v9_0',d:{ver:'v9',n:0,rows}}].map(x=>Object.assign(x,{t:now-9e5}))});
+fs.writeFileSync('/tmp/st/ar4-new.csv','CTN NO.,Model,Total,Qty in CTN,article\n1,AT_Vivo_V30_D10_Black,500,500,D10\n');
+fs.writeFileSync('/tmp/st/ar4-inv.csv','Shelf,Master SKU,Qty\n'+rows.map(r=>r[1]+','+r[0]+',"'+(r[2]==='400'?'400':'100')+'"').join('\n')+'\n162,AT_Big_D10_Black,"1,200"\n');
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const cx=await br.newContext({viewport:{width:1400,height:1000}});await cx.addInitScript('window.__cid="ar"');const p=await cx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message.slice(0,150)));
+await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId','boss');await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(5500);
+for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+await p.evaluate(()=>document.querySelector('button[data-tab="arr"]').click());await p.waitForTimeout(800);await p.setInputFiles('#arFile','/tmp/st/ar4-new.csv');await p.waitForTimeout(1200);
+const shelves=()=>p.evaluate(()=>[...document.querySelectorAll('#arOut table tbody tr')].map(tr=>{const c=[...tr.children].map(td=>td.innerText.trim().replace(/\s+/g,' '));return c[1]+':'+c[4]+' ('+c[3].replace(/^\S+ /,'')+')'}).join(', '));
+await p.click('#arGo');await p.waitForTimeout(600);const m1=await p.textContent('#arMsg');ok(/No current inventory is loaded/.test(m1)&&await p.evaluate(()=>getComputedStyle(document.getElementById('arOut')).display==='none'),'Assign without an inventory: stopped with a clear warning');
+await p.click('#arInvQ');await p.waitForTimeout(1500);const i1=await p.textContent('#arInvI');console.log('   info:',i1);ok(/16 bins already hold stock \(6,100 pcs\)/.test(i1),'"Use Quick Inventory Manager inventory" loads it');
+await p.click('#arGo');await p.waitForTimeout(1000);let r=await shelves();console.log('   put-away:',r);ok(/^161:300 /.test(r)&&/162:200 \(New empty shelf\)/.test(r)&&!/14[6-9]:|15\d:|160:/.test(r),'full bins 146–160 are left alone; 161 is topped up to 400; the rest goes to the first really empty bin (162)');
+await p.setInputFiles('#arInv','/tmp/st/ar4-inv.csv');await p.waitForTimeout(1500);const i2=await p.textContent('#arInvI');console.log('   info:',i2);ok(/17 bins already hold stock \(7,300 pcs\)/.test(i2),'file with "1,200" style numbers is read correctly');
+await p.click('#arGo');await p.waitForTimeout(1000);r=await shelves();console.log('   put-away:',r);ok(/^161:300 /.test(r)&&/163:200/.test(r)&&!/162:/.test(r),'bin 162 (1,200 pcs) is not treated as empty');
+console.log('errs',JSON.stringify(errs));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,400));process.exit(1)});

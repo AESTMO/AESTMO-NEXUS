@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=85;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=86;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1093,8 +1093,8 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
 <section id="arr">
   <div class="card">
     <div class="sx-h"><h2>Arrival Goods</h2><span class="note" style="margin:0;">Upload the arrival list &mdash; get a shelf-wise put-away list</span></div>
-    <div class="sx-step"><b class="n">1</b><div>Upload your <b>current inventory</b> (Shelf / Bin, Master SKU, Qty) so shelf stock and free space are known. <span class="note">Optional &mdash; without it every shelf is treated as empty.</span></div></div>
-    <div class="sx-row"><input type="file" id="arInv" accept=".xlsx,.xls,.csv"><span id="arInvI" class="note" style="font-weight:700;margin:0;">No inventory loaded.</span></div>
+    <div class="sx-step"><b class="n">1</b><div>Upload your <b>current inventory</b> (Shelf / Bin, Master SKU, Qty) so shelf stock and free space are known. <span class="note" style="color:#b45309;font-weight:700">Needed &mdash; without it every bin is treated as empty and bins that are already full get new stock.</span></div></div>
+    <div class="sx-row"><input type="file" id="arInv" accept=".xlsx,.xls,.csv"> <button class="btn ghost" id="arInvQ" type="button" style="margin-left:10px" title="Use the inventory file that is already uploaded in Quick Inventory Manager (with its picking lists taken off)">Use Quick Inventory Manager inventory</button><span id="arInvI" class="note" style="font-weight:700;margin:0;">No inventory loaded.</span></div>
     <div class="sx-step" style="margin-top:14px"><b class="n">2</b><div>Upload the <b>arrival goods Excel</b> in the template format: <b>CTN NO., Model, Total, Qty in CTN, article</b> (press Download template to get it). Each line is one model inside one carton, so the list can tell which carton each shelf's stock comes from.</div></div>
     <div class="sx-row"><input type="file" id="arFile" accept=".xlsx,.xls,.csv"><button class="btn ghost" id="arTpl" type="button">&#11015; Download template</button><span id="arFileI" class="note" style="font-weight:700;margin:0;">No arrival file loaded.</span></div>
     <div class="sx-step" style="margin-top:14px"><b class="n">3</b><div>Check the settings and press <b>Assign shelves</b>. Files are only read in this view; nothing is stored.</div></div>
@@ -10456,18 +10456,31 @@ function readFile(inp,cb,info){var f=inp.files&&inp.files[0];if(!f)return;info.s
  if(!window.XLSX){info.textContent='The Excel reader did not load. Try again.';return;}
  var fr=new FileReader();fr.onload=function(ev){try{var wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true}),f.name);}catch(x){info.style.color='#dc2626';info.textContent=x.message||String(x);}};fr.readAsArrayBuffer(f);}
 var inv={}, labels={}, arrival=[], res=null, done={};
-$('arInv').addEventListener('change',function(){var info=$('arInvI');readFile(this,function(rows,fn){
+function invLoad(rows,fn,info){
  inv={};labels={};if(!rows.length)throw new Error('The file is empty.');
  var H=rows[0],hb=findCol(H,['shelfbin','shelf','bin','location','rack']),hs=findCol(H,['mastersku','sku']),hq=findCol(H,['qty','quantity','availablestock','stock','count','pcs']);
  if(hb<0||hs<0)throw new Error('Could not find the Shelf/Bin and SKU columns in the inventory.');
  var n=0,pre='',w=0,got=false;
  for(var r=1;r<rows.length;r++){var b=String(rows[r][hb]==null?'':rows[r][hb]).trim(),s=String(rows[r][hs]==null?'':rows[r][hs]).trim();if(!b||!s)continue;
-  var q=hq>=0?Math.round(Number(rows[r][hq])):1;if(!isFinite(q))q=0;var k=bkey(b);if(!labels[k])labels[k]=b.toUpperCase();
+  var q=hq>=0?Math.round(Number(String(rows[r][hq]==null?'':rows[r][hq]).replace(/[,\s]/g,''))):1;if(!isFinite(q))q=0;var k=bkey(b);if(!labels[k])labels[k]=b.toUpperCase();
   if(!got){var mm=b.toUpperCase().replace(/\s+/g,'').match(/^([A-Z]*)(\d+)$/);if(mm){pre=mm[1];w=/^0/.test(mm[2])?mm[2].length:0;got=true;}}
   inv[k]=inv[k]||{};inv[k][s]=(inv[k][s]||0)+q;n++;}
  var mx=0;Object.keys(inv).forEach(function(k){var x=bnum(k);if(!isNaN(x)&&x>mx)mx=x;});if(mx)$('arEnd').value=Math.max(1002,mx);
  $('arPre').value=pre;$('arW').value=w;
- info.textContent=fn+' — '+Object.keys(inv).length+' shelves, '+n+' SKU lines';},info);});
+ var used=0,pcs=0;Object.keys(inv).forEach(function(k){var t=0;Object.keys(inv[k]).forEach(function(x){t+=Math.max(0,inv[k][x]);});if(t>0)used++;pcs+=t;});
+ info.style.color=pcs>0?'':'#dc2626';
+ info.textContent=fn+' — '+used+' bins already hold stock ('+pcs.toLocaleString('en-IN')+' pcs), '+n+' SKU lines'+(hq<0?' · NO quantity column found: every line counted as 1 pc':'')+(pcs>0?'':' · the quantities were read as 0 — every bin would look empty. Check the Qty column.');res=null;draw();}
+$('arInv').addEventListener('change',function(){var info=$('arInvI');readFile(this,function(rows,fn){invLoad(rows,fn,info);},info);});
+/* the inventory that is already uploaded in Quick Inventory Manager (the same export): one tap instead of uploading it again */
+$('arInvQ').addEventListener('click',function(){var info=$('arInvI');info.style.color='';info.textContent='Reading…';
+ claude.use('db').then(function(db){return db.collection('qim').get();}).then(function(sn){var D={};sn.forEach(function(d){D[d.id]=d.data();});var m=D.meta;
+  if(!m||m.none||!m.ver)throw new Error('No inventory is uploaded in Quick Inventory Manager right now. Upload the inventory file here.');
+  var R=[];for(var i=0;D['inv_'+m.ver+'_'+i];i++)R=R.concat(D['inv_'+m.ver+'_'+i].rows||[]);if(!R.length)throw new Error('The Quick Inventory Manager inventory is empty.');
+  var minus={},k;for(k in (m.fold||{}))minus[k]=(minus[k]||0)+(+m.fold[k]||0);
+  Object.keys(D).forEach(function(id){if(id.indexOf('up_')!==0)return;var u=D[id];if(!u||u.rev||u.lock)return;(u.plan||[]).forEach(function(p){minus[p.i]=(minus[p.i]||0)+(+p.q||0);});});
+  var rows=[['Shelf','Master SKU','Qty']];R.forEach(function(r,i){rows.push([r[m.sh],r[m.sku],Math.max(0,(parseFloat(String(r[m.av]).replace(/,/g,''))||0)-(minus[i]||0))]);});
+  invLoad(rows,'Quick Inventory Manager · '+(m.name||'inventory'),info);
+ }).catch(function(x){info.style.color='#dc2626';info.textContent=(x&&x.message)||String(x);});});
 $('arFile').addEventListener('change',function(){var info=$('arFileI');readFile(this,function(rows,fn){
  arrival=[];if(!rows.length)throw new Error('The file is empty.');
  var H=rows[0],hc=findCol(H,['ctnno','ctn','carton','box']),ht=findCol(H,['total']),hs=findCol(H,['mastersku','sku','model','itemcode','product','item']),hq=findCol(H,['qtyinctn','qty','quantity','pcs','units','count','received','arrival']),ha=findCol(H,['article','design','category']);if(hq<0)hq=ht;
@@ -10557,6 +10570,8 @@ $('arLimBox').addEventListener('change',function(){try{localStorage.setItem('aes
 $('arBy').addEventListener('change',limDraw);$('arLim').addEventListener('change',limDraw);
 $('arGo').addEventListener('click',function(){
  if(!arrival.length){msg('Upload the arrival goods Excel first.');return;}
+ if(!Object.keys(inv).length&&!this.dataset.noinv){this.dataset.noinv='1';msg('<b>No current inventory is loaded.</b> Every bin would be treated as empty, so bins that are already full would get new stock. Upload the inventory in step 1 (or press “Use Quick Inventory Manager inventory”). To go on without it anyway, press Assign shelves once more.');return;}
+ this.dataset.noinv='';
  try{res=assign();}catch(x){msg('Could not assign: '+e(x.message||x));return;}
  done={};res.out.forEach(function(x,i){x.id='r'+i;});$('arQ').value='';draw();
  msg('Done — '+res.out.length+' put-away lines'+(res.un.length?', but some pcs could not be placed (see red box)':'')+'. Follow the list shelf by shelf; tick each line once it is on the shelf.',!res.un.length);});
