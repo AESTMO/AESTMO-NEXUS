@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=83;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=84;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1103,6 +1103,10 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
       <div><label>Floor (all shelves used)</label><select id="arFloor"><option value="all">All floors</option><option value="3">Third floor (146&ndash;589)</option><option value="2">Second floor (590&ndash;end)</option></select></div>
       <div><label>Last bin no</label><input type="number" id="arEnd" value="1002"></div>
       <div><label>Group by</label><select id="arBy"><option value="art">Article (D10, D60&hellip; / Article column)</option><option value="mod">Model (all colours together)</option></select></div>
+    </div>
+    <div style="margin:4px 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px">
+      <label style="display:block;margin-bottom:6px">Shelf limit by article <span class="note" style="font-weight:500;margin:0">— pcs one shelf can hold for that article. Leave a box empty to use the Shelf limit above.</span></label>
+      <div id="arLimBox" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><span class="note" style="margin:0">Upload the arrival file — its articles appear here.</span></div>
     </div>
     <div class="sx-row">
       <div><label>Shelf prefix</label><input type="text" id="arPre" style="min-width:80px;width:90px" placeholder="auto"></div>
@@ -10475,7 +10479,13 @@ $('arFile').addEventListener('change',function(){var info=$('arFileI');readFile(
   if(idx[k]!==undefined)arrival[idx[k]].qty+=q;else{idx[k]=arrival.length;arrival.push({sku:s,qty:q,art:a,ctn:c});}}
  if(!arrival.length)throw new Error('No SKU / Qty rows found in the arrival file.');
  var t=0;arrival.forEach(function(x){t+=x.qty;});
- info.textContent=fn+' — '+arrival.length+' SKUs, '+t+' pcs';},info);});
+ info.textContent=fn+' — '+arrival.length+' SKUs, '+t+' pcs';limDraw();},info);});
+function limSaved(){try{return JSON.parse(localStorage.getItem('aestmo_arr_lims')||'{}')||{};}catch(x){return {};}}
+function limMap(){var m=limSaved();[].forEach.call(document.querySelectorAll('#arLimBox input[data-la]'),function(i){var v=parseInt(i.value,10);if(v>0)m[i.dataset.la]=v;else delete m[i.dataset.la];});return m;}
+function limDraw(){var box=$('arLimBox');if(!box)return;var mode=$('arBy').value,seen={},A=[];arrival.forEach(function(x){var a=artOf(x,mode);if(!seen[a]){seen[a]=1;A.push(a);}});A.sort();
+ if(!A.length){box.innerHTML='<span class="note" style="margin:0">Upload the arrival file — its articles appear here.</span>';return;}
+ var m=limSaved(),def=Math.max(1,parseInt($('arLim').value,10)||400);
+ box.innerHTML=A.slice(0,60).map(function(a){return '<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:700">'+e(a)+' <input type="number" min="1" data-la="'+e(a)+'" value="'+(m[a]>0?m[a]:'')+'" placeholder="'+def+'" style="width:92px;min-width:0"></label>';}).join('')+(A.length>60?'<span class="note" style="margin:0">+ '+(A.length-60)+' more use the Shelf limit</span>':'');}
 function artOf(x,mode){if(mode==='mod')return baseOf(x.sku||x);var s=x.sku||x,a=x.art||'';return (a||dcode(s)||baseOf(s)).toString().toUpperCase();}
 function artOfSku(s,mode){if(mode==='mod')return baseOf(s).toUpperCase();return (dcode(s)||baseOf(s)).toUpperCase();}
 function ctnCmp(a,b){a=String(a||'');b=String(b||'');var x=parseFloat(a),y=parseFloat(b);if(!isNaN(x)&&!isNaN(y)&&x!==y)return x-y;return a<b?-1:a>b?1:0;}
@@ -10484,6 +10494,7 @@ function assign(){
  var lim=Math.max(1,parseInt($('arLim').value,10)||400),fl=$('arFloor').value,end=Math.max(146,parseInt($('arEnd').value,10)||1002),mode=$('arBy').value,
   pre=String($('arPre').value||'').toUpperCase().replace(/\s+/g,''),w=Math.max(0,parseInt($('arW').value,10)||0),skip={};
  String($('arSkip').value||'').split(/[\s,;]+/).forEach(function(t){if(t){var k=bkey(t);skip[k]=1;var x=bnum(k);if(!isNaN(x))skip['#'+x]=1;}});
+ var LM=limMap(),limOf=function(a){var v=+LM[String(a||'').toUpperCase()];return v>0?v:lim;};   // each article can have its own shelf limit
  var sh={}; // key -> {label,n,occ,art:{},skus:{},base:occ}
  Object.keys(inv).forEach(function(k){var o={label:labels[k]||k,n:bnum(k),occ:0,art:{},add:0};Object.keys(inv[k]).forEach(function(s){var q=Math.max(0,inv[k][s]);o.occ+=q;if(q>0){var a=artOfSku(s,mode);o.art[a]=(o.art[a]||0)+q;}});o.skus=Object.assign({},inv[k]);   /* a copy: pressing Assign again (e.g. after changing the floor) must start from the uploaded inventory, not from the last result */
   sh[k]=o;});
@@ -10494,20 +10505,20 @@ function assign(){
  var lines=arrival.map(function(x){return {sku:x.sku,qty:x.qty,art:artOf(x,mode),ctn:x.ctn||''};});
  lines.sort(function(a,b){return a.art<b.art?-1:a.art>b.art?1:(a.sku<b.sku?-1:a.sku>b.sku?1:ctnCmp(a.ctn,b.ctn));});
  var out=[],un=[],ei=0,newSh={};
- function put(k,o,l,q,why){o.occ+=q;o.art[l.art]=(o.art[l.art]||0)+q;o.skus[l.sku]=(o.skus[l.sku]||0)+q;out.push({k:k,ctn:l.ctn,shelf:o.label,n:o.n,sku:l.sku,qty:q,art:l.art,why:why,o:o});}
- lines.forEach(function(l){var rem=l.qty,k,o,take,cand;
+ function put(k,o,l,q,why){o.lim=limOf(l.art);o.occ+=q;o.art[l.art]=(o.art[l.art]||0)+q;o.skus[l.sku]=(o.skus[l.sku]||0)+q;out.push({k:k,ctn:l.ctn,shelf:o.label,n:o.n,sku:l.sku,qty:q,art:l.art,why:why,o:o});}
+ lines.forEach(function(l){var rem=l.qty,k,o,take,cand,L=limOf(l.art);
   // 1 same SKU already on shelf
-  cand=Object.keys(sh).filter(function(k2){var o2=sh[k2];return ok(o2)&&(o2.skus[l.sku]||0)>0&&o2.occ<lim;}).sort(function(a,b){return (sh[b].skus[l.sku]||0)-(sh[a].skus[l.sku]||0);});
-  for(var i=0;i<cand.length&&rem>0;i++){o=sh[cand[i]];take=Math.min(rem,lim-o.occ);if(take>0){put(cand[i],o,l,take,'Same SKU already on this shelf');rem-=take;}}
+  cand=Object.keys(sh).filter(function(k2){var o2=sh[k2];return ok(o2)&&(o2.skus[l.sku]||0)>0&&o2.occ<L;}).sort(function(a,b){return (sh[b].skus[l.sku]||0)-(sh[a].skus[l.sku]||0);});
+  for(var i=0;i<cand.length&&rem>0;i++){o=sh[cand[i]];take=Math.min(rem,L-o.occ);if(take>0){put(cand[i],o,l,take,'Same SKU already on this shelf');rem-=take;}}
   // 2 shelves of the same article with space (incl. shelves opened in this run)
-  if(rem>0){cand=Object.keys(sh).filter(function(k2){var o2=sh[k2];return ok(o2)&&o2.occ>0&&o2.occ<lim&&domArt(o2)===l.art;}).sort(function(a,b){return (sh[a].n||0)-(sh[b].n||0);});
-   for(i=0;i<cand.length&&rem>0;i++){o=sh[cand[i]];take=Math.min(rem,lim-o.occ);if(take>0){put(cand[i],o,l,take,newSh[cand[i]]?'New shelf (same article)':'Same article shelf');rem-=take;}}}
+  if(rem>0){cand=Object.keys(sh).filter(function(k2){var o2=sh[k2];return ok(o2)&&o2.occ>0&&o2.occ<L&&domArt(o2)===l.art;}).sort(function(a,b){return (sh[a].n||0)-(sh[b].n||0);});
+   for(i=0;i<cand.length&&rem>0;i++){o=sh[cand[i]];take=Math.min(rem,L-o.occ);if(take>0){put(cand[i],o,l,take,newSh[cand[i]]?'New shelf (same article)':'Same article shelf');rem-=take;}}}
   // 3 open new empty shelves
-  while(rem>0&&ei<empties.length){var em=empties[ei++];k=em.k;if(sh[k]&&sh[k].occ>0)continue;o=sh[k]||(sh[k]={label:em.lab,n:em.n,occ:0,art:{},skus:{}});o.label=em.lab;newSh[k]=1;take=Math.min(rem,lim);put(k,o,l,take,'New empty shelf');rem-=take;}
+  while(rem>0&&ei<empties.length){var em=empties[ei++];k=em.k;if(sh[k]&&sh[k].occ>0)continue;o=sh[k]||(sh[k]={label:em.lab,n:em.n,occ:0,art:{},skus:{}});o.label=em.lab;newSh[k]=1;take=Math.min(rem,L);put(k,o,l,take,'New empty shelf');rem-=take;}
   if(rem>0)un.push({sku:l.sku,qty:rem,art:l.art,ctn:l.ctn});});
  out.sort(function(a,b){return (isNaN(a.n)?1e9:a.n)-(isNaN(b.n)?1e9:b.n)||(a.shelf<b.shelf?-1:a.shelf>b.shelf?1:0)||(a.sku<b.sku?-1:a.sku>b.sku?1:ctnCmp(a.ctn,b.ctn));});
- var lastBy={};out.forEach(function(x){lastBy[x.k]=x.o.occ;});
- return {out:out,un:un,lim:lim,newSh:newSh,fin:lastBy};}
+ var lastBy={},lims={};out.forEach(function(x){lastBy[x.k]=x.o.occ;lims[x.k]=x.o.lim||lim;});
+ return {out:out,un:un,lim:lim,lims:lims,newSh:newSh,fin:lastBy};}
 function draw(){
  if(!res){$('arOut').style.display='none';return;}
  $('arOut').style.display='block';var q=$('arQ').value.trim().toLowerCase(),pcs=0,sh={},nw=0,upc=0,dn=0;
@@ -10520,7 +10531,7 @@ function draw(){
  var tot={};res.out.forEach(function(x){tot[x.k]=(tot[x.k]||0)+x.qty;});
  L.forEach(function(x){if(q&&x.shelf.toLowerCase().indexOf(q)<0&&x.sku.toLowerCase().indexOf(q)<0&&String(x.ctn).toLowerCase().indexOf(q)<0&&String(bnum(x.k)).indexOf(q)<0)return;rows++;var gk=cv?'c'+x.ctn:x.k,first=gk!==prev;prev=gk;
   var big=function(t,f){return '<td class="num" style="font-size:'+(f?'17':'14')+'px">'+(f?e(t):'<span style="opacity:.3">'+e(t)+'</span>')+'</td>';};
-  h+='<tr class="'+(first?'gs ':'')+(done[x.id]?'dn':'')+'"><td><input type="checkbox" data-d="'+x.id+'"'+(done[x.id]?' checked':'')+'></td>'+(cv?big(x.ctn||'-',first)+'<td class="num" style="font-size:16px">'+e(x.shelf)+'</td>':big(x.shelf,first)+'<td>'+e(x.ctn||'-')+'</td>')+'<td>'+e(x.sku)+'<div class="note" style="margin:0;font-size:11.5px">'+e(x.why)+'</div></td><td class="num" style="font-size:16px">'+x.qty+'</td><td>'+e(x.art)+'</td><td>'+(cv||first?(cv?'':'+'+tot[x.k]+' → ')+'<b>'+res.fin[x.k]+'</b>/'+res.lim:'')+'</td></tr>';});
+  h+='<tr class="'+(first?'gs ':'')+(done[x.id]?'dn':'')+'"><td><input type="checkbox" data-d="'+x.id+'"'+(done[x.id]?' checked':'')+'></td>'+(cv?big(x.ctn||'-',first)+'<td class="num" style="font-size:16px">'+e(x.shelf)+'</td>':big(x.shelf,first)+'<td>'+e(x.ctn||'-')+'</td>')+'<td>'+e(x.sku)+'<div class="note" style="margin:0;font-size:11.5px">'+e(x.why)+'</div></td><td class="num" style="font-size:16px">'+x.qty+'</td><td>'+e(x.art)+'</td><td>'+(cv||first?(cv?'':'+'+tot[x.k]+' → ')+'<b>'+res.fin[x.k]+'</b>/'+((res.lims&&res.lims[x.k])||res.lim):'')+'</td></tr>';});
  if(!rows)h+='<tr><td colspan="7" class="note">Nothing matches.</td></tr>';
  $('arList').innerHTML=h+'</tbody>';}
 $('arList').addEventListener('change',function(ev){var t=ev.target;if(t.dataset&&t.dataset.d!==undefined){if(t.checked)done[t.dataset.d]=1;else delete done[t.dataset.d];draw();}});
@@ -10536,12 +10547,14 @@ $('arUp').addEventListener('click',function(){
 $('arTpl').addEventListener('click',function(){if(!window.XLSX){msg('The Excel writer did not load.');return;}
  var ws=XLSX.utils.aoa_to_sheet([['CTN NO.','Model','Total','Qty in CTN','article']]);ws['!cols']=[{wch:10},{wch:44},{wch:10},{wch:12},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
  claude.use('downloads').then(function(dl){if(!dl){msg('Saving files is not available in this view.');return;}dl.save({filename:'goods_arrival_template.xlsx',data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){msg('Template saved. One line per model per carton: CTN NO., Model (SKU), Qty in CTN (used as the pieces), Total (only used if Qty in CTN is empty), article (optional).',true);},function(){msg('Save was cancelled.');});});});
+$('arLimBox').addEventListener('change',function(){try{localStorage.setItem('aestmo_arr_lims',JSON.stringify(limMap()));}catch(x){}});
+$('arBy').addEventListener('change',limDraw);$('arLim').addEventListener('change',function(){[].forEach.call(document.querySelectorAll('#arLimBox input[data-la]'),function(i){i.placeholder=Math.max(1,parseInt($('arLim').value,10)||400);});});
 $('arGo').addEventListener('click',function(){
  if(!arrival.length){msg('Upload the arrival goods Excel first.');return;}
  try{res=assign();}catch(x){msg('Could not assign: '+e(x.message||x));return;}
  done={};res.out.forEach(function(x,i){x.id='r'+i;});$('arQ').value='';draw();
  msg('Done — '+res.out.length+' put-away lines'+(res.un.length?', but some pcs could not be placed (see red box)':'')+'. Follow the list shelf by shelf; tick each line once it is on the shelf.',!res.un.length);});
-$('arClear').addEventListener('click',function(){res=null;done={};arrival=[];$('arFile').value='';$('arFileI').textContent='No arrival file loaded.';msg('');draw();});
+$('arClear').addEventListener('click',function(){setTimeout(limDraw,0);res=null;done={};arrival=[];$('arFile').value='';$('arFileI').textContent='No arrival file loaded.';msg('');draw();});
 function p2(n){return (n<10?'0':'')+n;}
 $('arDl').addEventListener('click',function(){
  if(!res||!res.out.length){msg('Nothing to download yet.');return;}if(!window.XLSX){msg('The Excel writer did not load.');return;}
