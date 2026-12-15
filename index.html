@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=86;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=87;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1093,6 +1093,10 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
 <section id="arr">
   <div class="card">
     <div class="sx-h"><h2>Arrival Goods</h2><span class="note" style="margin:0;">Upload the arrival list &mdash; get a shelf-wise put-away list</span></div>
+    <div id="arSavedBox" style="display:none;margin:6px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--line-2)">
+      <label style="display:block;margin-bottom:6px">Saved put-away lists <span class="note" style="font-weight:500;margin:0">— open one to carry on ticking, on any device</span></label>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><select id="arSaved" style="min-width:280px;flex:1"></select><button class="btn" id="arOpen" type="button">Open</button><button class="btn ghost" id="arDelS" type="button">Delete</button></div>
+    </div>
     <div class="sx-step"><b class="n">1</b><div>Upload your <b>current inventory</b> (Shelf / Bin, Master SKU, Qty) so shelf stock and free space are known. <span class="note" style="color:#b45309;font-weight:700">Needed &mdash; without it every bin is treated as empty and bins that are already full get new stock.</span></div></div>
     <div class="sx-row"><input type="file" id="arInv" accept=".xlsx,.xls,.csv"> <button class="btn ghost" id="arInvQ" type="button" style="margin-left:10px" title="Use the inventory file that is already uploaded in Quick Inventory Manager (with its picking lists taken off)">Use Quick Inventory Manager inventory</button><span id="arInvI" class="note" style="font-weight:700;margin:0;">No inventory loaded.</span></div>
     <div class="sx-step" style="margin-top:14px"><b class="n">2</b><div>Upload the <b>arrival goods Excel</b> in the template format: <b>CTN NO., Model, Total, Qty in CTN, article</b> (press Download template to get it). Each line is one model inside one carton, so the list can tell which carton each shelf's stock comes from.</div></div>
@@ -1112,14 +1116,16 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
       <div><label>Shelf prefix</label><input type="text" id="arPre" style="min-width:80px;width:90px" placeholder="auto"></div>
       <div><label>Digits (0 = no zero fill)</label><input type="number" id="arW" value="0" min="0" style="min-width:80px;width:110px"></div>
       <div style="flex:1"><label>Skip shelves (e.g. 544, 552)</label><input type="text" id="arSkip" style="width:100%" placeholder="optional"></div>
+      <div><label>List name (e.g. Container 12)</label><input type="text" id="arName" maxlength="60" style="min-width:180px;width:220px" placeholder="optional"></div>
       <button class="btn" id="arGo" type="button">Assign shelves</button>
     </div>
     <div class="sx-msg" id="arMsg"></div>
   </div>
   <div class="card" id="arOut" style="display:none;margin-top:14px;">
-    <div class="sx-h"><h2 style="font-size:17px;">Put-away list</h2><span class="note" id="arProg" style="margin:0;font-weight:700;"></span></div>
+    <div class="sx-h"><h2 style="font-size:17px;">Put-away list<span id="arNm" style="font-weight:600;color:var(--ink-2)"></span></h2><span class="note" id="arProg" style="margin:0;font-weight:700;"></span></div>
+    <div class="sx-row" style="margin-bottom:4px"><div><label>Put away by (your name — saved on every line you tick)</label><input type="text" id="arWho" maxlength="40" style="min-width:200px;width:240px" placeholder="your name"></div><span class="note" id="arSaveI" style="margin:0;align-self:flex-end"></span></div>
     <div class="sx-tiles" id="arTiles"></div>
-    <div class="sx-row"><div><label>Find shelf / SKU</label><input type="text" id="arQ" placeholder="type to filter" style="min-width:200px"></div><div><label>View</label><select id="arView"><option value="shelf">Shelf wise</option><option value="ctn">Carton wise (open carton, put line by line)</option></select></div><div><label>Adjustment type</label><input type="text" id="arAdj" value="STOCK IN" style="min-width:110px;width:130px"></div><div><label>Inventory type</label><select id="arInvT"><option>GOOD</option><option>BAD</option></select></div><button class="btn" id="arUp" type="button">&#11015; Excel for inventory software</button><button class="btn ghost" id="arDl" type="button">&#11015; Put-away list (Excel)</button><button class="btn ghost" id="arClear" type="button">Clear</button></div>
+    <div class="sx-row"><div><label>Find shelf / SKU</label><input type="text" id="arQ" placeholder="type to filter" style="min-width:200px"></div><div><label>View</label><select id="arView"><option value="shelf">Shelf wise</option><option value="ctn">Carton wise (open carton, put line by line)</option></select></div><div><label>Adjustment type</label><input type="text" id="arAdj" value="STOCK IN" style="min-width:110px;width:130px"></div><div><label>Inventory type</label><select id="arInvT"><option>GOOD</option><option>BAD</option></select></div><div><label>File name (optional)</label><input type="text" id="arName" maxlength="80" placeholder="auto: Arrival_&hellip; date" style="min-width:200px;width:230px" title="Type your own name for the downloaded Excel, e.g. China-shipment-12-Dec. Leave empty for the automatic name."></div><button class="btn" id="arUp" type="button">&#11015; Excel for inventory software</button><button class="btn ghost" id="arDl" type="button">&#11015; Put-away list (Excel)</button><button class="btn ghost" id="arClear" type="button">Clear</button></div>
     <div id="arUn"></div>
     <div style="overflow-x:auto;margin-top:10px;"><table class="sx-t" id="arList"></table></div>
   </div>
@@ -10499,6 +10505,8 @@ function anorm(a){return String(a||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
 var ART_KEYS=Object.keys(ART_DEF).map(function(k){return [anorm(k),k];}).sort(function(a,b){return b[0].length-a[0].length;});
 function artCanon(a){var n=anorm(a);if(!n)return '';for(var i=0;i<ART_KEYS.length;i++)if(ART_KEYS[i][0]===n)return ART_KEYS[i][1];return String(a).toUpperCase().trim();}   // "Hard TP", "hard_tp", "HardTp" are one article
 function artWord(s){var n=anorm(s);for(var i=0;i<ART_KEYS.length;i++){var k=ART_KEYS[i];if(!/^D\d/.test(k[0])&&n.indexOf(k[0])>=0)return k[1];}return '';}   // the article named inside a SKU: ..._Bracket_Blue -> BRACKET
+/* the person's own name for a downloaded Excel (empty = the automatic name) */
+function ownName(suffix){var el=$('arName'),v=el?String(el.value||'').replace(/\.xlsx?$/i,'').replace(/[\\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim():'';return v?v+(suffix||'')+'.xlsx':'';}
 function limSaved(){try{return JSON.parse(localStorage.getItem('aestmo_arr_lims')||'{}')||{};}catch(x){return {};}}
 function limMap(){var m=limSaved();[].forEach.call(document.querySelectorAll('#arLimBox input[data-la]'),function(i){var v=parseInt(i.value,10);if(v>0)m[i.dataset.la]=v;else delete m[i.dataset.la];});return m;}
 function limDraw(){var box=$('arLimBox');if(!box)return;var mode=$('arBy').value,seen={},A=[];arrival.forEach(function(x){var a=artOf(x,mode);if(!seen[a]){seen[a]=1;A.push(a);}});A.sort();
@@ -10538,7 +10546,34 @@ function assign(){
  out.sort(function(a,b){return (isNaN(a.n)?1e9:a.n)-(isNaN(b.n)?1e9:b.n)||(a.shelf<b.shelf?-1:a.shelf>b.shelf?1:0)||(a.sku<b.sku?-1:a.sku>b.sku?1:ctnCmp(a.ctn,b.ctn));});
  var lastBy={},lims={};out.forEach(function(x){lastBy[x.k]=x.o.occ;lims[x.k]=x.o.lim||lim;});
  return {out:out,un:un,lim:lim,lims:lims,newSh:newSh,fin:lastBy};}
+/* ---- list name, who put each line away, and saving the list in the cloud so it can be opened again on any device ---- */
+var CUR=null,arDb=null,SAVEDL=[],tickUn=null,tickT=0;
+function signedName(){try{var id=window.nxWhoId&&window.nxWhoId(),n=id&&window.nxNameImpl&&window.nxNameImpl(id);return n?String(n).split(' · ')[0]:'';}catch(x){return '';}}
+function who(){var v=$('arWho').value.trim();if(!v){v=signedName();if(v)$('arWho').value=v;}return v;}
+try{$('arWho').value=localStorage.getItem('aestmo_arr_who')||'';}catch(x){}
+$('arWho').addEventListener('change',function(){try{localStorage.setItem('aestmo_arr_who',$('arWho').value.trim());}catch(x){}});
+function tm(t){var d=new Date(t);return p2(d.getDate())+'/'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes());}
+function drawSaved(){var b=$('arSavedBox');b.style.display=SAVEDL.length?'block':'none';var cur=$('arSaved').value;
+ $('arSaved').innerHTML=SAVEDL.map(function(x){return '<option value="'+e(x.id)+'">'+e(x.name)+' · '+tm(x.ts)+' · '+x.n+' lines'+(x.by?' · by '+e(x.by):'')+'</option>';}).join('');if(cur&&SAVEDL.some(function(x){return x.id===cur;}))$('arSaved').value=cur;}
+function watchTicks(){if(tickUn){try{tickUn();}catch(x){}tickUn=null;}if(!CUR||!arDb)return;var id=CUR.id;
+ tickUn=arDb.doc('arrivals/'+id+'_t').onSnapshot(function(sn){if(!CUR||CUR.id!==id||Date.now()-tickT<1500)return;done=(sn.exists&&sn.data().done)||{};draw();});}
+var tickSaveT=0;function saveTicks(){tickT=Date.now();clearTimeout(tickSaveT);if(!CUR||!arDb)return;var id=CUR.id;tickSaveT=setTimeout(function(){arDb.doc('arrivals/'+id+'_t').set({kind:'ticks',done:done,ts:Date.now()}).then(function(){$('arSaveI').textContent='Saved ✓';},function(){$('arSaveI').textContent='NOT saved — check the internet';});},500);}
+function saveList(){if(!arDb||!res)return;var id='a'+Date.now().toString(36),name=$('arName').value.trim()||('Arrival '+tm(Date.now()));
+ var doc={kind:'list',name:name,ts:Date.now(),by:who(),lim:res.lim,lims:res.lims||{},newSh:res.newSh,fin:res.fin,un:res.un,out:res.out.map(function(x){return {id:x.id,k:x.k,ctn:x.ctn,shelf:x.shelf,n:x.n,sku:x.sku,qty:x.qty,art:x.art,why:x.why};})};
+ CUR={id:id,name:name,ts:doc.ts};if(JSON.stringify(doc).length>900000){$('arSaveI').textContent='This list is too big to save in the cloud — it stays on this screen only.';CUR=null;return;}
+ arDb.doc('arrivals/'+id).set(doc).then(function(){$('arSaveI').textContent='List saved ✓';watchTicks();
+  SAVEDL.filter(function(x){return Date.now()-x.ts>60*864e5;}).forEach(function(x){arDb.doc('arrivals/'+x.id).delete();arDb.doc('arrivals/'+x.id+'_t').delete();});   // lists older than 60 days are cleared
+ },function(){$('arSaveI').textContent='List NOT saved — check the internet';});}
+function openList(id){if(!arDb)return;arDb.doc('arrivals/'+id).get().then(function(sn){if(!sn.exists){msg('That list is no longer there.');return;}var v=sn.data();
+ res={out:v.out||[],un:v.un||[],lim:v.lim||400,lims:v.lims||{},newSh:v.newSh||{},fin:v.fin||{}};res.out.forEach(function(x){if(isNaN(x.n)||x.n===null)x.n=NaN;});done={};CUR={id:id,name:v.name,ts:v.ts};$('arName').value=v.name||'';$('arQ').value='';draw();watchTicks();
+ arDb.doc('arrivals/'+id+'_t').get().then(function(t){if(CUR&&CUR.id===id){done=(t.exists&&t.data().done)||{};draw();}});
+ msg('Opened <b>'+e(v.name)+'</b> — '+res.out.length+' put-away lines. Tick each line once it is on the shelf; your name is saved with it.',true);try{$('arOut').scrollIntoView({behavior:'smooth'});}catch(x){}});}
+$('arOpen').addEventListener('click',function(){var id=$('arSaved').value;if(id)openList(id);});
+$('arDelS').addEventListener('click',function(){var id=$('arSaved').value,b=this;if(!id||!arDb)return;if(b.dataset.c!==id){b.dataset.c=id;b.textContent='Tap again to delete';setTimeout(function(){b.dataset.c='';b.textContent='Delete';},4000);return;}
+ b.dataset.c='';b.textContent='Delete';arDb.doc('arrivals/'+id).delete();arDb.doc('arrivals/'+id+'_t').delete();if(CUR&&CUR.id===id){CUR=null;res=null;done={};draw();}msg('List deleted.',true);});
+claude.use('db').then(function(db){if(!db)return;arDb=db;db.collection('arrivals').onSnapshot(function(sn){SAVEDL=[];sn.forEach(function(d){var v=d.data();if(v&&v.kind==='list')SAVEDL.push({id:d.id,name:v.name||'Arrival',ts:v.ts||0,by:v.by||'',n:(v.out||[]).length});});SAVEDL.sort(function(a,b){return b.ts-a.ts;});drawSaved();});});
 function draw(){
+ $('arNm').textContent=CUR?' — '+CUR.name:'';
  if(!res){$('arOut').style.display='none';return;}
  $('arOut').style.display='block';var q=$('arQ').value.trim().toLowerCase(),pcs=0,sh={},nw=0,upc=0,dn=0;
  res.out.forEach(function(x){pcs+=x.qty;sh[x.k]=1;if(done[x.id])dn++;});Object.keys(sh).forEach(function(k){if(res.newSh[k])nw++;});res.un.forEach(function(x){upc+=x.qty;});
@@ -10546,22 +10581,22 @@ function draw(){
  $('arProg').textContent=dn+' / '+res.out.length+' lines put on shelf';
  $('arUn').innerHTML=res.un.length?'<div class="sx-msg" style="display:block;background:#fee2e2;color:#991b1b;">No space left for '+upc+' pcs ('+res.un.length+' SKU'+(res.un.length>1?'s':'')+'): '+res.un.slice(0,12).map(function(u){return e(u.sku)+' ×'+u.qty;}).join(', ')+(res.un.length>12?'…':'')+'. Raise the limit, widen the floor / last bin no, or fix these by hand.</div>':'';
  var cv=$('arView').value==='ctn',L=res.out.slice();if(cv)L.sort(function(a,b){return ctnCmp(a.ctn,b.ctn)||((isNaN(a.n)?1e9:a.n)-(isNaN(b.n)?1e9:b.n));});
- var h='<thead><tr><th style="width:44px">Done</th>'+(cv?'<th>Carton</th><th>Put on shelf</th>':'<th>Shelf</th><th>Carton</th>')+'<th>SKU</th><th>Put qty</th><th>Article</th><th>Shelf total</th></tr></thead><tbody>',prev=null,rows=0;
+ var h='<thead><tr><th style="width:44px">Done</th>'+(cv?'<th>Carton</th><th>Put on shelf</th>':'<th>Shelf</th><th>Carton</th>')+'<th>SKU</th><th>Put qty</th><th>Article</th><th>Shelf total</th><th>Put by</th></tr></thead><tbody>',prev=null,rows=0;
  var tot={};res.out.forEach(function(x){tot[x.k]=(tot[x.k]||0)+x.qty;});
  L.forEach(function(x){if(q&&x.shelf.toLowerCase().indexOf(q)<0&&x.sku.toLowerCase().indexOf(q)<0&&String(x.ctn).toLowerCase().indexOf(q)<0&&String(bnum(x.k)).indexOf(q)<0)return;rows++;var gk=cv?'c'+x.ctn:x.k,first=gk!==prev;prev=gk;
   var big=function(t,f){return '<td class="num" style="font-size:'+(f?'17':'14')+'px">'+(f?e(t):'<span style="opacity:.3">'+e(t)+'</span>')+'</td>';};
-  h+='<tr class="'+(first?'gs ':'')+(done[x.id]?'dn':'')+'"><td><input type="checkbox" data-d="'+x.id+'"'+(done[x.id]?' checked':'')+'></td>'+(cv?big(x.ctn||'-',first)+'<td class="num" style="font-size:16px">'+e(x.shelf)+'</td>':big(x.shelf,first)+'<td>'+e(x.ctn||'-')+'</td>')+'<td>'+e(x.sku)+'<div class="note" style="margin:0;font-size:11.5px">'+e(x.why)+'</div></td><td class="num" style="font-size:16px">'+x.qty+'</td><td>'+e(x.art)+'</td><td>'+(cv||first?(cv?'':'+'+tot[x.k]+' → ')+'<b>'+res.fin[x.k]+'</b>/'+((res.lims&&res.lims[x.k])||res.lim):'')+'</td></tr>';});
+  h+='<tr class="'+(first?'gs ':'')+(done[x.id]?'dn':'')+'"><td><input type="checkbox" data-d="'+x.id+'"'+(done[x.id]?' checked':'')+'></td>'+(cv?big(x.ctn||'-',first)+'<td class="num" style="font-size:16px">'+e(x.shelf)+'</td>':big(x.shelf,first)+'<td>'+e(x.ctn||'-')+'</td>')+'<td>'+e(x.sku)+'<div class="note" style="margin:0;font-size:11.5px">'+e(x.why)+'</div></td><td class="num" style="font-size:16px">'+x.qty+'</td><td>'+e(x.art)+'</td><td>'+(cv||first?(cv?'':'+'+tot[x.k]+' → ')+'<b>'+res.fin[x.k]+'</b>/'+((res.lims&&res.lims[x.k])||res.lim):'')+'</td><td class="note" style="margin:0;white-space:nowrap">'+(done[x.id]&&done[x.id].length?'<b>'+e(done[x.id][0]||'—')+'</b><br>'+tm(done[x.id][1]):'')+'</td></tr>';});
  if(!rows)h+='<tr><td colspan="7" class="note">Nothing matches.</td></tr>';
  $('arList').innerHTML=h+'</tbody>';}
-$('arList').addEventListener('change',function(ev){var t=ev.target;if(t.dataset&&t.dataset.d!==undefined){if(t.checked)done[t.dataset.d]=1;else delete done[t.dataset.d];draw();}});
+$('arList').addEventListener('change',function(ev){var t=ev.target;if(t.dataset&&t.dataset.d!==undefined){if(t.checked){var w=who();if(!w){t.checked=false;msg('Type your name in “Put away by” first — it is saved on every line you tick.');try{$('arWho').focus();}catch(x){}return;}done[t.dataset.d]=[w,Date.now()];}else delete done[t.dataset.d];saveTicks();draw();}});
 $('arQ').addEventListener('input',draw);$('arView').addEventListener('change',draw);
 $('arUp').addEventListener('click',function(){
  if(!res||!res.out.length){msg('Assign shelves first.');return;}if(!window.XLSX){msg('The Excel writer did not load.');return;}
  var adj=$('arAdj').value.trim()||'STOCK IN',it=$('arInvT').value,m={},ord=[];
  res.out.forEach(function(x){var k=x.shelf+'|'+x.sku;if(!m[k]){m[k]={sku:x.sku,qty:0,shelf:x.shelf};ord.push(k);}m[k].qty+=x.qty;});
- var aoa=[['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']].concat(ord.map(function(k){var r=m[k];return [r.sku,r.qty,r.shelf,adj,it,'','Goods arrival'];}));
+ var aoa=[['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']].concat(ord.map(function(k){var r=m[k];return [r.sku,r.qty,r.shelf,adj,it,'','Goods arrival'+(CUR?' · '+CUR.name:'')];}));
  var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},{wch:10},{wch:10},{wch:18},{wch:14},{wch:14},{wch:30}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Inventory Entries');
- var d=new Date(),name='Arrival_inventory_upload_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+'-'+p2(d.getMinutes())+'.xlsx';
+ var d=new Date(),name=ownName('')||('Arrival_inventory_upload_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+'-'+p2(d.getMinutes())+'.xlsx');
  claude.use('downloads').then(function(dl){if(!dl){msg('Saving files is not available in this view.');return;}dl.save({filename:name,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){msg('Saved <b>'+e(name)+'</b> — '+ord.length+' lines (same SKU on the same shelf from different cartons is added together). Same columns as the Shelf Transfer upload file.',true);},function(){msg('Save was cancelled.');});});});
 $('arTpl').addEventListener('click',function(){if(!window.XLSX){msg('The Excel writer did not load.');return;}
  var ws=XLSX.utils.aoa_to_sheet([['CTN NO.','Model','Total','Qty in CTN','article']]);ws['!cols']=[{wch:10},{wch:44},{wch:10},{wch:12},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
@@ -10573,17 +10608,20 @@ $('arGo').addEventListener('click',function(){
  if(!Object.keys(inv).length&&!this.dataset.noinv){this.dataset.noinv='1';msg('<b>No current inventory is loaded.</b> Every bin would be treated as empty, so bins that are already full would get new stock. Upload the inventory in step 1 (or press “Use Quick Inventory Manager inventory”). To go on without it anyway, press Assign shelves once more.');return;}
  this.dataset.noinv='';
  try{res=assign();}catch(x){msg('Could not assign: '+e(x.message||x));return;}
- done={};res.out.forEach(function(x,i){x.id='r'+i;});$('arQ').value='';draw();
+ done={};res.out.forEach(function(x,i){x.id='r'+i;});$('arQ').value='';saveList();draw();
  msg('Done — '+res.out.length+' put-away lines'+(res.un.length?', but some pcs could not be placed (see red box)':'')+'. Follow the list shelf by shelf; tick each line once it is on the shelf.',!res.un.length);});
-$('arClear').addEventListener('click',function(){setTimeout(limDraw,0);res=null;done={};arrival=[];$('arFile').value='';$('arFileI').textContent='No arrival file loaded.';msg('');draw();});
+$('arClear').addEventListener('click',function(){setTimeout(limDraw,0);CUR=null;if(tickUn){try{tickUn();}catch(x){}tickUn=null;}$('arSaveI').textContent='';res=null;done={};arrival=[];$('arFile').value='';$('arFileI').textContent='No arrival file loaded.';msg('');draw();});
 function p2(n){return (n<10?'0':'')+n;}
 $('arDl').addEventListener('click',function(){
  if(!res||!res.out.length){msg('Nothing to download yet.');return;}if(!window.XLSX){msg('The Excel writer did not load.');return;}
- var aoa=[['Shelf','CTN NO.','SKU','Put Qty','Article','Remark','Shelf total after']].concat(res.out.map(function(x){return [x.shelf,x.ctn,x.sku,x.qty,x.art,x.why,res.fin[x.k]];}));
- var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:10},{wch:44},{wch:9},{wch:12},{wch:30},{wch:16}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Put-away list');
+ var dn=function(x){var d=done[x.id];return d&&d.length?d:null;};
+ var aoa=[['Shelf','CTN NO.','SKU','Put Qty','Article','Remark','Shelf total after','Put away?','Put by','Put at']].concat(res.out.map(function(x){var d=dn(x);return [x.shelf,x.ctn,x.sku,x.qty,x.art,x.why,res.fin[x.k],d?'Yes':'No',d?d[0]:'',d?tm(d[1]):''];}));
+ var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:10},{wch:44},{wch:9},{wch:12},{wch:30},{wch:16},{wch:10},{wch:20},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Put-away list');
+ var ppl={},tot=0;res.out.forEach(function(x){var d=dn(x);if(d){var k=d[0]||'—';ppl[k]=ppl[k]||{l:0,q:0};ppl[k].l++;ppl[k].q+=x.qty;tot++;}});
+ var wi=XLSX.utils.aoa_to_sheet([['List name',CUR?CUR.name:''],['Made',CUR?tm(CUR.ts):''],['Lines',res.out.length],['Lines put away',tot],[],['Put by','Lines','Pcs']].concat(Object.keys(ppl).map(function(k){return [k,ppl[k].l,ppl[k].q];})));wi['!cols']=[{wch:22},{wch:26},{wch:10}];XLSX.utils.book_append_sheet(wb,wi,'Summary');
  var cl=res.out.slice().sort(function(a,b){return ctnCmp(a.ctn,b.ctn)||((isNaN(a.n)?1e9:a.n)-(isNaN(b.n)?1e9:b.n));});var w3=XLSX.utils.aoa_to_sheet([['CTN NO.','SKU','Put Qty','Put on shelf','Article']].concat(cl.map(function(x){return [x.ctn,x.sku,x.qty,x.shelf,x.art];})));w3['!cols']=[{wch:10},{wch:44},{wch:9},{wch:12},{wch:12}];XLSX.utils.book_append_sheet(wb,w3,'Carton wise');
  if(res.un.length){var w2=XLSX.utils.aoa_to_sheet([['CTN NO.','SKU','Qty not placed','Article']].concat(res.un.map(function(u){return [u.ctn,u.sku,u.qty,u.art];})));w2['!cols']=[{wch:44},{wch:14},{wch:12}];XLSX.utils.book_append_sheet(wb,w2,'Not placed');}
- var d=new Date(),name='Arrival_putaway_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+'-'+p2(d.getMinutes())+'.xlsx';
+ var d=new Date(),name=ownName(' put-away')||'Arrival_putaway_'+(CUR?String(CUR.name).replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\s+/g,'-')+'_':'')+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+'-'+p2(d.getMinutes())+'.xlsx';
  claude.use('downloads').then(function(dl){if(!dl){msg('Saving files is not available in this view.');return;}dl.save({filename:name,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){msg('Saved <b>'+e(name)+'</b>.',true);},function(){msg('Save was cancelled.');});});});
 // (opened from the Nexus menu like every other tab)
 })();</script>
