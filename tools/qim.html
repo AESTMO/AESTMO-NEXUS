@@ -566,7 +566,7 @@ function fb(t,ok){$('sfb').textContent=t;$('sfb').style.color=ok?'var(--ok)':'va
 function take(u,j,n){const m=myProg(u),t=Date.now();m.s[j]=(+m.s[j]||0)+n;if(!m.a)m.a=t;m.z=t;(m.rt||(m.rt={}))[j]=t;derive(u)}
 let wrongT=0;function wrong(u){try{const m=myProg(u);m.x=(+m.x||0)+1;clearTimeout(wrongT);wrongT=setTimeout(()=>putProg(u),1500)}catch(e){}}
 function scanOne(code){const u=MU;if(!u||u.mode!=='scan'||u.rev)return;
-  if(u.lock||!INV){fb('Inventory changed — this plan can no longer be scanned.',false);return}
+  /* scanning is only a check of the picking, so it goes on after a new inventory file is uploaded (or the inventory is removed): the list has its own SKUs, bins and quantities */
   let n=1,typed=false;const mq=String(code).match(/^(.*?)\s*[*xX×]\s*(\d+)$/);if(mq&&isPlanSku(mq[1])){code=mq[1];n=+mq[2];typed=true}else n=mgrView()?Math.max(1,parseInt($('sq').value)||1):1;
   const k=key(code);let idx=u.plan.map((p,i)=>i).filter(i=>key(u.plan[i].sku)===k);
   if(!idx.length){fb('✗ Not in this picking plan: '+short(code),false);wrong(u);return}
