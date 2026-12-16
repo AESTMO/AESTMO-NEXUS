@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=90;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=91;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1125,7 +1125,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     <div class="sx-h"><h2 style="font-size:17px;">Put-away list<span id="arNm" style="font-weight:600;color:var(--ink-2)"></span></h2><span class="note" id="arProg" style="margin:0;font-weight:700;"></span></div>
     <div class="sx-row" style="margin-bottom:4px"><div><label>Put away by (your name — saved on every line you tick)</label><input type="text" id="arWho" maxlength="40" style="min-width:200px;width:240px" placeholder="your name"></div><span class="note" id="arSaveI" style="margin:0;align-self:flex-end"></span></div>
     <div class="sx-tiles" id="arTiles"></div>
-    <div class="sx-row"><div><label>Find shelf / SKU</label><input type="text" id="arQ" placeholder="type to filter" style="min-width:200px"></div><div><label>View</label><select id="arView"><option value="shelf">Shelf wise</option><option value="ctn">Carton wise (open carton, put line by line)</option></select></div><div><label>Adjustment type</label><input type="text" id="arAdj" value="STOCK IN" style="min-width:110px;width:130px"></div><div><label>Inventory type</label><select id="arInvT"><option>GOOD</option><option>BAD</option></select></div><div><label>File name (optional)</label><input type="text" id="arName" maxlength="80" placeholder="auto: Arrival_&hellip; date" style="min-width:200px;width:230px" title="Type your own name for the downloaded Excel, e.g. China-shipment-12-Dec. Leave empty for the automatic name."></div><button class="btn" id="arUp" type="button">&#11015; Excel for inventory software</button><button class="btn ghost" id="arDl" type="button">&#11015; Put-away list (Excel)</button><button class="btn ghost" id="arClear" type="button">Clear</button></div>
+    <div class="sx-row"><div><label>Find shelf / SKU</label><input type="text" id="arQ" placeholder="type to filter" style="min-width:200px"></div><div><label>View</label><select id="arView"><option value="shelf">Shelf wise</option><option value="ctn">Carton wise (open carton, put line by line)</option></select></div><div><label>Adjustment type</label><input type="text" id="arAdj" value="ADD" style="min-width:110px;width:130px"></div><div><label>Inventory type</label><select id="arInvT"><option>GOOD</option><option>BAD</option></select></div><div><label>File name (optional)</label><input type="text" id="arName" maxlength="80" placeholder="auto: Arrival_&hellip; date" style="min-width:200px;width:230px" title="Type your own name for the downloaded Excel, e.g. China-shipment-12-Dec. Leave empty for the automatic name."></div><button class="btn" id="arUp" type="button">&#11015; Excel for inventory software</button><button class="btn ghost" id="arDl" type="button">&#11015; Put-away list (Excel)</button><button class="btn ghost" id="arClear" type="button">Clear</button></div>
     <div id="arUn"></div>
     <div style="overflow-x:auto;margin-top:10px;"><table class="sx-t" id="arList"></table></div>
   </div>
@@ -10592,7 +10592,7 @@ $('arList').addEventListener('change',function(ev){var t=ev.target;if(t.dataset&
 $('arQ').addEventListener('input',draw);$('arView').addEventListener('change',draw);
 $('arUp').addEventListener('click',function(){
  if(!res||!res.out.length){msg('Assign shelves first.');return;}if(!window.XLSX){msg('The Excel writer did not load.');return;}
- var adj=$('arAdj').value.trim()||'STOCK IN',it=$('arInvT').value,m={},ord=[];
+ var adj=$('arAdj').value.trim()||'ADD',it=$('arInvT').value,m={},ord=[];
  res.out.forEach(function(x){var k=x.shelf+'|'+x.sku;if(!m[k]){m[k]={sku:x.sku,qty:0,shelf:x.shelf};ord.push(k);}m[k].qty+=x.qty;});
  var aoa=[['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']].concat(ord.map(function(k){var r=m[k];return [r.sku,r.qty,r.shelf,adj,it,'','Goods arrival'+(CUR?' · '+CUR.name:'')];}));
  var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},{wch:10},{wch:10},{wch:18},{wch:14},{wch:14},{wch:30}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Inventory Entries');
