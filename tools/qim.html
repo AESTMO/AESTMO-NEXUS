@@ -293,7 +293,7 @@ function setInv(rows,name){INVERR='';
   if(I.av<0){INVERR='There is no stock column (Available Stock / Stock / Qty). Columns found: '+h.filter(Boolean).join(' | ');return false}
   if(!I.rows.length){INVERR='The file has a header but no rows.';return false}
   INV=I;BASE=I.rows.map(r=>r.slice());VER=Date.now().toString(36);FOLD={};INVWAIT=null;return true}
-function drawInv(){const on=!!INV;['idl','irm'].forEach(i=>$(i).disabled=!on);$('iel').disabled=!UP.some(u=>!u.rev&&u.picked);
+function drawInv(){const on=!!INV;['idl','irm'].forEach(i=>$(i).disabled=!on);$('iel').disabled=!UP.some(u=>!u.rev&&(u.picked||u.cf));
   if(!on){$('im').textContent=INVWAIT?`Inventory “${INVWAIT.name}” is still coming from the cloud — ${fmt(INVWAIT.got)} of ${fmt(INVWAIT.n)} rows here. If this does not finish, the cloud is not syncing (check the ☁ badge) — upload the inventory file again on this device.`:'No inventory loaded — upload the inventory CSV first (Sku, Shelf, Available Stock).';return}
   const tot=INV.rows.reduce((s,r)=>s+(+r[INV.av]||0),0),sk=new Set(INV.rows.map(r=>key(r[INV.sku]))).size;
   const ded=UP.filter(u=>!u.rev&&!u.lock).reduce((s,u)=>s+(u.cf?u.planQ:u.picked),0);
@@ -676,7 +676,7 @@ function drawHist(){const c=$('hsc');if(!c)return;const L=HIST.slice(0,40);c.sty
 $('hsb').onclick=e=>{const b=e.target.closest('[data-ha]');if(!b)return;const id=b.closest('tr').dataset.h,h=HIST.find(x=>String(x.id)===id);if(!h)return;const a=b.dataset.ha;
   if(a==='rp')reportXlsx(histU(h));else if(a==='mx')minusXlsx(histU(h));
   else if(a==='del'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to delete';return}HIST=HIST.filter(x=>x!==h);del('hs_'+h.id);drawHist();drawAl()}};
-$('smx').onclick=()=>{if(!MU)return;showMissing('Excel has only scanned pcs');minusXlsx(MU)};
+$('smx').onclick=()=>{if(!MU)return;minusXlsx(MU)};   /* always the full list - scanning does not change it */
 $('sq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('scan').focus()}});
 /* ---------- sample templates ---------- */
 async function saveXlsx(filename,rows,widths){try{const X=await loadXL();const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=widths.map(w=>({wch:w}));
