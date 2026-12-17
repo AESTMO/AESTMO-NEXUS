@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=99;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=100;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1076,7 +1076,7 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
       <div><label>Show</label><select id="qrView"><option value="all">All SKUs</option><option value="todo">Not filled yet</option><option value="short">Remove less than Qty</option><option value="nosh">No shelf found</option><option value="done">Filled</option></select></div>
       <span class="note" id="qrSave" style="margin:0;align-self:flex-end;font-weight:700"></span>
     </div>
-    <div class="qr-pps" id="qrPps"><b>Pieces per scan</b> <span class="note" style="margin:0">(optional)</span> <button type="button" data-n="1">1</button><button type="button" data-n="5">5</button><button type="button" data-n="10">10</button><button type="button" data-n="12">12</button><button type="button" data-n="24">24</button></div>
+    <div class="qr-pps" id="qrPps"><b>Pieces per scan / per tap</b> <span class="note" style="margin:0">(optional)</span> <button type="button" data-n="1">1</button><button type="button" data-n="5">5</button><button type="button" data-n="10">10</button><button type="button" data-n="12">12</button><button type="button" data-n="24">24</button></div>
     <div class="qr-fb" id="qrFb"></div>
     <div class="qr-head"><span class="n">Serial no</span><span>Master Sku</span><span class="n">Qty</span><span class="n">Remove &#9998;</span><span class="n">Shelf</span></div>
     <div id="qrList"></div>
@@ -10484,7 +10484,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-weight:700;display:none}
 #qr .qr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 #qr .qr-tiles div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}#qr .qr-tiles b{display:block;font-size:20px}#qr .qr-tiles span{font-size:12px;color:var(--ink-2);font-weight:700}
-#qr .qr-head,#qr .qr-r{display:grid;grid-template-columns:70px minmax(200px,4fr) 80px 120px 100px;gap:8px;align-items:center;padding:8px 10px}
+#qr .qr-head,#qr .qr-r{display:grid;grid-template-columns:70px minmax(200px,4fr) 80px 170px 100px;gap:8px;align-items:center;padding:8px 10px}
 #qr .qr-head{margin-top:12px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);border-bottom:1.5px solid var(--line)}
 #qr .qr-r{border-bottom:1px solid var(--line)}#qr .n{text-align:center}
 #qr .qr-r .i{color:var(--ink-2);font-size:13px;text-align:center}#qr .qr-r .sk{font-weight:700;word-break:break-word}#qr .qr-r .sk small{display:block;font-weight:600;color:var(--ink-2)}
@@ -10500,6 +10500,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-more{padding:12px;text-align:center}
 #qr .qr-pps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 #qr .qr-pps button{min-width:44px;min-height:38px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:inherit;font-weight:800;cursor:pointer}
+#qr .qr-r button.pp{min-width:52px;min-height:38px;padding:0 8px;border:1.5px solid #2563eb;border-radius:8px;background:rgba(37,99,235,.10);color:#2563eb;font-weight:900;font-size:15px;cursor:pointer}
 #qr .qr-pps button.on{background:#2563eb;border-color:#2563eb;color:#fff}
 #qr .qr-fb{display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-weight:800}#qr .qr-fb.ok{display:block;background:#dcfce7;color:#166534}#qr .qr-fb.bad{display:block;background:#fee2e2;color:#991b1b}
 /* a very long list inside an animated card becomes one huge layer and phones stop scrolling: no animation / transform here, and rows off screen are not painted */
@@ -10512,7 +10513,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  #qr .qr-r{grid-template-columns:34px 1fr auto;grid-template-areas:"i sk sh" "i f o";gap:6px 10px;padding:10px 4px}
  #qr .qr-r .sk{grid-area:sk}#qr .qr-r .o{grid-area:o}#qr .qr-r .o::before{content:"Qty ";font-size:11px;font-weight:700;color:var(--ink-2)}
  #qr .qr-r .f{grid-area:f;justify-content:flex-start}#qr .qr-r .f::before{content:"Remove";font-size:11px;font-weight:700;color:var(--ink-2)}
- #qr .qr-r input.fq{width:88px;min-height:44px}#qr .qr-r button.ok{min-width:44px;min-height:44px}
+ #qr .qr-r input.fq{width:88px;min-height:44px}#qr .qr-r button.pp{min-width:60px;min-height:44px}#qr .qr-r button.ok{min-width:44px;min-height:44px}
  #qr .qr-r .sh{grid-area:sh;align-self:start;padding:3px 8px;border-radius:8px;background:#1d4ed8;color:#fff}#qr .qr-r .sh.no{background:transparent;color:#dc2626;padding:0}
  #qr .qr-r .rm{grid-area:rm;min-height:42px}#qr .qr-r .by{grid-area:by}#qr .qr-r .by:empty{display:none}
 }
@@ -10534,6 +10535,7 @@ function uname(){try{var id=window.nxWhoId&&window.nxWhoId(),n=id&&window.nxName
 function isAdm(){try{return !(window.nxWhoId&&window.nxWhoId())||!!(window.nxIsAdmin&&window.nxIsAdmin());}catch(x){return false;}}
 var db=null,LISTS={},EDITS={},CUR='',M={},MINE={},shown=[],PHONE=Math.min(screen.width||9999,window.innerWidth||9999)<=760,MAXROWS=PHONE?60:400,more=0,saveT=0,KEEP=30*864e5;
 /* SHELF of a SKU: 1) shelf column of the uploaded list, 2) the SKU-Shelf list uploaded here, 3) the built-in list the owner sent. The Quick Inventory Manager inventory is NOT used (owner: only his own shelf list). */
+var PPS=0;try{PPS=parseInt(localStorage.getItem('aestmo_qr_pps'),10)||0;}catch(x){}
 var DEF={},MAP={},INVM={},SH=[];try{DEF=JSON.parse($('qrshelf').textContent)||{};}catch(x){}
 function sk(s){return String(s==null?'':s).replace(/\s+/g,' ').trim().toLowerCase();}
 function shelfOf(r){if(r[2])return String(r[2]);var k=sk(r[0]);return MAP[k]||DEF[k]||'';}
@@ -10584,7 +10586,7 @@ function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0;L.ro
  $('qrTiles').innerHTML='<div><b>'+n(L.n)+'</b><span>SKUs</span></div><div><b>'+n(L.pcs)+'</b><span>Qty (order pcs)</span></div><div><b>'+n(fl)+' / '+n(L.n)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Qty ('+n(ss)+' SKUs)</span></div>';}
 function rowHtml(i){var L=LISTS[CUR],r=L.rows[i],m=M[i],q=r[1],f=m&&m.f!=null?m.f:'';
  return '<div class="qr-r'+cls(q,m)+'" data-i="'+i+'"><span class="i">'+(SN[i]||'')+'</span><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
-  '<span class="f"><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"></span>'+
+  '<span class="f"><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button></span>'+
   '<span class="sh'+(SH[i]?'':' no')+'">'+e(SH[i]||'no shelf')+'</span></div>';}
 function draw(){var L=LISTS[CUR];if(!L)return;tiles();var q=$('qrQ').value.trim().toLowerCase(),v=$('qrView').value;shown=[];
  L.rows.forEach(function(r,i){if(q&&r[0].toLowerCase().indexOf(q)<0&&String(SH[i]||'').toLowerCase()!==q)return;var s=state(i);if(v==='nosh'&&SH[i])return;
@@ -10601,7 +10603,7 @@ function cur(i){var m=M[i];return {f:m&&m.f!=null?m.f:null,r:m?m.r:''};}
 $('qrList').addEventListener('change',function(ev){var row=ev.target.closest('.qr-r');if(!row)return;var i=+row.dataset.i,c=cur(i);
  if(ev.target.classList.contains('fq')){var v=String(ev.target.value).trim(),n=v===''?null:Math.max(0,parseInt(v,10)||0);put(i,n,c.r);}
  else if(ev.target.classList.contains('rm'))put(i,c.f,ev.target.value.trim());});
-$('qrList').addEventListener('click',function(ev){if(ev.target.id==='qrMore'){more+=MAXROWS;draw();return;}if(ev.target.id==='qrAll'){more=1e6;draw();return;}var b=ev.target.closest('button.ok');if(!b)return;var row=b.closest('.qr-r'),i=+row.dataset.i;put(i,LISTS[CUR].rows[i][1],cur(i).r);});
+$('qrList').addEventListener('click',function(ev){if(ev.target.id==='qrMore'){more+=MAXROWS;draw();return;}if(ev.target.id==='qrAll'){more=1e6;draw();return;}var pb=ev.target.closest('button.pp');if(pb){var pi=+pb.closest('.qr-r').dataset.i,pc=cur(pi);put(pi,(pc.f||0)+(PPS||1),pc.r);return;}var b=ev.target.closest('button.ok');if(!b)return;var row=b.closest('.qr-r'),i=+row.dataset.i;put(i,LISTS[CUR].rows[i][1],cur(i).r);});
 /* phone keyboard: "next" / Enter on a Remove box goes straight to the NEXT row's Remove box (the remark box and the tick are reached by tapping) */
 function nextFq(row){var n=row.nextElementSibling;while(n&&!(n.classList&&n.classList.contains('qr-r')))n=n.nextElementSibling;return n?n.querySelector('.fq'):null;}
 $('qrList').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;var t=ev.target;if(t.classList.contains('fq')){ev.preventDefault();var n=nextFq(t.closest('.qr-r'));if(n)n.focus();else t.blur();}else if(t.classList.contains('rm')){ev.preventDefault();var n2=nextFq(t.closest('.qr-r'));t.blur();if(n2&&PHONE)n2.focus();}});
@@ -10613,9 +10615,8 @@ $('qrList').addEventListener('focusin',function(ev){var t=ev.target;if(!t.classL
 $('qrList').addEventListener('focusout',function(){clearTimeout(typT);typT=setTimeout(function(){var a=document.activeElement;if(!(a&&a.closest&&a.closest('#qrList')))document.documentElement.classList.remove('qrtyping');},250);});
 var qT=0;$('qrQ').addEventListener('input',function(){clearTimeout(qT);qT=setTimeout(draw,150);});
 /* PIECES PER SCAN (optional): with a number chosen, every scan of a SKU adds that many pieces to its Remove qty. With none chosen, a scan jumps to the SKU's Remove box to type. */
-var PPS=0;try{PPS=parseInt(localStorage.getItem('aestmo_qr_pps'),10)||0;}catch(x){}
-function ppsDraw(){[].forEach.call($('qrPps').querySelectorAll('button'),function(b){b.classList.toggle('on',+b.dataset.n===PPS);});}
-$('qrPps').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var n=+b.dataset.n;PPS=PPS===n?0:n;try{localStorage.setItem('aestmo_qr_pps',String(PPS));}catch(x){}ppsDraw();$('qrQ').focus();});ppsDraw();
+function ppsDraw(){[].forEach.call($('qrPps').querySelectorAll('button'),function(b){b.classList.toggle('on',+b.dataset.n===PPS);});[].forEach.call($('qrList').querySelectorAll('button.pp'),function(b){b.textContent='+'+(PPS||1);});}
+$('qrPps').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var n=+b.dataset.n;PPS=PPS===n?0:n;try{localStorage.setItem('aestmo_qr_pps',String(PPS));}catch(x){}ppsDraw();if(!PHONE)$('qrQ').focus();});ppsDraw();
 function fb(t,ok){var f=$('qrFb');f.className='qr-fb '+(ok?'ok':'bad');f.textContent=t;}
 $('qrQ').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;ev.preventDefault();clearTimeout(qT);var L=LISTS[CUR],q=sk($('qrQ').value);if(!L||!q){draw();return;}
  var ex=[];L.rows.forEach(function(r,i){if(sk(r[0])===q)ex.push(i);});
