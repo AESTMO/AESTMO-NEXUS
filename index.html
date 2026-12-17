@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=96;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=97;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10510,6 +10510,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  #qr .qr-r .rm{grid-area:rm;min-height:42px}#qr .qr-r .by{grid-area:by}#qr .qr-r .by:empty{display:none}
 }
 /* picker accounts (no menu): the button in their top bar swaps the picking list for Qty Remark */
+html.qrtyping #mTab,html.qrtyping #toTop,html.qrtyping .totop{display:none !important}
 #qimPkQr{display:none}html.nxpicker #qimPkQr{display:inline-block}
 html.nxpicker.nxqr #qimFrame{display:none !important}html.nxpicker.nxqr .wrap > section#qr{display:block !important}
 </style>
@@ -10576,8 +10577,8 @@ function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0;L.ro
  $('qrTiles').innerHTML='<div><b>'+n(L.n)+'</b><span>SKUs</span></div><div><b>'+n(L.pcs)+'</b><span>Qty (order pcs)</span></div><div><b>'+n(fl)+' / '+n(L.n)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Qty ('+n(ss)+' SKUs)</span></div><div><b>'+n(rm)+'</b><span>Remarks</span></div>';}
 function rowHtml(i){var L=LISTS[CUR],r=L.rows[i],m=M[i],q=r[1],f=m&&m.f!=null?m.f:'';
  return '<div class="qr-r'+cls(q,m)+'" data-i="'+i+'"><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
-  '<span class="f"><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" aria-label="remove qty"><button class="ok" type="button" title="Same as Qty ('+q+')" aria-label="same as qty">✓</button></span>'+
-  '<span class="sh'+(SH[i]?'':' no')+'">'+e(SH[i]||'no shelf')+'</span><input class="rm" type="text" maxlength="120" value="'+e(m?m.r:'')+'" placeholder="remark" aria-label="remark"><span class="by">'+e(m?m.by:'')+'</span></div>';}
+  '<span class="f"><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="ok" type="button" tabindex="-1" title="Same as Qty ('+q+')" aria-label="same as qty">✓</button></span>'+
+  '<span class="sh'+(SH[i]?'':' no')+'">'+e(SH[i]||'no shelf')+'</span><input class="rm" type="text" maxlength="120" tabindex="-1" enterkeyhint="done" value="'+e(m?m.r:'')+'" placeholder="remark" aria-label="remark"><span class="by">'+e(m?m.by:'')+'</span></div>';}
 function draw(){var L=LISTS[CUR];if(!L)return;tiles();var q=$('qrQ').value.trim().toLowerCase(),v=$('qrView').value;shown=[];
  L.rows.forEach(function(r,i){if(q&&r[0].toLowerCase().indexOf(q)<0&&String(SH[i]||'').toLowerCase()!==q)return;var s=state(i);if(v==='nosh'&&SH[i])return;
   if(v==='todo'&&s.filled)return;if(v==='short'&&!s.short)return;if(v==='rem'&&!(s.m&&s.m.r))return;if(v==='done'&&!s.filled)return;shown.push(i);});
@@ -10595,8 +10596,15 @@ $('qrList').addEventListener('change',function(ev){var row=ev.target.closest('.q
  if(ev.target.classList.contains('fq')){var v=String(ev.target.value).trim(),n=v===''?null:Math.max(0,parseInt(v,10)||0);put(i,n,c.r);}
  else if(ev.target.classList.contains('rm'))put(i,c.f,ev.target.value.trim());});
 $('qrList').addEventListener('click',function(ev){if(ev.target.id==='qrMore'){more+=MAXROWS;draw();return;}if(ev.target.id==='qrAll'){more=1e6;draw();return;}var b=ev.target.closest('button.ok');if(!b)return;var row=b.closest('.qr-r'),i=+row.dataset.i;put(i,LISTS[CUR].rows[i][1],cur(i).r);});
-$('qrList').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;var t=ev.target;if(t.classList.contains('fq')){ev.preventDefault();t.blur();var r=t.closest('.qr-r').querySelector('.rm');}else if(t.classList.contains('rm')){ev.preventDefault();t.blur();$('qrQ').focus();$('qrQ').select();}});
-$('qrList').addEventListener('focusin',function(ev){if(ev.target.classList.contains('fq'))try{ev.target.select();}catch(x){}});
+/* phone keyboard: "next" / Enter on a Remove box goes straight to the NEXT row's Remove box (the remark box and the tick are reached by tapping) */
+function nextFq(row){var n=row.nextElementSibling;while(n&&!(n.classList&&n.classList.contains('qr-r')))n=n.nextElementSibling;return n?n.querySelector('.fq'):null;}
+$('qrList').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;var t=ev.target;if(t.classList.contains('fq')){ev.preventDefault();var n=nextFq(t.closest('.qr-r'));if(n)n.focus();else t.blur();}else if(t.classList.contains('rm')){ev.preventDefault();var n2=nextFq(t.closest('.qr-r'));t.blur();if(n2&&PHONE)n2.focus();}});
+/* while typing on a phone: the bottom menu is hidden (it covered the box) and the row being typed is brought to the top part of the screen, above the keyboard */
+var typT=0;function place(el){if(!PHONE)return;var row=el.closest('.qr-r');if(!row||document.activeElement!==el)return;var vv=window.visualViewport,vh=vv?vv.height:window.innerHeight,r=row.getBoundingClientRect(),want=Math.max(8,vh*0.18);
+ if(r.top<want-4||r.top>vh*0.35||r.bottom>vh-8){try{window.scrollTo({top:Math.max(0,window.scrollY+r.top-want),behavior:'instant'});}catch(x){window.scrollTo(0,Math.max(0,window.scrollY+r.top-want));}}}
+$('qrList').addEventListener('focusin',function(ev){var t=ev.target;if(!t.classList.contains('fq')&&!t.classList.contains('rm'))return;clearTimeout(typT);document.documentElement.classList.add('qrtyping');if(t.classList.contains('fq'))try{t.select();}catch(x){}
+ place(t);setTimeout(function(){place(t);},350);setTimeout(function(){place(t);},800);});
+$('qrList').addEventListener('focusout',function(){clearTimeout(typT);typT=setTimeout(function(){var a=document.activeElement;if(!(a&&a.closest&&a.closest('#qrList')))document.documentElement.classList.remove('qrtyping');},250);});
 var qT=0;$('qrQ').addEventListener('input',function(){clearTimeout(qT);qT=setTimeout(draw,150);});
 $('qrQ').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;ev.preventDefault();clearTimeout(qT);draw();var L=LISTS[CUR],q=$('qrQ').value.trim().toLowerCase();if(!L||!q)return;
  var ex=shown.filter(function(i){return L.rows[i][0].toLowerCase()===q;}),pick=ex.length===1?ex[0]:(shown.length===1?shown[0]:-1);if(pick<0)return;
