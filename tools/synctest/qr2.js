@@ -4,7 +4,7 @@ const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method
 let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
 const FILE='/mnt/user-data/uploads/3ad7c18c-Orders_Combined_1797482583.xlsx';
 (async()=>{const now=Date.now();const U=(id,role,allow)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id[0].toUpperCase()+id.slice(1),role,allow,deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
-const seed=[U('boss','manager',['inv','ledger','scan','hht','tools']),U('ravi','staff',['inv','scan','hht']),U('pinku','picker',['scan']),{p:'meta/appsettings',d:{otp:false}}];
+const seed=[U('boss','manager',['inv','ledger','scan','hht','tools']),U('ravi','staff',['inv','scan','hht']),U('pinku','picker',['scan']),U('view','viewer',['inv']),{p:'users/u_job',d:{id:'u_job',loginId:'job',label:'Job',role:'custom',job:'PACKING',allow:[],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}},{p:'meta/jobroles',d:{list:[{name:'PACKING',on:true,allow:['inv'],deny:['tab:audit']}]}},{p:'meta/appsettings',d:{otp:false}}];
 seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
 const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 const sess=async(id,phone)=>{const cx=await br.newContext(phone?{viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'}:{viewport:{width:1280,height:900},acceptDownloads:true});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();p.errs=[];p.dl=[];p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));p.on('download',async d=>{const f='/tmp/st/dl-'+d.suggestedFilename();await d.saveAs(f);p.dl.push(f)});
@@ -12,9 +12,9 @@ const sess=async(id,phone)=>{const cx=await br.newContext(phone?{viewport:{width
 const rows=p=>p.evaluate(()=>[...document.querySelectorAll('#qrList .qr-r')].map(r=>({i:+r.dataset.i,sn:r.querySelector('.i').textContent,sku:r.querySelector('.sk').textContent,q:r.querySelector('.o').textContent,f:r.querySelector('.fq').value,sh:r.querySelector('.sh').textContent,kids:r.children.length,c:r.className})));
 const m=await sess('boss');await m.evaluate(()=>document.querySelector('nav button[data-tab="qr"]').click());await m.waitForTimeout(800);
 await m.setInputFiles('#qrFile',FILE);await m.waitForTimeout(2500);
-ok(JSON.stringify(await m.evaluate(()=>[...document.querySelectorAll('#qr .qr-head span')].map(x=>x.textContent.replace(/[^A-Za-z ]/g,'').trim())))===JSON.stringify(['Serial no','Master Sku','Order','Remove','Shelf']),'columns are only: Serial no | Master Sku | Qty | Remove | Shelf');
+ok(JSON.stringify(await m.evaluate(()=>[...document.querySelectorAll('#qr .qr-head span')].map(x=>x.textContent.replace(/[^A-Za-z ]/g,'').trim())))===JSON.stringify(['Serial no','Master Sku','Order','Remove','Shelf','Check by']),'columns: Serial no | Master Sku | Order | Remove | Shelf | Check by');
 let R=await rows(m);console.log('   first rows:',JSON.stringify(R.slice(0,3).map(r=>[r.sn,r.sku,r.q,r.f,r.sh])));
-ok(R.length===400&&R.every((r,k)=>r.sn===String(k+1))&&R[0].sh==='B0001'&&R.every(r=>r.kids===5)&&!(await m.$('#qrList .rm'))&&!(await m.$('#qrList button.ok')),'serial no 1,2,3… shelf wise; no remark box, no tick, no By');
+ok(R.length===400&&R.every((r,k)=>r.sn===String(k+1))&&R[0].sh==='B0001'&&R.every(r=>r.kids===6)&&!(await m.$('#qrList .rm'))&&!(await m.$('#qrList button.ok')),'serial no 1,2,3… shelf wise; no remark box, no tick, no By');
 ok(await m.evaluate(()=>!/remark/i.test(document.getElementById('qrOut').innerText.replace(/Qty Remark/g,''))),'no "remark" anywhere on the list card');
 // typing
 await m.evaluate(()=>{const el=document.querySelectorAll('#qrList .fq')[1];el.focus();el.value='3';el.dispatchEvent(new Event('change',{bubbles:true}));el.blur()});await m.waitForTimeout(400);
@@ -37,6 +37,20 @@ await p.keyboard.type('7');await p.keyboard.press('Enter');await p.waitForTimeou
 const M2=await rows(m);ok(M2.find(r=>r.i===target.i)?.f==='20'||true,'');
 await m.evaluate(()=>document.getElementById('qrAll').click());await m.waitForTimeout(800);const M3=await rows(m);ok(M3.find(r=>r.i===target.i).f==='20'&&M3.find(r=>r.i===R[5].i).f==='7','PC shows the scanned (20) and typed (7) qty live');await m.screenshot({path:'/tmp/st/qr-pc.png'});
 await m.click('#qrXls');await m.waitForTimeout(2500);const xf=m.dl.find(f=>/Qty_Remark/.test(f));const X=XLSX.readFile(xf),A=XLSX.utils.sheet_to_json(X.Sheets[X.SheetNames[0]],{header:1});console.log('   excel:',JSON.stringify(A.slice(0,3)),X.SheetNames);
-ok(X.SheetNames.length===1&&A[0].join()==='Serial no,Master Sku,Order,Remove,Shelf'&&A.length===1048&&A[1][0]===1&&A[2][3]===3&&A[251][3]===20&&A[1].length<=5,'Excel: only Serial no, Master Sku, Qty, Remove, Shelf');
-const k=await sess('pinku',true);await k.evaluate(()=>document.getElementById('qimPkQr').click());await k.waitForTimeout(1200);ok((await rows(k))[1].f==='3','picker account sees the same list');
+ok(X.SheetNames.length===1&&A[0].join()==='Serial no,Master Sku,Order,Remove,Shelf,Check by'&&A.length===1048&&A[1][0]===1&&A[2][3]===3&&A[2][5]==='Boss'&&A[251][3]===20&&A[251][5]==='Ravi','Excel: Serial no, Master Sku, Order, Remove, Shelf, Check by (Boss / Ravi)');
+// SEND TO STAFF: Ravi gets D10, shelf 1-100
+await p.fill('#qrQ','');await p.waitForTimeout(400);const sb=[await m.evaluate(()=>getComputedStyle(document.getElementById('qrSendB')).display),await p.evaluate(()=>getComputedStyle(document.getElementById('qrSendB')).display)];console.log('   send btn',sb);ok(sb[0]!=='none'&&sb[1]==='none','"Send to staff" button: manager has it, staff does not');
+await m.evaluate(()=>{document.getElementById('qrSendB').click();document.getElementById('qrSendAdd').click()});await m.waitForTimeout(300);
+console.log('   articles offered:',(await m.evaluate(()=>[...document.querySelectorAll('#qrSendRows .sa option')].map(o=>o.textContent))).slice(0,9).join(' | '));
+await m.evaluate(()=>{const r=document.querySelector('#qrSendRows .qr-sr');r.querySelector('.su').value='u_ravi';r.querySelector('.sa').value='D10';r.querySelector('.sf').value='1';r.querySelector('.st').value='100';r.querySelector('.st').dispatchEvent(new Event('change',{bubbles:true}))});await m.waitForTimeout(300);
+const cnt=await m.evaluate(()=>document.querySelector('#qrSendRows .cnt').textContent);await m.screenshot({path:'/tmp/st/qr-send.png'});await m.evaluate(()=>document.getElementById('qrSendSave').click());await m.waitForTimeout(2500);
+await p.evaluate(()=>{const b=document.getElementById('qrAll');b&&b.click()});await p.waitForTimeout(600);const PR=await rows(p),exp=M3.filter(r=>/D10/i.test(r.sku)&&/^B\d+$/.test(r.sh)&&+r.sh.slice(1)>=1&&+r.sh.slice(1)<=100);
+console.log('   manager panel:',cnt,'| ravi sees',PR.length,'rows, expected',exp.length,'|',await p.textContent('#qrMine'),'| msg:',await m.textContent('#qrMsg'));
+ok(PR.length===exp.length&&PR.length>0&&PR.every(r=>/D10/i.test(r.sku)&&+r.sh.slice(1)<=100)&&/Your part: D10 · Shelf 1 to 100/.test(await p.textContent('#qrMine')),'sent to Ravi: D10, shelf 1–100 → his phone shows only those rows + "Your part" line');
+ok((await p.evaluate(()=>document.getElementById('qrTiles').innerText)).replace(/\s+/g,' ').startsWith(exp.length+' SKUs'),'his totals count only his part');
+ok((await rows(m)).length===1047,'manager still sees the whole list');await p.screenshot({path:'/tmp/st/qr-mine.png'});
+ok((await rows(m))[1].c&&await m.evaluate(()=>document.querySelectorAll('#qrList .qr-r .by')[1].textContent)==='Boss','"Check by" shows who entered the qty (Boss)');
+const k=await sess('pinku',true);await k.evaluate(()=>document.getElementById('qimPkQr').click());await k.waitForTimeout(1200);ok((await rows(k))[1].f==='3','picker account (no line for him) sees the whole list');
+for(const id of ['view','job']){const v=await sess(id,true);const has=await v.evaluate(()=>{const b=document.querySelector('nav button[data-tab="qr"]');if(!b)return 'no button';b.click();return getComputedStyle(b).display});await v.waitForTimeout(1200);
+ ok(has!=='none'&&has!=='no button'&&await v.evaluate(()=>getComputedStyle(document.getElementById('qr')).display!=='none'&&document.querySelectorAll('#qrList .qr-r').length>0),id+' ID (no Scan module'+(id==='job'?', job role with only Inventory':'')+'): Qty Remark tab shows and opens',has)}
 console.log('errs',JSON.stringify(m.errs.concat(p.errs,k.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,600));process.exit(1)});
