@@ -49,7 +49,14 @@ console.log('   manager panel:',cnt,'| ravi sees',PR.length,'rows, expected',exp
 ok(PR.length===exp.length&&PR.length>0&&PR.every(r=>/D10/i.test(r.sku)&&+r.sh.slice(1)<=100)&&/Your part: D10 · Shelf 1 to 100/.test(await p.textContent('#qrMine')),'sent to Ravi: D10, shelf 1–100 → his phone shows only those rows + "Your part" line');
 ok((await p.evaluate(()=>document.getElementById('qrTiles').innerText)).replace(/\s+/g,' ').startsWith(exp.length+' SKUs'),'his totals count only his part');
 ok((await rows(m)).length===1047,'manager still sees the whole list');await p.screenshot({path:'/tmp/st/qr-mine.png'});
-ok((await rows(m))[1].c&&await m.evaluate(()=>document.querySelectorAll('#qrList .qr-r .by')[1].textContent)==='Boss','"Check by" shows who entered the qty (Boss)');
+ok(await m.evaluate(()=>document.querySelectorAll('#qrList .qr-r .by')[1].textContent)==='Boss','"Check by" shows who entered the qty (Boss)');
+// a MANAGER who is given a part also sees only his part (with a button for the whole list)
+await m.evaluate(()=>{document.getElementById('qrSendB').click();document.getElementById('qrSendAdd').click()});await m.waitForTimeout(300);
+await m.evaluate(()=>{const r=document.querySelectorAll('#qrSendRows .qr-sr')[1];r.querySelector('.su').value='u_boss';r.querySelector('.sa').value='Bracket';r.querySelector('.sf').value='1458';r.querySelector('.st').value='3461';r.querySelector('.st').dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('qrSendSave').click()});await m.waitForTimeout(2000);
+await m.evaluate(()=>{const b=document.getElementById('qrAll');b&&b.click()});await m.waitForTimeout(600);let BR=await rows(m);console.log('   boss own part:',BR.length,'rows |',(await m.textContent('#qrMine')).slice(0,90));
+ok(BR.length===265&&BR.every(r=>/bracket/i.test(r.sku)),'manager given "Bracket, shelf 1458–3461" → sees only those 265 SKUs');
+await m.evaluate(()=>document.getElementById('qrAllV').click());await m.waitForTimeout(500);await m.evaluate(()=>{const b=document.getElementById('qrAll');b&&b.click()});await m.waitForTimeout(600);ok((await rows(m)).length===1047,'his "Show whole list" button → all 1,047');
+ok((await rows(p)).length===62&&!(await p.$('#qrAllV')),'Ravi still sees only his 62 and has no such button');
 const k=await sess('pinku',true);await k.evaluate(()=>document.getElementById('qimPkQr').click());await k.waitForTimeout(1200);ok((await rows(k))[1].f==='3','picker account (no line for him) sees the whole list');
 for(const id of ['view','job']){const v=await sess(id,true);const has=await v.evaluate(()=>{const b=document.querySelector('nav button[data-tab="qr"]');if(!b)return 'no button';b.click();return getComputedStyle(b).display});await v.waitForTimeout(1200);
  ok(has!=='none'&&has!=='no button'&&await v.evaluate(()=>getComputedStyle(document.getElementById('qr')).display!=='none'&&document.querySelectorAll('#qrList .qr-r').length>0),id+' ID (no Scan module'+(id==='job'?', job role with only Inventory':'')+'): Qty Remark tab shows and opens',has)}
