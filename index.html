@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=100;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=101;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1073,12 +1073,12 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     <div class="qr-tiles" id="qrTiles"></div>
     <div class="qr-row">
       <div style="flex:1;min-width:180px"><label>Find / scan SKU</label><input type="text" id="qrQ" placeholder="type or scan a SKU / shelf" autocomplete="off" style="width:100%"></div>
-      <div><label>Show</label><select id="qrView"><option value="all">All SKUs</option><option value="todo">Not filled yet</option><option value="short">Remove less than Qty</option><option value="nosh">No shelf found</option><option value="done">Filled</option></select></div>
+      <div><label>Show</label><select id="qrView"><option value="all">All SKUs</option><option value="todo">Not filled yet</option><option value="short">Remove less than Order</option><option value="nosh">No shelf found</option><option value="done">Filled</option></select></div>
       <span class="note" id="qrSave" style="margin:0;align-self:flex-end;font-weight:700"></span>
     </div>
     <div class="qr-pps" id="qrPps"><b>Pieces per scan / per tap</b> <span class="note" style="margin:0">(optional)</span> <button type="button" data-n="1">1</button><button type="button" data-n="5">5</button><button type="button" data-n="10">10</button><button type="button" data-n="12">12</button><button type="button" data-n="24">24</button></div>
     <div class="qr-fb" id="qrFb"></div>
-    <div class="qr-head"><span class="n">Serial no</span><span>Master Sku</span><span class="n">Qty</span><span class="n">Remove &#9998;</span><span class="n">Shelf</span></div>
+    <div class="qr-head"><span class="n">Serial no</span><span>Master Sku</span><span class="n">Order</span><span class="n">Remove &#9998;</span><span class="n">Shelf</span></div>
     <div id="qrList"></div>
   </div>
 </section>
@@ -10510,8 +10510,8 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  #qr .qr-head{display:none}
  #qr .qr-r{contain-intrinsic-size:auto 110px}#qr .qr-r .i{grid-area:i;align-self:start;font-weight:800;font-size:13px}
  #qr .qr-tiles{grid-template-columns:repeat(3,1fr);gap:6px}#qr .qr-tiles div{padding:6px 8px}#qr .qr-tiles b{font-size:15px}#qr .qr-tiles span{font-size:10px}
- #qr .qr-r{grid-template-columns:34px 1fr auto;grid-template-areas:"i sk sh" "i f o";gap:6px 10px;padding:10px 4px}
- #qr .qr-r .sk{grid-area:sk}#qr .qr-r .o{grid-area:o}#qr .qr-r .o::before{content:"Qty ";font-size:11px;font-weight:700;color:var(--ink-2)}
+ #qr .qr-r{grid-template-columns:34px 1fr auto auto;grid-template-areas:"i sk o sh" "i f f f";gap:6px 10px;padding:10px 4px}
+ #qr .qr-r .sk{grid-area:sk}#qr .qr-r .o{grid-area:o}#qr .qr-r .o{align-self:start;white-space:nowrap;padding:2px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:17px}#qr .qr-r .o::before{content:"Order ";font-size:11px;font-weight:700;color:var(--ink-2)}
  #qr .qr-r .f{grid-area:f;justify-content:flex-start}#qr .qr-r .f::before{content:"Remove";font-size:11px;font-weight:700;color:var(--ink-2)}
  #qr .qr-r input.fq{width:88px;min-height:44px}#qr .qr-r button.pp{min-width:60px;min-height:44px}#qr .qr-r button.ok{min-width:44px;min-height:44px}
  #qr .qr-r .sh{grid-area:sh;align-self:start;padding:3px 8px;border-radius:8px;background:#1d4ed8;color:#fff}#qr .qr-r .sh.no{background:transparent;color:#dc2626;padding:0}
@@ -10583,7 +10583,7 @@ function cls(q,m){return !m||m.f==null?'':(m.f>=q?' full':' short');}
 function state(i){var L=LISTS[CUR],m=M[i],q=L.rows[i][1];return {m:m,q:q,filled:!!m&&m.f!=null,short:!!m&&m.f!=null&&m.f<q};}
 function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0;L.rows.forEach(function(r,i){var m=M[i];if(!m)return;if(m.r)rm++;if(m.f!=null){fl++;fp+=m.f;if(m.f<r[1]){ss++;sp+=r[1]-m.f;}}});
  var n=function(x){return Number(x).toLocaleString('en-IN');};
- $('qrTiles').innerHTML='<div><b>'+n(L.n)+'</b><span>SKUs</span></div><div><b>'+n(L.pcs)+'</b><span>Qty (order pcs)</span></div><div><b>'+n(fl)+' / '+n(L.n)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Qty ('+n(ss)+' SKUs)</span></div>';}
+ $('qrTiles').innerHTML='<div><b>'+n(L.n)+'</b><span>SKUs</span></div><div><b>'+n(L.pcs)+'</b><span>Order pcs</span></div><div><b>'+n(fl)+' / '+n(L.n)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Order ('+n(ss)+' SKUs)</span></div>';}
 function rowHtml(i){var L=LISTS[CUR],r=L.rows[i],m=M[i],q=r[1],f=m&&m.f!=null?m.f:'';
  return '<div class="qr-r'+cls(q,m)+'" data-i="'+i+'"><span class="i">'+(SN[i]||'')+'</span><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
   '<span class="f"><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button></span>'+
@@ -10623,7 +10623,7 @@ $('qrQ').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;ev.p
  if(PPS){   /* scan = add pieces */
   if(ex.length!==1){fb(ex.length?'This SKU is in the list more than once — type the qty in its row.':'✗ Not in this list: '+$('qrQ').value.trim(),false);$('qrQ').select();return;}
   var i=ex[0],c=cur(i),nv=(c.f||0)+PPS;$('qrQ').value='';if($('qrView').value!=='all')$('qrView').value='all';draw();put(i,nv,c.r);
-  fb('✓ '+L.rows[i][0]+' · '+(SH[i]||'no shelf')+' · Remove '+nv+' of Qty '+L.rows[i][1]+(nv>L.rows[i][1]?' — more than Qty':''),nv<=L.rows[i][1]);
+  fb('✓ '+L.rows[i][0]+' · '+(SH[i]||'no shelf')+' · Remove '+nv+' of Order '+L.rows[i][1]+(nv>L.rows[i][1]?' — more than Order':''),nv<=L.rows[i][1]);
   var row=$('qrList').querySelector('.qr-r[data-i="'+i+'"]');[].forEach.call($('qrList').querySelectorAll('.hit'),function(x){x.classList.remove('hit');});if(row)row.classList.add('hit');   /* the page stays at the scan box: the green line says what was counted */
   $('qrQ').focus({preventScroll:true});return;}
  draw();var pick=ex.length===1?ex[0]:(shown.length===1?shown[0]:-1);if(pick<0)return;
@@ -10638,7 +10638,7 @@ $('qrDel').addEventListener('click',function(){var b=this,L=LISTS[CUR];if(!L)ret
  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Press again to delete';setTimeout(function(){b.dataset.c='';b.textContent='Delete';},4000);return;}
  b.dataset.c='';b.textContent='Delete';var id=CUR;CUR='';remove(id);drawSaved();msg('List deleted.',true);});
 $('qrXls').addEventListener('click',function(){var L=LISTS[CUR];if(!L||!window.XLSX)return;
- var H=['Serial no','Master Sku','Qty','Remove','Shelf'],all=[H],ord=L.rows.map(function(r,i){return i;}).sort(shCmp);
+ var H=['Serial no','Master Sku','Order','Remove','Shelf'],all=[H],ord=L.rows.map(function(r,i){return i;}).sort(shCmp);
  ord.forEach(function(i,n){var r=L.rows[i],m=M[i];all.push([n+1,r[0],r[1],m&&m.f!=null?m.f:'',SH[i]||'']);});
  var wb=XLSX.utils.book_new(),a=XLSX.utils.aoa_to_sheet(all);a['!cols']=[{wch:10},{wch:50},{wch:8},{wch:9},{wch:12}];XLSX.utils.book_append_sheet(wb,a,'Qty Remark');
  var fn='Qty_Remark_'+L.name.replace(/[^A-Za-z0-9 _.-]+/g,'_').slice(0,50)+'.xlsx';
