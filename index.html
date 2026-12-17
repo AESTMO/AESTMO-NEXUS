@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=103;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=104;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10491,7 +10491,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-weight:700;display:none}
 #qr .qr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 #qr .qr-tiles div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}#qr .qr-tiles b{display:block;font-size:20px}#qr .qr-tiles span{font-size:12px;color:var(--ink-2);font-weight:700}
-#qr .qr-head,#qr .qr-r{display:grid;grid-template-columns:70px minmax(200px,4fr) 80px 170px 100px 120px;gap:8px;align-items:center;padding:8px 10px}
+#qr .qr-head,#qr .qr-r{display:grid;grid-template-columns:70px minmax(200px,4fr) 80px 230px 100px 120px;gap:8px;align-items:center;padding:8px 10px}
 #qr .qr-head{margin-top:12px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);border-bottom:1.5px solid var(--line)}
 #qr .qr-r{border-bottom:1px solid var(--line)}#qr .n{text-align:center}
 #qr .qr-r .i{color:var(--ink-2);font-size:13px;text-align:center}#qr .qr-r .sk{font-weight:700;word-break:break-word}#qr .qr-r .sk small{display:block;font-weight:600;color:var(--ink-2)}
@@ -10513,6 +10513,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-pps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 #qr .qr-pps button{min-width:44px;min-height:38px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:inherit;font-weight:800;cursor:pointer}
 #qr .qr-r button.pp{min-width:52px;min-height:38px;padding:0 8px;border:1.5px solid #2563eb;border-radius:8px;background:rgba(37,99,235,.10);color:#2563eb;font-weight:900;font-size:15px;cursor:pointer}
+#qr .qr-r button.pp.mn{border-color:#dc2626;background:rgba(220,38,38,.08);color:#dc2626}
 #qr .qr-pps button.on{background:#2563eb;border-color:#2563eb;color:#fff}
 #qr .qr-fb{display:none;margin-top:10px;padding:10px 12px;border-radius:10px;font-weight:800}#qr .qr-fb.ok{display:block;background:#dcfce7;color:#166534}#qr .qr-fb.bad{display:block;background:#fee2e2;color:#991b1b}
 /* a very long list inside an animated card becomes one huge layer and phones stop scrolling: no animation / transform here, and rows off screen are not painted */
@@ -10525,7 +10526,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
  #qr .qr-r{grid-template-columns:34px 1fr auto auto;grid-template-areas:"i sk o sh" "i f f by";gap:6px 10px;padding:10px 4px}
  #qr .qr-r .sk{grid-area:sk}#qr .qr-r .o{grid-area:o}#qr .qr-r .o{align-self:start;white-space:nowrap;padding:2px 8px;border:1.5px solid var(--line);border-radius:8px;font-size:17px}#qr .qr-r .o::before{content:"Order ";font-size:11px;font-weight:700;color:var(--ink-2)}
  #qr .qr-r .f{grid-area:f;justify-content:flex-start}#qr .qr-r .f::before{content:"Remove";font-size:11px;font-weight:700;color:var(--ink-2)}
- #qr .qr-r input.fq{width:88px;min-height:44px}#qr .qr-r button.pp{min-width:60px;min-height:44px}#qr .qr-r button.ok{min-width:44px;min-height:44px}
+ #qr .qr-r input.fq{width:76px;min-height:44px}#qr .qr-r button.pp{min-width:52px;min-height:44px;padding:0 6px}#qr .qr-r .f::before{display:none}#qr .qr-r button.ok{min-width:44px;min-height:44px}
  #qr .qr-r .by{grid-area:by;align-self:center;text-align:right;max-width:110px}#qr .qr-r .by:not(:empty)::before{content:"✓ "}
  #qr .qr-r .sh{grid-area:sh;align-self:start;padding:3px 8px;border-radius:8px;background:#1d4ed8;color:#fff}#qr .qr-r .sh.no{background:transparent;color:#dc2626;padding:0}
  #qr .qr-r .rm{grid-area:rm;min-height:42px}#qr .qr-r .by{grid-area:by}#qr .qr-r .by:empty{display:none}
@@ -10619,7 +10620,7 @@ function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0,tn=0
  $('qrTiles').innerHTML='<div><b>'+n(tn)+'</b><span>SKUs</span></div><div><b>'+n(tp)+'</b><span>Order pcs</span></div><div><b>'+n(fl)+' / '+n(tn)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Order ('+n(ss)+' SKUs)</span></div>';}
 function rowHtml(i){var L=LISTS[CUR],r=L.rows[i],m=M[i],q=r[1],f=m&&m.f!=null?m.f:'';
  return '<div class="qr-r'+cls(q,m)+'" data-i="'+i+'"><span class="i">'+(SN[i]||'')+'</span><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
-  '<span class="f"><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button></span>'+
+  '<span class="f"><button class="pp mn" type="button" tabindex="-1" aria-label="remove pieces">−'+(PPS||1)+'</button><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button></span>'+
   '<span class="sh'+(SH[i]?'':' no')+'">'+e(SH[i]||'no shelf')+'</span><span class="by">'+e(m&&m.f!=null?m.by:'')+'</span></div>';}
 function draw(){var L=LISTS[CUR];if(!L)return;tiles();var q=$('qrQ').value.trim().toLowerCase(),v=$('qrView').value;shown=[];
  L.rows.forEach(function(r,i){if(!mineRow(i))return;if(q&&r[0].toLowerCase().indexOf(q)<0&&String(SH[i]||'').toLowerCase()!==q)return;var s=state(i);if(v==='nosh'&&SH[i])return;
@@ -10636,7 +10637,7 @@ function cur(i){var m=M[i];return {f:m&&m.f!=null?m.f:null,r:m?m.r:''};}
 $('qrList').addEventListener('change',function(ev){var row=ev.target.closest('.qr-r');if(!row)return;var i=+row.dataset.i,c=cur(i);
  if(ev.target.classList.contains('fq')){var v=String(ev.target.value).trim(),n=v===''?null:Math.max(0,parseInt(v,10)||0);put(i,n,c.r);}
  else if(ev.target.classList.contains('rm'))put(i,c.f,ev.target.value.trim());});
-$('qrList').addEventListener('click',function(ev){if(ev.target.id==='qrMore'){more+=MAXROWS;draw();return;}if(ev.target.id==='qrAll'){more=1e6;draw();return;}var pb=ev.target.closest('button.pp');if(pb){var pi=+pb.closest('.qr-r').dataset.i,pc=cur(pi);put(pi,(pc.f||0)+(PPS||1),pc.r);return;}var b=ev.target.closest('button.ok');if(!b)return;var row=b.closest('.qr-r'),i=+row.dataset.i;put(i,LISTS[CUR].rows[i][1],cur(i).r);});
+$('qrList').addEventListener('click',function(ev){if(ev.target.id==='qrMore'){more+=MAXROWS;draw();return;}if(ev.target.id==='qrAll'){more=1e6;draw();return;}var pb=ev.target.closest('button.pp');if(pb){var pi=+pb.closest('.qr-r').dataset.i,pc=cur(pi);if(pb.classList.contains('mn')){if(pc.f==null)return;put(pi,Math.max(0,pc.f-(PPS||1)),pc.r);}else put(pi,(pc.f||0)+(PPS||1),pc.r);return;}var b=ev.target.closest('button.ok');if(!b)return;var row=b.closest('.qr-r'),i=+row.dataset.i;put(i,LISTS[CUR].rows[i][1],cur(i).r);});
 /* phone keyboard: "next" / Enter on a Remove box goes straight to the NEXT row's Remove box (the remark box and the tick are reached by tapping) */
 function nextFq(row){var n=row.nextElementSibling;while(n&&!(n.classList&&n.classList.contains('qr-r')))n=n.nextElementSibling;return n?n.querySelector('.fq'):null;}
 $('qrList').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;var t=ev.target;if(t.classList.contains('fq')){ev.preventDefault();var n=nextFq(t.closest('.qr-r'));if(n)n.focus();else t.blur();}else if(t.classList.contains('rm')){ev.preventDefault();var n2=nextFq(t.closest('.qr-r'));t.blur();if(n2&&PHONE)n2.focus();}});
@@ -10648,7 +10649,7 @@ $('qrList').addEventListener('focusin',function(ev){var t=ev.target;if(!t.classL
 $('qrList').addEventListener('focusout',function(){clearTimeout(typT);typT=setTimeout(function(){var a=document.activeElement;if(!(a&&a.closest&&a.closest('#qrList')))document.documentElement.classList.remove('qrtyping');},250);});
 var qT=0;$('qrQ').addEventListener('input',function(){clearTimeout(qT);qT=setTimeout(draw,150);});
 /* PIECES PER SCAN (optional): with a number chosen, every scan of a SKU adds that many pieces to its Remove qty. With none chosen, a scan jumps to the SKU's Remove box to type. */
-function ppsDraw(){[].forEach.call($('qrPps').querySelectorAll('button'),function(b){b.classList.toggle('on',+b.dataset.n===PPS);});[].forEach.call($('qrList').querySelectorAll('button.pp'),function(b){b.textContent='+'+(PPS||1);});}
+function ppsDraw(){[].forEach.call($('qrPps').querySelectorAll('button'),function(b){b.classList.toggle('on',+b.dataset.n===PPS);});[].forEach.call($('qrList').querySelectorAll('button.pp'),function(b){b.textContent=(b.classList.contains('mn')?'−':'+')+(PPS||1);});}
 $('qrPps').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var n=+b.dataset.n;PPS=PPS===n?0:n;try{localStorage.setItem('aestmo_qr_pps',String(PPS));}catch(x){}ppsDraw();if(!PHONE)$('qrQ').focus();});ppsDraw();
 function fb(t,ok){var f=$('qrFb');f.className='qr-fb '+(ok?'ok':'bad');f.textContent=t;}
 $('qrQ').addEventListener('keydown',function(ev){if(ev.key!=='Enter')return;ev.preventDefault();clearTimeout(qT);var L=LISTS[CUR],q=sk($('qrQ').value);if(!L||!q){draw();return;}
