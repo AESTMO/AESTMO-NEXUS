@@ -21,7 +21,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=94;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=95;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10521,10 +10521,10 @@ function uid(){var id='';try{id=(window.nxWhoId&&window.nxWhoId())||'';}catch(x)
 function uname(){try{var id=window.nxWhoId&&window.nxWhoId(),n=id&&window.nxNameImpl&&window.nxNameImpl(id);if(n)return String(n).split(' · ')[0];}catch(x){}return 'Owner';}
 function isAdm(){try{return !(window.nxWhoId&&window.nxWhoId())||!!(window.nxIsAdmin&&window.nxIsAdmin());}catch(x){return false;}}
 var db=null,LISTS={},EDITS={},CUR='',M={},MINE={},shown=[],MAXROWS=400,more=false,saveT=0,KEEP=30*864e5;
-/* SHELF of a SKU: 1) shelf column of the uploaded list, 2) the SKU-Shelf list uploaded here, 3) the built-in list, 4) the inventory in Quick Inventory Manager */
+/* SHELF of a SKU: 1) shelf column of the uploaded list, 2) the SKU-Shelf list uploaded here, 3) the built-in list the owner sent. The Quick Inventory Manager inventory is NOT used (owner: only his own shelf list). */
 var DEF={},MAP={},INVM={},SH=[];try{DEF=JSON.parse($('qrshelf').textContent)||{};}catch(x){}
 function sk(s){return String(s==null?'':s).replace(/\s+/g,' ').trim().toLowerCase();}
-function shelfOf(r){if(r[2])return String(r[2]);var k=sk(r[0]);return MAP[k]||DEF[k]||INVM[k]||'';}
+function shelfOf(r){if(r[2])return String(r[2]);var k=sk(r[0]);return MAP[k]||DEF[k]||'';}
 function shNum(s){var m=String(s).match(/(\d+)\s*$/);return m?parseInt(m[1],10):Infinity;}
 function shelves(){var L=LISTS[CUR];SH=L?L.rows.map(shelfOf):[];}
 function mapInfo(){var n=Object.keys(MAP).length;$('qrMapI').textContent='Shelf list: '+(n?n+' SKUs uploaded + ':'')+Object.keys(DEF).length+' built in'+(Object.keys(INVM).length?' + Quick Inventory Manager inventory':'')+'.';}
@@ -10614,7 +10614,7 @@ $('qrXls').addEventListener('click',function(){var L=LISTS[CUR];if(!L||!window.X
 /* picker accounts have no menu: a button in their top bar swaps picking list <-> Qty Remark */
 document.addEventListener('click',function(ev){if(!ev.target||ev.target.id!=='qimPkQr')return;var on=document.documentElement.classList.toggle('nxqr');ev.target.textContent=on?'Picking list':'Qty Remark';});
 mapInfo();
-claude.use('db').then(function(d){if(!d)return;db=d;loadInv();d.collection('qtyremark').onSnapshot(function(sn){var Ls={},Es={},mine=CUR?CUR+'__'+uid():'';sn.forEach(function(x){var v=x.data();if(!v)return;if(v.kind==='list')Ls[x.id]=v;else if(v.kind==='edits')Es[x.id]=v;else if(v.kind==='map'&&x.id==='shelfmap'){var ch=JSON.stringify(v.m||{})!==JSON.stringify(MAP);if(ch){MAP=v.m||{};mapInfo();if(CUR){shelves();draw();}}}});
+claude.use('db').then(function(d){if(!d)return;db=d;d.collection('qtyremark').onSnapshot(function(sn){var Ls={},Es={},mine=CUR?CUR+'__'+uid():'';sn.forEach(function(x){var v=x.data();if(!v)return;if(v.kind==='list')Ls[x.id]=v;else if(v.kind==='edits')Es[x.id]=v;else if(v.kind==='map'&&x.id==='shelfmap'){var ch=JSON.stringify(v.m||{})!==JSON.stringify(MAP);if(ch){MAP=v.m||{};mapInfo();if(CUR){shelves();draw();}}}});
   /* my own unsaved typing must not be lost when the cloud answers with an older copy */
   var my=uid();Object.keys(EDITS).forEach(function(k){if(k.slice(-my.length-2)==='__'+my){var c=Es[k];if(!c||(c.ts||0)<(EDITS[k].ts||0))Es[k]=EDITS[k];}});
   Object.keys(LISTS).forEach(function(k){if(!Ls[k]&&Date.now()-(LISTS[k].ts||0)<15000)Ls[k]=LISTS[k];});
