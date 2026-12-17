@@ -5,7 +5,8 @@
 /* phone: nothing may sit off the side of the screen. Tab strips wrap onto a second line instead of hiding tabs to the right,
    rows of buttons wrap, and wide things (tables) scroll inside their own box */
 @media (max-width:640px){
- html,body{max-width:100%;overflow-x:hidden}
+ /* overflow-x:hidden goes on html ONLY. On body it turned body into its own scroll box, and with body{overscroll-behavior-y:none} the phone could not scroll the page by finger at all */
+ html,body{max-width:100%}html{overflow-x:hidden}body{overflow-x:clip}
  .wrap{max-width:100vw;box-sizing:border-box}
  .wrap > section{max-width:100%;min-width:0}
  .subtabs,#inv .subtabs,#ledger .subtabs,.wfov .tabs,#wreports .tabs,#myperf .tabs,.tabs,#rtTabs{display:flex !important;flex-wrap:wrap !important;overflow-x:visible !important;border-radius:14px !important;gap:4px;max-width:100%}
@@ -21,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=97;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=98;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -8440,7 +8441,7 @@ header.top .ptitle *{text-overflow:ellipsis}
 #qsearch{flex:0 0 auto;padding:9px !important}#qsearch span,#qsearch kbd,#qsearch .kbd{display:none !important}
 .syncrow{flex:0 0 auto !important;margin-left:0 !important}
 .instbtn{flex:0 0 auto}
-html,body{overflow-x:hidden}
+html{overflow-x:hidden}body{overflow-x:clip}
 }</style><style id="toolsonly">body.toolsonly #inv>*:not(.toolbar):not(.overlay){display:none !important}</style><style id="ent">
 :focus-visible{outline:3px solid color-mix(in srgb,#3b82f6 70%,transparent) !important;outline-offset:2px;border-radius:8px}
 #nxOffline{position:fixed;left:0;right:0;top:0;z-index:99994;background:#b42318;color:#fff;text-align:center;font:600 13px system-ui;padding:7px 12px;transform:translateY(-110%);transition:transform .3s}

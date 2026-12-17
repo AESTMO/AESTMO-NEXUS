@@ -1,0 +1,16 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+(async()=>{const now=Date.now();const items=[];for(let i=0;i<150;i++)items.push({p:'activity/a'+i,d:{ts:now-i*1000,who:'x',what:'Test action '+i,detail:'row '+i}});
+const seed=[{p:'users/u_ravi',d:{id:'u_ravi',loginId:'ravi',label:'ravi',role:'manager',allow:['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}},{p:'meta/appsettings',d:{otp:false}}].concat(items,[{p:'qtyremark/L1',d:{kind:'list',name:'test',ts:now,by:'x',uid:'x',n:300,pcs:1,rows:Array.from({length:300},(_,i)=>['SKU '+i+' Bracket (Black)',5+i%9])}}]);
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const cx=await br.newContext({viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'});await cx.addInitScript('window.__cid="r"');const p=await cx.newPage();
+await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId','ravi');await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);
+for(let k=0;k<4;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(400)}
+const cdp=await cx.newCDPSession(p);
+await p.evaluate(()=>{window.__w=[];addEventListener('wheel',e=>{window.__w.push((e.target.id||e.target.tagName)+':'+e.defaultPrevented+':'+e.cancelable)},{capture:false,passive:true});addEventListener('scroll',()=>{window.__s=(window.__s||0)+1},{passive:true})});
+for(const t of (process.env.TABS||'qr').split(',')){await p.evaluate(t=>{const b=document.querySelector('nav button[data-tab="'+t+'"]');b&&b.click()},t);await p.waitForTimeout(1500);
+ for(const y of [150,300,400,500,650]){await p.evaluate(()=>{window.scrollTo({top:0,behavior:'instant'});window.__w=[];window.__s=0});await p.waitForTimeout(700);await p.mouse.move(180,y);await p.mouse.wheel(0,400);await p.waitForTimeout(1200);
+  console.log(t,'y',y,'→ scrollY',await p.evaluate(()=>Math.round(window.scrollY)),'wheel evts',JSON.stringify(await p.evaluate(()=>window.__w)),'scroll evts',await p.evaluate(()=>window.__s),'| el',await p.evaluate(y=>{const e=document.elementFromPoint(180,y);const o=[];let x=e;while(x&&o.length<9){const c=getComputedStyle(x);if(x===e||/auto|scroll|hidden/.test(c.overflowY+c.overflowX)||c.position==='fixed')o.push((x.id||x.tagName)+'['+c.overflowX+'/'+c.overflowY+','+c.position+','+x.clientHeight+'/'+x.scrollHeight+']');x=x.parentElement}return o.join(' < ')},y))}}
+await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,300));process.exit(1)});
