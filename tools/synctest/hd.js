@@ -1,0 +1,23 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
+(async()=>{const now=Date.now();const U=(id,role)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id[0].toUpperCase()+id.slice(1),role,allow:['inv','ledger','scan','hht','tools'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
+const H=(n,ago)=>({p:'scanhist/'+(now-ago)+'_x',d:{id:(now-ago)+'_x',at:now-ago,uid:'u_bunty',name:'bunty · RETURN DEPARTMENT',file:'PUT '+n+'.xlsx',n:2,add:5,rem:0,lines:[['SKU A',3,'B0001','ADD','x'],['SKU B',2,'B0002','ADD','x']]}});
+const seed=[U('boss','manager'),U('bunty','staff'),{p:'meta/appsettings',d:{otp:false}},H(41,36e5),H(40,9e7),H(39,1e8)];
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const sess=async id=>{const cx=await br.newContext({viewport:{width:1280,height:900}});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));p.on('dialog',d=>d.dismiss());
+ await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId',id);await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+ await p.evaluate(()=>document.querySelector('nav button[data-tab="scanpcs"]').click());await p.waitForTimeout(2500);return p};
+const rows=p=>p.evaluate(()=>[...document.querySelectorAll('#scHist tbody tr')].map(r=>[r.cells[2].textContent,r.cells[6].innerText.replace(/\s+/g,' ').trim(),[...r.cells[7].querySelectorAll('button')].map(b=>b.textContent.trim()).join('|')]));
+const a=await sess('boss'),b=await sess('bunty');let R=await rows(a);console.log('   before:',JSON.stringify(R[0]),'|',await a.textContent('#scHInfo'));
+ok(R.length===3&&R.every(r=>r[1]==='Pending'&&/✓ Complete/.test(r[2])&&/Again/.test(r[2])),'every saved batch has a Status (Pending) and a "✓ Complete" button');
+await a.evaluate(()=>document.querySelector('#scHist [data-hd]').click());await a.waitForTimeout(2500);R=await rows(a);const RB=await rows(b);console.log('   after:',JSON.stringify(R[0]),'|',await a.textContent('#scHInfo'),'| other PC:',JSON.stringify(RB[0][1]));
+ok(/^✓ Completed Boss · \d\d-\d\d-\d{4} \d\d:\d\d$/.test(R[0][1])&&/Not complete/.test(R[0][2])&&R[1][1]==='Pending','PUT 41 → "✓ Completed · Boss · date time"; the others stay Pending');
+ok(/1 completed, 2 pending/.test(await a.textContent('#scHInfo')),'header counts: 1 completed, 2 pending');
+ok(/Completed Boss/.test(RB[0][1]),'the other account sees it live');await a.screenshot({path:'/tmp/st/hd.png',clip:{x:270,y:0,width:1010,height:900}});
+await a.reload();await a.waitForSelector('#lgId,nav',{timeout:40000});await a.waitForTimeout(4000);if(await a.isVisible('#lgId').catch(()=>false)){await a.fill('#lgId','boss');await a.fill('#lgPw','pw');await a.click('#lgGo');await a.waitForTimeout(5000)}await a.evaluate(()=>document.querySelector('nav button[data-tab="scanpcs"]').click());await a.waitForTimeout(2500);
+ok(/Completed Boss/.test((await rows(a))[0][1]),'still Completed after reopening');
+await b.evaluate(()=>document.querySelector('#scHist [data-hd]').click());await b.waitForTimeout(2500);ok((await rows(a))[0][1]==='Pending','"Not complete" takes it back to Pending');
+console.log('errs',JSON.stringify(a.errs.concat(b.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
