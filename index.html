@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=116;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=117;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1358,7 +1358,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     <div class="sx-h"><h2 style="font-size:17px;">Entries for the upload file</h2></div>
     <div class="sx-tiles" id="scTiles"></div>
     <div class="sx-row"><div style="flex:1;min-width:220px"><label>File name <span class="note" style="font-weight:600">(leave as is for the default; .xlsx is added)</span></label><input type="text" id="scFn" style="width:100%"></div></div>
-    <div class="sx-row"><button class="btn" id="scDl" type="button">&#11015; Excel for inventory software</button><button class="btn ghost" id="scUndo" type="button">Undo last scan</button><button class="btn ghost" id="scClear" type="button">Clear all</button></div>
+    <div class="sx-row"><button class="btn" id="scDl" type="button">&#128190; Save batch (PUT)</button><button class="btn ghost" id="scUndo" type="button">Undo last scan</button><button class="btn ghost" id="scClear" type="button">Clear all</button></div>
     <div id="scMsg" style="margin-top:10px;font-weight:700"></div>
     <div class="sx-row" style="margin-top:12px"><div style="flex:1;min-width:220px"><label style="font-size:15px;font-weight:800">&#128269; Search SKU / bin <span class="note" style="font-weight:600">(tick entries or use the red bin to delete &mdash; the Excel updates automatically)</span></label><input type="text" id="scSearch" autocomplete="off" placeholder="Type SKU or bin here…" style="width:100%;font-size:16px;padding:12px"></div></div>
     <div id="scSrch"></div>
@@ -1366,7 +1366,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
   </div>
   <div class="card" style="margin-top:14px;">
     <div class="sx-h"><h2 style="font-size:17px;">Download history</h2><span class="note" id="scHInfo" style="margin:0;"></span></div>
-    <p class="note" style="margin:6px 0 0">Every time you download the Excel, that batch is saved here and the entries above are cleared for the next batch. You can download any saved batch again.</p>
+    <p class="note" style="margin:6px 0 0">Every saved batch (PUT) is listed here as <b>Pending</b>. When its put-away is finished press <b>&#10003; Complete</b> &mdash; only then the Excel for the inventory software downloads, and <b>&#11015; Again</b> gives it again.</p>
     <div class="sx-row" style="margin-top:10px"><div style="flex:1;min-width:220px"><label>Search a SKU in PENDING batches <span class="note" style="font-weight:600">(press View / edit on a batch to delete SKUs from it, then use Again for the updated Excel)</span></label><input type="text" id="scHSearch" autocomplete="off" placeholder="Type a SKU" style="width:100%"></div></div>
     <div style="overflow-x:auto;margin-top:10px;"><table class="sx-t" id="scHist"></table></div>
     <div id="scHView"></div>
@@ -12382,13 +12382,12 @@ $('scFn').value=dfName();$('scFn').dataset.auto='1';$('scFn').addEventListener('
 $('scDl').addEventListener('click',async function(){
  if(!lines.length){msg('Scan some SKUs first.');return;}
  var aoa=[['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']].concat(lines.map(function(l){var f=fx(l);return [f.sku,l.qty,f.shelf,l.mode,l.type,'',l.rem];}));
- var blob=xlsxBlob(aoa,'Inventory Entries',[44,10,10,18,14,14,30]);
+ /* owner's rule: the Excel is given only AFTER the batch (PUT) is marked Completed in the history below - here the batch is only saved as Pending */
  var fn=($('scFn').value||'').trim().replace(/\.xlsx$/i,'').replace(/[\\/:*?"<>|]+/g,'_'),name=(fn||dfName())+'.xlsx';
- var r=await savePdfBlob(blob,name);if(r==='declined'){msg('Download cancelled.');return;}
  var n=lines.length,ad=0,rm=0;lines.forEach(function(l){if(l.mode==='ADD')ad+=l.qty;else rm+=l.qty;});
  histAdd({file:name,n:n,add:ad,rem:rm,lines:lines.map(function(l){var f=fx(l);return [f.sku,l.qty,f.shelf,l.mode,l.type,l.rem];})});
  lines=[];stack=[];manual={};draw();$('scLast').innerHTML='<span class="note" style="font-weight:600">The bin for the last scan shows here.</span>';
- if($('scFn').dataset.auto)$('scFn').value=dfName();msg('Saved <b>'+e(name)+'</b> \u2014 '+n+' lines. Upload it in your inventory software. The entries were cleared and this batch is in the Download history below.',true);});
+ if($('scFn').dataset.auto)$('scFn').value=dfName();msg('Batch <b>'+e(name)+'</b> saved as <b>Pending</b> \u2014 '+n+' lines. When the put-away is finished, press \u2713 Complete on it in the history below: the Excel downloads then.',true);});
 var SW={loaded:false,dbDone:false,tries:0,fromLocal:false,t:0},HIST=[],hSub=false,LK='aestmo_scan_work_',HK2='aestmo_scan_hist';
 function who(){var id='';try{id=(window.nxWhoId&&window.nxWhoId())||'';}catch(x){}var nm='';try{nm=(id&&window.nxNameImpl&&window.nxNameImpl(id))||'';}catch(x){}var own=false;try{own=!!(window.nxIsAdmin&&window.nxIsAdmin());}catch(x){}return {uid:id||(own?'owner':'unknown'),name:nm||(own?'Owner (admin)':'Unknown user')};}
 function dbx(){try{return (typeof usingDb!=='undefined'&&usingDb&&typeof db!=='undefined'&&db)?db:null;}catch(x){return null;}}
@@ -12414,7 +12413,7 @@ function fdt(t){var d=new Date(t);return p2(d.getDate())+'-'+p2(d.getMonth()+1)+
 function histDraw(){var hq=($('scHSearch').value||'').trim().toLowerCase(),L=HIST.slice().sort(function(a,b){return b.at-a.at;});if(hq)L=L.filter(function(r){return !(r.done&&r.done.at)&&(r.lines||[]).some(function(l){return String(l[0]).toLowerCase().indexOf(hq)>=0;});});L=L.slice(0,60);var dn=L.filter(function(r){return r.done&&r.done.at;}).length;$('scHInfo').textContent=L.length?(L.length+' saved batch'+(L.length===1?'':'es')+' \u00b7 '+dn+' completed, '+(L.length-dn)+' pending'):'';
  var h='<thead><tr><th>Date &amp; time</th><th>Account</th><th>File</th><th>Lines</th><th>Added</th><th>Removed</th><th>Status</th><th></th></tr></thead><tbody>';
  if(!L.length)h+='<tr><td colspan="8" class="note">'+(hq?'No PENDING batch has this SKU (completed batches are not searched).':'No downloads yet.')+'</td></tr>';
- L.forEach(function(r){var dn=r.done&&r.done.at;h+='<tr'+(dn?' style="background:rgba(22,163,74,.08)"':'')+'><td>'+fdt(r.at)+'</td><td>'+e(r.name)+'</td><td style="word-break:break-all">'+e(r.file)+'</td><td class="num">'+(r.n||0)+'</td><td class="num">'+(r.add||0)+'</td><td class="num"'+(r.del?' style="color:#dc2626;font-weight:800" title="'+r.del+' pcs deleted from this batch'+(r.rem?', '+r.rem+' pcs scanned in REMOVE mode':'')+'"':'')+'>'+((r.rem||0)+(+r.del||0))+'</td><td>'+(dn?'<div style="font-weight:800;color:#16a34a;white-space:nowrap">&#10003; Completed</div><div class="note" style="margin:0;font-size:11.5px">'+e(r.done.by||'')+' \u00b7 '+fdt(r.done.at)+'</div>':'<span style="font-weight:700;color:#b45309">Pending</span>')+'</td><td><div class="hact">'+(dn?'':'<button class="mini wide" data-hd="'+e(r.id)+'" style="background:#16a34a;color:#fff;border-color:#16a34a">&#10003; Complete</button>')+'<button class="mini wide" data-h="'+e(r.id)+'">&#11015; Again</button>'+hxtra(r,hq)+'</div></td></tr>';});
+ L.forEach(function(r){var dn=r.done&&r.done.at;h+='<tr'+(dn?' style="background:rgba(22,163,74,.08)"':'')+'><td>'+fdt(r.at)+'</td><td>'+e(r.name)+'</td><td style="word-break:break-all">'+e(r.file)+'</td><td class="num">'+(r.n||0)+'</td><td class="num">'+(r.add||0)+'</td><td class="num"'+(r.del?' style="color:#dc2626;font-weight:800" title="'+r.del+' pcs deleted from this batch'+(r.rem?', '+r.rem+' pcs scanned in REMOVE mode':'')+'"':'')+'>'+((r.rem||0)+(+r.del||0))+'</td><td>'+(dn?'<div style="font-weight:800;color:#16a34a;white-space:nowrap">&#10003; Completed</div><div class="note" style="margin:0;font-size:11.5px">'+e(r.done.by||'')+' \u00b7 '+fdt(r.done.at)+'</div>':'<span style="font-weight:700;color:#b45309">Pending</span>')+'</td><td><div class="hact">'+(dn?'':'<button class="mini wide" data-hd="'+e(r.id)+'" style="background:#16a34a;color:#fff;border-color:#16a34a">&#10003; Complete</button>')+''+(dn?'<button class="mini wide" data-h="'+e(r.id)+'">&#11015; Again</button>':'<span class="note" style="margin:0;font-size:11.5px">Excel after Complete</span>')+hxtra(r,hq)+'</div></td></tr>';});
  $('scHist').innerHTML=h+'</tbody>';if(HV&&$('scHVt'))hvTable();}
 function hmatch(r,hq){var m={};(r.lines||[]).forEach(function(l){if(String(l[0]).toLowerCase().indexOf(hq)>=0){var k=String(l[0]).toLowerCase();m[k]=m[k]||{sku:l[0],q:0};m[k].q+=l[1];}});return Object.keys(m).map(function(k){return m[k];});}
 function hxtra(r,hq){var m=hq?hmatch(r,hq):[],t=m.reduce(function(a,x){return a+x.q;},0);return '<button class="mini wide" data-hv="'+e(r.id)+'">&#9998; View / edit</button>'+(hq&&m.length?'<div class="note" style="margin:0;flex-basis:100%">'+t+' pcs match</div>':'');}
@@ -12428,7 +12427,7 @@ function hSave(r,nl){var ad=0,rm=0;nl.forEach(function(l){if(l[3]==='ADD')ad+=l[
  if(d){try{var p=d.doc('scanhist/'+rec.id).set(rec);if(p&&p.catch)p.catch(bad);
    // read it back after a moment: if the saved copy still has the old lines, say so instead of silently showing the edit
    setTimeout(function(){try{d.doc('scanhist/'+rec.id).get().then(function(sn){var v=sn&&sn.exists&&sn.data();if(!v||(v.lines||[]).length!==nl.length)bad();}).catch(function(){});}catch(x){}},2500);}catch(x){bad();}}else{try{localStorage.setItem(HK2,JSON.stringify(HIST.slice(-60)));}catch(x){}}
- HVSEL={};histDraw();try{msg('Saved: <b>'+e(rec.file)+'</b> now has '+nl.length+' lines ('+ad+' pcs), '+rec.del+' pcs removed in total. Press \u2B07 Again for the updated Excel.',true);}catch(x){}}
+ HVSEL={};histDraw();try{msg('Saved: <b>'+e(rec.file)+'</b> now has '+nl.length+' lines ('+ad+' pcs), '+rec.del+' pcs removed in total. '+(rec.done&&rec.done.at?'Press \u2B07 Again for the updated Excel.':'The Excel comes when you press \u2713 Complete.'),true);}catch(x){}}
 function hvOpen(){var r=hvFind(),box=$('scHView');if(!r){box.innerHTML='';return;}
  box.innerHTML='<div style="margin-top:14px;padding:14px;border:2px solid #93c5fd;border-radius:12px"><div class="sx-row" style="align-items:center"><h3 style="margin:0;font-size:16px;flex:1">'+e(r.file)+' &mdash; edit saved batch</h3><button class="btn ghost" id="scHVx" type="button">Close</button></div><p class="note" style="margin:6px 0">Delete entries here, then press &#11015; Again in the table above to get the updated Excel.</p><input type="text" id="scHVq" autocomplete="off" placeholder="Search SKU or bin in this batch…" style="width:100%;font-size:16px;padding:12px"><div id="scHVb"></div><div style="overflow-x:auto;margin-top:8px"><table class="sx-t" id="scHVt"></table></div></div>';hvTable();}
 function hvMatch(l,q){return !q||String(l[0]).toLowerCase().indexOf(q)>=0||String(l[2]).toLowerCase().indexOf(q)>=0;}
@@ -12445,16 +12444,18 @@ $('scHView').addEventListener('click',function(ev){var b=ev.target.closest&&ev.t
  if(b.dataset.hx!==undefined){var i=+b.dataset.hx,q0=r.lines[i]?r.lines[i][1]:0,hi=b.parentNode.querySelector('[data-hq]'),n=Math.max(1,Math.min(q0,parseInt(hi&&hi.value,10)||q0));arm(b,'Delete '+n+'?',function(){if(n>=q0){hvDel([i]);return;}var nl=r.lines.map(function(l,k){if(k!==i)return l;var c=l.slice();c[1]=q0-n;return c;});hSave(r,nl);msg(n+' pc'+(n===1?'':'s')+' deleted from '+e(r.file)+'. Use Again for the updated Excel.',true);});return;}
  var ids=null;if(b.dataset.hs)ids=Object.keys(HVSEL).map(Number);else if(b.dataset.ha){var q=($('scHVq').value||'').trim().toLowerCase();ids=[];r.lines.forEach(function(l,i){if(hvMatch(l,q))ids.push(i);});}
  if(ids&&ids.length)arm(b,'Tap again to delete '+ids.length+' entr'+(ids.length===1?'y':'ies'),function(){hvDel(ids);});});
+async function hXls(r,again){if(!r||!r.lines)return;var aoa=[['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']].concat(r.lines.map(function(l){return [l[0],l[1],l[2],l[3],l[4],'',l[5]];}));
+ var res=await savePdfBlob(xlsxBlob(aoa,'Inventory Entries',[44,10,10,18,14,14,30]),r.file||'Scan_inventory_upload.xlsx');if(res==='declined')msg('Download cancelled \u2014 press \u2B07 Again on <b>'+e(r.file)+'</b> to get the Excel.');else msg(again?'Saved <b>'+e(r.file)+'</b> again.':'<b>'+e(r.file)+'</b> is <b>Completed</b> \u2014 the Excel was downloaded. Upload it in your inventory software.',true);}
 /* COMPLETE: when the scan / put-away of a saved batch (PUT number) is fully done, it is marked Completed - who and when is kept, and it can be taken back */
 function hDone(id){var r=HIST.filter(function(x){return x.id===id;})[0];if(!r)return;var rec=JSON.parse(JSON.stringify(r)),w=who();if(rec.done&&rec.done.at)return;   /* once Completed it stays Completed - there is no way back (owner's rule) */
  rec.done={at:Date.now(),by:w.name,uid:w.uid};
  HIST=HIST.map(function(x){return x.id===id?rec:x;});var d=dbx(),bad=function(){try{alert('NOT SAVED: "'+rec.file+'" could not be marked. Check the internet / the cloud badge and press again.');}catch(x){}};
  if(d){try{var p=d.doc('scanhist/'+id).set(rec);if(p&&p.catch)p.catch(bad);}catch(x){bad();}}else{try{localStorage.setItem(HK2,JSON.stringify(HIST.slice(-60)));}catch(x){}}
- histDraw();try{msg(rec.done?'<b>'+e(rec.file)+'</b> marked <b>Completed</b>.':'<b>'+e(rec.file)+'</b> is Pending again.',true);}catch(x){}}
+ histDraw();hXls(rec,false);}
 $('scHist').addEventListener('click',async function(ev){var bd=ev.target.closest&&ev.target.closest('[data-hd]');if(bd){if(bd.dataset.c!=='1'){bd.dataset.c='1';bd.textContent='Press again \u2014 cannot be undone';setTimeout(function(){if(bd.isConnected){bd.dataset.c='';bd.innerHTML='&#10003; Complete';}},4000);return;}hDone(bd.dataset.hd);return;}var bv=ev.target.closest&&ev.target.closest('[data-hv]');if(bv){HV=bv.dataset.hv;HVSEL={};hvOpen();var v=$('scHView');if(v.scrollIntoView)v.scrollIntoView({block:'nearest'});return;}
  var b=ev.target.closest&&ev.target.closest('[data-h]');if(!b)return;var r=HIST.filter(function(x){return x.id===b.dataset.h;})[0];if(!r||!r.lines)return;
- var aoa=[['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']].concat(r.lines.map(function(l){return [l[0],l[1],l[2],l[3],l[4],'',l[5]];}));
- var res=await savePdfBlob(xlsxBlob(aoa,'Inventory Entries',[44,10,10,18,14,14,30]),r.file||'Scan_inventory_upload.xlsx');if(res==='declined')msg('Download cancelled.');else msg('Saved <b>'+e(r.file)+'</b> again.',true);});
+ if(!(r.done&&r.done.at)){msg('<b>'+e(r.file)+'</b> is still Pending \u2014 press \u2713 Complete first, the Excel comes after that.');return;}
+ hXls(r,true);});
 var tlTimer=setInterval(function(){tryLoad();if(SW.loaded&&SW.dbDone&&hSub)clearInterval(tlTimer);},1500);
 draw();
 var tb=document.querySelector('nav button[data-tab="scanpcs"]');if(tb)tb.addEventListener('click',function(){setTimeout(function(){var i=$('scIn');if(i)i.focus();},200);});
