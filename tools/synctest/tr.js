@@ -18,6 +18,14 @@ await f.evaluate(()=>document.querySelector('#tbody [data-a=acc]').click());awai
 const tbl=()=>f.evaluate(()=>[...document.querySelectorAll('#pds tbody tr')].map(r=>[r.cells[0].textContent,r.querySelector('[data-f=from]').value,r.querySelector('[data-f=to]').value,r.cells[3].textContent]));
 let T=await tbl();console.log('   before:',JSON.stringify(T));ok(T.length===2&&T[0].join()==='Gagan,146,595,90'&&!!(await f.$('#pds select[data-tr]')),'dialog opens with the saved accounts and a "Transfer his bins to" box on each line');
 const tr=async(from,to)=>{await f.evaluate(([from,to])=>{const s=document.querySelector('#pds select[data-tr="'+from+'"]');s.value=to;s.dispatchEvent(new Event('change',{bubbles:true}))},[from,to]);await m.waitForTimeout(300)};
+const trp=async(from,to,a,b)=>{await f.evaluate(([from,to,a,b])=>{const q=s=>document.querySelector('#pds '+s+'="'+from+'"]');q('input[data-tf').value=a;q('input[data-tt').value=b;const s=q('select[data-tr');s.value=to;s.dispatchEvent(new Event('change',{bubbles:true}))},[from,to,a,b]);await m.waitForTimeout(300)};
+// PART only: Gagan 146-595 gives 401-595 to Yash
+await trp('u_gagan','u_yash','401','595');T=await tbl();console.log('   part:',JSON.stringify(T),'|',await f.textContent('#pdm'));
+ok(T.length===3&&T[0].join()==='Gagan,146,400,51'&&T[1].join()==='Yash,401,595,39'&&T[2].join()==='Govind,596,902,62','PART transfer: Gagan gives only Bin 401–595 to Yash → Gagan keeps 146–400, Govind unchanged');await m.screenshot({path:'/tmp/st/tr.png'});
+await trp('u_gagan','u_vikas','200','300');ok(/in the middle/.test(await f.textContent('#pdm'))&&(await tbl())[0].join()==='Gagan,146,400,51','a part from the middle is refused with a clear message');
+await trp('u_gagan','u_govind','146','200');ok(/not next to/.test(await f.textContent('#pdm'))&&(await tbl()).length===3,'giving a part to someone whose bins are not next to it is refused');
+await trp('u_gagan','u_yash','351','');T=await tbl();console.log('   part to neighbour:',JSON.stringify(T));ok(T[0].join()==='Gagan,146,350,41'&&T[1].join()==='Yash,351,595,49','part to the neighbour already in the list: Yash becomes 351–595, Gagan 146–350');
+await trp('u_yash','u_gagan','','');T=await tbl();ok(T.length===2&&T[0].join()==='Gagan,146,595,90','boxes empty = all his bins (Yash → Gagan, back to 146–595)');
 await tr('u_gagan','u_vikas');T=await tbl();console.log('   after transfer:',JSON.stringify(T),'|',await f.textContent('#pdm'));
 ok(T.length===2&&T[0].join()==='Vikas,146,595,90'&&T[1].join()==='Govind,596,902,62','Gagan → Vikas: Vikas gets 146–595, Govind keeps 596–902');
 ok(await f.evaluate(()=>{const c=v=>document.querySelector('#pdu input[value="'+v+'"]').checked;return !c('u_gagan')&&c('u_vikas')&&c('u_govind')}),'ticks follow: Gagan unticked, Vikas ticked');await m.screenshot({path:'/tmp/st/tr.png'});
