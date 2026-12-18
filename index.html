@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=112;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=113;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1367,7 +1367,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
   <div class="card" style="margin-top:14px;">
     <div class="sx-h"><h2 style="font-size:17px;">Download history</h2><span class="note" id="scHInfo" style="margin:0;"></span></div>
     <p class="note" style="margin:6px 0 0">Every time you download the Excel, that batch is saved here and the entries above are cleared for the next batch. You can download any saved batch again.</p>
-    <div class="sx-row" style="margin-top:10px"><div style="flex:1;min-width:220px"><label>Search a SKU in saved batches <span class="note" style="font-weight:600">(press View / edit on a batch to delete SKUs from it, then use Again for the updated Excel)</span></label><input type="text" id="scHSearch" autocomplete="off" placeholder="Type a SKU" style="width:100%"></div></div>
+    <div class="sx-row" style="margin-top:10px"><div style="flex:1;min-width:220px"><label>Search a SKU in PENDING batches <span class="note" style="font-weight:600">(press View / edit on a batch to delete SKUs from it, then use Again for the updated Excel)</span></label><input type="text" id="scHSearch" autocomplete="off" placeholder="Type a SKU" style="width:100%"></div></div>
     <div style="overflow-x:auto;margin-top:10px;"><table class="sx-t" id="scHist"></table></div>
     <div id="scHView"></div>
   </div>
@@ -12407,9 +12407,9 @@ function histAdd(o){var w=who(),at=Date.now(),rec={id:at+'_'+ukey(w.uid),at:at,u
  if(d){try{var p=d.doc('scanhist/'+rec.id).set(rec);if(p&&p.catch)p.catch(function(){});}catch(x){}}
  else{HIST.push(rec);try{localStorage.setItem(HK2,JSON.stringify(HIST.slice(-60)));}catch(x){}histDraw();}}
 function fdt(t){var d=new Date(t);return p2(d.getDate())+'-'+p2(d.getMonth()+1)+'-'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes());}
-function histDraw(){var hq=($('scHSearch').value||'').trim().toLowerCase(),L=HIST.slice().sort(function(a,b){return b.at-a.at;});if(hq)L=L.filter(function(r){return (r.lines||[]).some(function(l){return String(l[0]).toLowerCase().indexOf(hq)>=0;});});L=L.slice(0,60);var dn=L.filter(function(r){return r.done&&r.done.at;}).length;$('scHInfo').textContent=L.length?(L.length+' saved batch'+(L.length===1?'':'es')+' \u00b7 '+dn+' completed, '+(L.length-dn)+' pending'):'';
+function histDraw(){var hq=($('scHSearch').value||'').trim().toLowerCase(),L=HIST.slice().sort(function(a,b){return b.at-a.at;});if(hq)L=L.filter(function(r){return !(r.done&&r.done.at)&&(r.lines||[]).some(function(l){return String(l[0]).toLowerCase().indexOf(hq)>=0;});});L=L.slice(0,60);var dn=L.filter(function(r){return r.done&&r.done.at;}).length;$('scHInfo').textContent=L.length?(L.length+' saved batch'+(L.length===1?'':'es')+' \u00b7 '+dn+' completed, '+(L.length-dn)+' pending'):'';
  var h='<thead><tr><th>Date &amp; time</th><th>Account</th><th>File</th><th>Lines</th><th>Added</th><th>Removed</th><th>Status</th><th></th></tr></thead><tbody>';
- if(!L.length)h+='<tr><td colspan="8" class="note">'+(hq?'No saved batch has this SKU.':'No downloads yet.')+'</td></tr>';
+ if(!L.length)h+='<tr><td colspan="8" class="note">'+(hq?'No PENDING batch has this SKU (completed batches are not searched).':'No downloads yet.')+'</td></tr>';
  L.forEach(function(r){var dn=r.done&&r.done.at;h+='<tr'+(dn?' style="background:rgba(22,163,74,.08)"':'')+'><td>'+fdt(r.at)+'</td><td>'+e(r.name)+'</td><td style="word-break:break-all">'+e(r.file)+'</td><td class="num">'+(r.n||0)+'</td><td class="num">'+(r.add||0)+'</td><td class="num"'+(r.del?' style="color:#dc2626;font-weight:800" title="'+r.del+' pcs deleted from this batch'+(r.rem?', '+r.rem+' pcs scanned in REMOVE mode':'')+'"':'')+'>'+((r.rem||0)+(+r.del||0))+'</td><td>'+(dn?'<div style="font-weight:800;color:#16a34a;white-space:nowrap">&#10003; Completed</div><div class="note" style="margin:0;font-size:11.5px">'+e(r.done.by||'')+' \u00b7 '+fdt(r.done.at)+'</div>':'<span style="font-weight:700;color:#b45309">Pending</span>')+'</td><td><div class="hact"><button class="mini wide" data-hd="'+e(r.id)+'" style="'+(dn?'':'background:#16a34a;color:#fff;border-color:#16a34a')+'">'+(dn?'&#8617; Not complete':'&#10003; Complete')+'</button><button class="mini wide" data-h="'+e(r.id)+'">&#11015; Again</button>'+hxtra(r,hq)+'</div></td></tr>';});
  $('scHist').innerHTML=h+'</tbody>';if(HV&&$('scHVt'))hvTable();}
 function hmatch(r,hq){var m={};(r.lines||[]).forEach(function(l){if(String(l[0]).toLowerCase().indexOf(hq)>=0){var k=String(l[0]).toLowerCase();m[k]=m[k]||{sku:l[0],q:0};m[k].q+=l[1];}});return Object.keys(m).map(function(k){return m[k];});}

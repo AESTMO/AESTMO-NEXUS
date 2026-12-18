@@ -17,6 +17,7 @@ await a.evaluate(()=>document.querySelector('#scHist [data-hd]').click());await 
 ok(/^✓ Completed Boss · \d\d-\d\d-\d{4} \d\d:\d\d$/.test(R[0][1])&&/Not complete/.test(R[0][2])&&R[1][1]==='Pending','PUT 41 → "✓ Completed · Boss · date time"; the others stay Pending');
 ok(/1 completed, 2 pending/.test(await a.textContent('#scHInfo')),'header counts: 1 completed, 2 pending');
 ok(/Completed Boss/.test(RB[0][1]),'the other account sees it live');await a.screenshot({path:'/tmp/st/hd.png',clip:{x:270,y:0,width:1010,height:900}});
+await a.fill('#scHSearch','sku a');await a.waitForTimeout(400);const S=await rows(a);ok(S.length===2&&S.every(r=>r[1]==='Pending')&&!S.some(r=>r[0]==='PUT 41.xlsx'),'SKU search finds it only in the 2 pending PUTs, not in the completed PUT 41',S.map(r=>r[0]));await a.fill('#scHSearch','');await a.waitForTimeout(300);ok((await rows(a)).length===3,'search cleared → all 3 batches again');
 await a.reload();await a.waitForSelector('#lgId,nav',{timeout:40000});await a.waitForTimeout(4000);if(await a.isVisible('#lgId').catch(()=>false)){await a.fill('#lgId','boss');await a.fill('#lgPw','pw');await a.click('#lgGo');await a.waitForTimeout(5000)}await a.evaluate(()=>document.querySelector('nav button[data-tab="scanpcs"]').click());await a.waitForTimeout(2500);
 ok(/Completed Boss/.test((await rows(a))[0][1]),'still Completed after reopening');
 await b.evaluate(()=>document.querySelector('#scHist [data-hd]').click());await b.waitForTimeout(2500);ok((await rows(a))[0][1]==='Pending','"Not complete" takes it back to Pending');
