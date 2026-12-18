@@ -1,0 +1,21 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto'),fs=require('fs');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+(async()=>{const now=Date.now(),AL=['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'];
+await admin('reset');await admin('seed',{docs:[{p:'users/u_boss',d:{id:'u_boss',loginId:'boss',label:'Boss',role:'owner',allow:AL,deny:[],noGuide:true,salt:'s',hash:sha('s','pw')},t:now-9e5},{p:'meta/appsettings',d:{otp:false},t:now-9e5}]});
+fs.writeFileSync('/tmp/st/ar-inv.csv','Shelf,Master SKU,Qty\n329,AT_Topup_D10_Black,100\n');
+let rows='CTN NO.,Model,Total,Qty in CTN,article\n1,AT_Topup_D10_Black,50,50,D10\n';for(let k=0;k<300;k++)rows+=(k+2)+',AT_Model'+k+'_D10_Black,400,400,D10\n';fs.writeFileSync('/tmp/st/ar-new.csv',rows);
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const cx=await br.newContext({viewport:{width:1400,height:900}});await cx.addInitScript('window.__cid="ar"');const p=await cx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message.slice(0,150)));
+await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId','boss');await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(5500);
+for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+await p.evaluate(()=>document.querySelector('button[data-tab="arr"]').click());await p.waitForTimeout(800);
+await p.setInputFiles('#arInv','/tmp/st/ar-inv.csv');await p.waitForTimeout(1500);await p.setInputFiles('#arFile','/tmp/st/ar-new.csv');await p.waitForTimeout(1500);
+console.log('loaded:',await p.textContent('#arInvI'),'|',await p.textContent('#arFileI'));
+const SK=[321,329,337,345,353,367,375,383,391,399,407];await p.selectOption('#arFloor','3');await p.evaluate(()=>{const b=[...document.querySelectorAll('#arr button')].find(x=>/Assign shelves/.test(x.textContent));b.click()});await p.waitForTimeout(600);await p.evaluate(()=>{const b=[...document.querySelectorAll('#arr button')].find(x=>/Assign shelves/.test(x.textContent));b.click()});await p.waitForTimeout(2500);
+const R=await p.evaluate(()=>[...document.querySelectorAll('#arOut table tbody tr')].map(tr=>[...tr.children].map(td=>td.innerText.trim())));const used=[...new Set(R.map(r=>r.map(c=>(String(c).match(/^[A-Za-z]*0*(\d{3,4})$/)||[])[1]).find(Boolean)).filter(Boolean).map(Number))].sort((a,b)=>a-b);
+const hit=used.filter(n=>SK.includes(n)),top=R.find(r=>r.some(c=>/Topup/.test(c)));
+console.log('rows',R.length,'shelves used',used.length,'from',used[0],'to',used[used.length-1],'| neighbours used:',[320,322,328,330,406,408].filter(n=>used.includes(n)).join(','),'| top-up row:',JSON.stringify(top));
+console.log(hit.length?'FAIL skipped bins were used: '+hit:'ok   none of 321,329,337,345,353,367,375,383,391,399,407 was used ('+used.length+' shelves filled around them)');
+console.log(top&&!top.some(c=>/^[A-Za-z]*0*329$/.test(c))?'ok   the SKU already lying in 329 was NOT topped up there':'FAIL top-up went to 329');
+console.log('note:',await p.evaluate(()=>document.querySelector('#arSkip').parentElement.innerText.replace(/\s+/g,' ')));
+console.log('errs',JSON.stringify(errs));await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,400));process.exit(1)});

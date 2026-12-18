@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=114;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=115;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1151,7 +1151,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     <div class="sx-row">
       <div><label>Shelf prefix</label><input type="text" id="arPre" style="min-width:80px;width:90px" placeholder="auto"></div>
       <div><label>Digits (0 = no zero fill)</label><input type="number" id="arW" value="0" min="0" style="min-width:80px;width:110px"></div>
-      <div style="flex:1"><label>Skip shelves (e.g. 544, 552)</label><input type="text" id="arSkip" style="width:100%" placeholder="optional"></div>
+      <div style="flex:1"><label>Skip shelves (e.g. 544, 552)</label><input type="text" id="arSkip" style="width:100%" placeholder="optional"><div class="note" style="margin:4px 0 0">Always skipped: 321, 329, 337, 345, 353, 367, 375, 383, 391, 399, 407</div></div>
       <div><label>List name (e.g. Container 12)</label><input type="text" id="arName" maxlength="60" style="min-width:180px;width:220px" placeholder="optional"></div>
       <button class="btn" id="arGo" type="button">Assign shelves</button>
     </div>
@@ -10717,6 +10717,7 @@ function norm(h){return String(h||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 function findCol(H,names){var i,j,n;for(i=0;i<H.length;i++){n=norm(H[i]);for(j=0;j<names.length;j++)if(n===names[j])return i;}for(i=0;i<H.length;i++){n=norm(H[i]);for(j=0;j<names.length;j++)if(n.indexOf(names[j])>=0)return i;}return -1;}
 function bkey(b){b=String(b==null?'':b).toUpperCase().replace(/\s+/g,'');var m=b.match(/^([A-Z]*)0*(\d+)$/);return m?m[1]+parseInt(m[2],10):b;}
 function bnum(k){var m=String(k).match(/(\d+)$/);return m?parseInt(m[1],10):NaN;}
+var ALWAYS_SKIP=[321,329,337,345,353,367,375,383,391,399,407];
 function floorOf(n){if(isNaN(n))return 0;if(n>=146&&n<=589)return 3;if(n>=590)return 2;return 0;}
 function baseOf(s){var t=String(s).trim(),m=t.replace(/\s*\([^)]*\)\s*$/,'');if(m!==t)return m.toLowerCase();var p=t.split('_');if(p.length>2){p.pop();return p.join('_').toLowerCase();}return t.toLowerCase();}
 function dcode(s){var m=String(s).match(/(?:^|[^A-Za-z0-9])(D\d+[A-Za-z]?)(?![A-Za-z0-9])/i);return m?m[1].toUpperCase():'';}
@@ -10783,6 +10784,7 @@ function fmtShelf(n,pre,w){var s=String(n);while(s.length<w)s='0'+s;return pre+s
 function assign(){
  var lim=Math.max(1,parseInt($('arLim').value,10)||400),fl=$('arFloor').value,end=Math.max(146,parseInt($('arEnd').value,10)||1002),mode=$('arBy').value,
   pre=String($('arPre').value||'').toUpperCase().replace(/\s+/g,''),w=Math.max(0,parseInt($('arW').value,10)||0),skip={};
+ ALWAYS_SKIP.forEach(function(n){skip['#'+n]=1;});   /* the owner's fixed list: these bins never get arrival goods */
  String($('arSkip').value||'').split(/[\s,;]+/).forEach(function(t){if(t){var k=bkey(t);skip[k]=1;var x=bnum(k);if(!isNaN(x))skip['#'+x]=1;}});
  var LM=limMap(),limOf=function(a){var k=String(a||'').toUpperCase(),v=+LM[k];if(v>0)return v;v=+ART_DEF[k];return v>0?v:lim;};   // each article can have its own shelf limit
  var sh={}; // key -> {label,n,occ,art:{},skus:{},base:occ}
