@@ -1,0 +1,23 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto'),fs=require('fs');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+(async()=>{const now=Date.now(),AL=['inv','ledger','scan','hht','reorder','returns','reviews','upload','tools'];
+await admin('reset');await admin('seed',{docs:[{p:'users/u_boss',d:{id:'u_boss',loginId:'boss',label:'Boss',role:'owner',allow:AL,deny:[],noGuide:true,salt:'s',hash:sha('s','pw')},t:now-9e5},{p:'meta/appsettings',d:{otp:false},t:now-9e5}]});
+fs.writeFileSync('/tmp/st/ar-inv.csv','Shelf,Master SKU,Qty\n200,AT_A_D10_Black,395\n201,AT_B_D10_Blue,373\n202,AT_C_Bracket_Black,388\n203,AT_S_Solid_Black,497\n');
+fs.writeFileSync('/tmp/st/ar-new.csv','CTN NO.,Model,Total,Qty in CTN,article\n1,AT_A_D10_Black,120,120,D10\n1,AT_B_D10_Blue,85,85,D10\n2,AT_C_Bracket_Black,60,60,BRACKET\n2,AT_S_Solid_Black,20,20,SOLID\n3,AT_N_D10_Black,1015,1015,D10\n');
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const cx=await br.newContext({viewport:{width:1400,height:900}});await cx.addInitScript('window.__cid="ar"');const p=await cx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message.slice(0,150)));
+await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId','boss');await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(5500);
+for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+await p.evaluate(()=>document.querySelector('button[data-tab="arr"]').click());await p.waitForTimeout(800);
+await p.setInputFiles('#arInv','/tmp/st/ar-inv.csv');await p.waitForTimeout(1500);await p.setInputFiles('#arFile','/tmp/st/ar-new.csv');await p.waitForTimeout(1500);
+console.log('loaded:',await p.textContent('#arInvI'),'|',await p.textContent('#arFileI'));
+await p.selectOption('#arFloor','all');await p.evaluate(()=>{const b=[...document.querySelectorAll('#arr button')].find(x=>/Assign shelves/.test(x.textContent));b.click()});await p.waitForTimeout(600);await p.evaluate(()=>{const b=[...document.querySelectorAll('#arr button')].find(x=>/Assign shelves/.test(x.textContent));b.click()});await p.waitForTimeout(2000);
+const R=await p.evaluate(()=>[...document.querySelectorAll('#arOut table tbody tr')].map(tr=>[...tr.children].map(td=>td.innerText.trim().replace(/\n/g,' / '))));R.forEach(r=>console.log('   ',r.slice(1,7).join(' | ')));
+const parts={};R.forEach(r=>{const sku=r[3].split(' / ')[0];(parts[sku]=parts[sku]||[]).push(+r[4])});console.log('parts',JSON.stringify(parts));
+const chk=(sku,want)=>{const P=parts[sku]||[];const odd=P.filter(q=>q%10).length;console.log((want(P,odd)?'ok   ':'FAIL ')+sku+' → '+P.join(' + '))};
+chk('AT_A_D10_Black',(P,odd)=>odd===0&&P.reduce((a,b)=>a+b,0)===120&&!P.includes(5));
+chk('AT_B_D10_Blue',(P,odd)=>odd<=1&&P.reduce((a,b)=>a+b,0)===85&&P.includes(20));
+chk('AT_C_Bracket_Black',(P,odd)=>odd===0&&P.includes(10)&&P.reduce((a,b)=>a+b,0)===60);
+chk('AT_S_Solid_Black',(P,odd)=>P.includes(3));
+chk('AT_N_D10_Black',(P,odd)=>odd<=1&&P.reduce((a,b)=>a+b,0)===1015);
+console.log('errs',JSON.stringify(errs));await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,400));process.exit(1)});
