@@ -47,7 +47,7 @@ body.hht #scam,body.hht #sphotow{display:none !important}
 /* PICKER SCREEN (phone / HHT): one job - scan the bin, scan the covers. No settings to choose. */
 .mp{max-width:100%;box-sizing:border-box;overflow-x:hidden}.scanrow #scan{min-width:0}.tl{max-width:100%}
 #pnx{display:none}
-body.picker #sqo,body.picker #sphotow,body.picker #tall,body.picker #tnone,body.picker #thide,body.picker .ck label,body.picker #mh+.sm,body.picker #tbl td:first-child,body.picker .tl thead th:first-child,body.picker #tbl td:last-child,body.picker .tl thead th:last-child{display:none !important}
+body.picker #sqo,body.picker #sphotow,body.picker #mh+.sm,body.picker #tbl td:first-child,body.picker .tl thead th:first-child,body.picker #tbl td:last-child,body.picker .tl thead th:last-child{display:none !important}
 body.picker .mp{padding:12px;margin-top:8px}
 body.picker #mh{font-size:17px}
 body.picker .shelf{padding:14px 16px;border-width:2px;border-color:var(--or)}body.picker .shelf b{font-size:26px}
@@ -60,7 +60,7 @@ body.picker .scanrow{gap:6px}body.picker .scanrow #sadd,body.picker .scanrow #sc
 body.picker.hht .scanrow #scam{display:none}
 body.picker #sfb{font-size:19px;min-height:54px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);word-break:break-word}
 body.picker #sfin{width:100%;min-height:56px;font-size:18px;font-weight:800;background:var(--ok);color:#fff;border-color:var(--ok)}
-body.picker .ck{margin:8px 0}body.picker .prog{font-size:16px}
+body.picker .ck{margin:8px 0;gap:6px}body.picker .ck button{min-height:44px;padding:0 10px}body.picker .ck label{min-height:44px}body.picker .prog{font-size:16px}
 body.picker #tbl tr.on{opacity:.45}body.picker #tbl td{font-size:15px;padding:9px 8px}
 body.picker #psum{margin-top:8px;font-size:14px;font-weight:600;color:var(--mut)}
 .as{margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;min-width:230px;background:var(--card)}.as .h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.as .pkbar{margin:6px 0 4px}
@@ -570,8 +570,8 @@ function scanCode(v){if(!MU||!v)return;if(isPlanBin(v)){setBin(binOf(v));return}
   const mq=String(v).match(/^(.*?)\s*[*xX×]\s*(\d+)$/);   // "SKU*5" = five pieces of one SKU: keep it whole
   for(const c of (mq&&isPlanSku(mq[1])?[v]:splitCodes(v))){if(MU.mode==='scan'&&!MU.rev)scanOne(c);else tickOne(mq&&isPlanSku(mq[1])?mq[1]:c)}afterScan()}
 $('thide').onchange=drawTicks;
-$('tall').onclick=()=>{if(!MU||MU.mode==='scan')return;MU.plan.forEach((p,i)=>{if(vis(MU,i)&&!MU.ticks[i])myProg(MU).t[i]=1});putProg(MU);derive(MU);save();drawTicks();draw()};
-$('tnone').onclick=()=>{if(!MU||MU.mode==='scan')return;MU.plan.forEach((p,i)=>{if(vis(MU,i)&&MU.ticks[i])setTick(MU,i,false)});save();drawTicks();draw()};
+$('tall').onclick=()=>{if(!MU)return;if(MU.mode==='scan'){fb('This is a scan list — pieces are counted by scanning, so “Tick all” is not used here.',false);return}MU.plan.forEach((p,i)=>{if(vis(MU,i)&&!MU.ticks[i])myProg(MU).t[i]=1});putProg(MU);derive(MU);save();drawTicks();draw()};
+$('tnone').onclick=()=>{if(!MU)return;if(MU.mode==='scan'){fb('This is a scan list — use “Undo last” to take a scan back.',false);return}MU.plan.forEach((p,i)=>{if(vis(MU,i)&&MU.ticks[i])setTick(MU,i,false)});save();drawTicks();draw()};
 $('mgo').onclick=doMatch;
 $('mx').onclick=()=>{if(MU&&pend(MU).length&&$('mx').dataset.c!=='1'){showMissing('Not finished');$('mx').dataset.c='1';$('mx').textContent='Close anyway';return}$('mx').dataset.c='';$('mx').textContent='Close';$('miss').style.display='none';$('mp').classList.remove('on');MU=null;camStop()};
 $('mu').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{$('mt').value=(await fileRows(f)).map(r=>r.join('\t')).join('\n');doMatch()}catch(err){msg('Could not read '+f.name)}};
