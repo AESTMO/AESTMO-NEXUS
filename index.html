@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=105;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=106;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10611,12 +10611,12 @@ function mineCalc(){var L=LISTS[CUR];AR=L?L.rows.map(function(r){return artOf(r[
  $('qrSendB').style.display=L&&canSend()?'':'none';var box=$('qrMine');if(MYP){box.style.display='block';box.innerHTML=(MYA?'Your part: '+e(MYP.map(lineTxt).join('  +  ')):'Showing the whole list (your part: '+e(MYP.map(lineTxt).join('  +  '))+')')+(canSend()?' <button class="btn ghost" id="qrAllV" type="button" style="margin-left:8px">'+(MYA?'Show whole list':'Show only my part')+'</button>':'');}else box.style.display='none';}
 function lineTxt(a){var f=String(a.from||'').trim(),t=String(a.to||'').trim();return (artsOf(a).length?artsOf(a).join(', '):'All articles')+(f||t?' · Shelf '+(f||'start')+' to '+(t||'end'):' · all shelves');}
 function mineRow(i){if(!MYA)return true;for(var k=0;k<MYA.length;k++)if(inLine(MYA[k],i))return true;return false;}
-function sendDraw(A){var L=LISTS[CUR];if(!L)return;var arts={};AR.forEach(function(a){arts[a]=(arts[a]||0)+1;});var an=Object.keys(arts).sort(function(a,b){return arts[b]-arts[a];});
+function sendDraw(A){var L=LISTS[CUR];if(!L)return;var arts={},first={};AR.forEach(function(a,i){arts[a]=(arts[a]||0)+1;var n=SN[i]||1e9;if(first[a]===undefined||n<first[a])first[a]=n;});var an=Object.keys(arts).sort(function(a,b){return first[a]-first[b];});   /* articles in the order they come in the shelf-wise SKU list (line wise), not by how many */
  var us=Object.keys(USERS).map(function(k){return USERS[k];}).filter(function(u){return u&&!u.blocked;}).sort(function(a,b){return String(a.label||a.loginId||'').localeCompare(String(b.label||b.loginId||''));});
  $('qrSendRows').innerHTML=A.map(function(a,k){var cnt=0,done=0,taken={};A.forEach(function(o,j){if(j!==k)artsOf(o).forEach(function(x){taken[x]=1;});});L.rows.forEach(function(r,i){if(inLine(a,i)){cnt++;if(M[i]&&M[i].f!=null)done++;}});
   return '<div class="qr-sr" data-k="'+k+'"><div><label>Person</label><select class="su"><option value="">Choose…</option>'+us.map(function(u){return '<option value="'+e(u.id)+'"'+(u.id===a.uid?' selected':'')+'>'+e(u.label||u.loginId||u.id)+'</option>';}).join('')+'</select></div>'+
    '<div><label>Article (tick one or more)</label><details class="sa"'+(OPENK===k?' open':'')+'><summary>'+e(artsOf(a).length?artsOf(a).join(', '):'All articles')+'</summary><div class="sal">'+
-     (an.filter(function(x){return !taken[x]||artsOf(a).indexOf(x)>=0;}).map(function(x){return '<label><input type="checkbox" value="'+e(x)+'"'+(artsOf(a).indexOf(x)>=0?' checked':'')+'> '+e(x)+' <small>('+arts[x]+')</small></label>';}).join('')||'<span class="note" style="margin:0">Every article is already given to someone.</span>')+'</div></details></div>'+
+     (an.filter(function(x){return !taken[x]||artsOf(a).indexOf(x)>=0;}).map(function(x){return '<label><input type="checkbox" value="'+e(x)+'"'+(artsOf(a).indexOf(x)>=0?' checked':'')+'> '+e(x)+' <small>('+arts[x]+')</small></label>';}).join('')||'<span class="note" style="margin:0">Every article is already given to someone.</span>')+'<button class="btn sad" type="button" style="width:100%;margin-top:6px;position:sticky;bottom:0">Done</button></div></details></div>'+
    '<div><label>Shelf from</label><input class="sf" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 1" value="'+e(a.from||'')+'"></div><div><label>Shelf to</label><input class="st" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 500" value="'+e(a.to||'')+'"></div>'+
    '<span class="cnt">'+cnt+' SKUs'+(cnt?' · '+done+' filled':'')+'</span><button class="btn ghost sx" type="button">Remove</button></div>';}).join('')||'<p class="note" style="margin:8px 0 0">Nobody yet — press “+ Add person”.</p>';}
 var SENDA=[],OPENK=-1;function sendRead(){OPENK=-1;[].forEach.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r,k){var d=r.querySelector('details.sa');if(d&&d.open)OPENK=k;});SENDA=[].map.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r){var u=r.querySelector('.su').value,U=USERS[u];return {uid:u,name:U?(U.label||U.loginId||u):'',arts:[].map.call(r.querySelectorAll('.sa input:checked'),function(c){return c.value;}),from:r.querySelector('.sf').value.replace(/[^0-9]/g,''),to:r.querySelector('.st').value.replace(/[^0-9]/g,'')};});return SENDA;}
@@ -10682,6 +10682,11 @@ $('qrSendX').addEventListener('click',function(){$('qrSend').style.display='none
 $('qrSendAdd').addEventListener('click',function(){sendRead();SENDA.push({uid:'',name:'',arts:[],from:'',to:''});sendDraw(SENDA);});
 $('qrSendRows').addEventListener('click',function(ev){var b=ev.target.closest('.sx');if(!b)return;sendRead();SENDA.splice(+b.closest('.qr-sr').dataset.k,1);sendDraw(SENDA);});
 $('qrSendRows').addEventListener('change',function(){sendRead();sendDraw(SENDA);});
+/* the article list closes with its Done button, with Esc, or by a click anywhere outside it */
+function artClose(){[].forEach.call($('qrSendRows').querySelectorAll('details.sa[open]'),function(d){d.open=false;});}
+$('qrSendRows').addEventListener('click',function(ev){if(ev.target.closest('.sad')){ev.preventDefault();artClose();}});
+document.addEventListener('click',function(ev){if(!ev.target.closest||!ev.target.closest('#qrSendRows details.sa'))artClose();});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape')artClose();});
 $('qrSendSave').addEventListener('click',function(){if(!db||!CUR||!canSend())return;var A=sendRead().filter(function(a){return a.uid;});var doc={kind:'asg',list:CUR,a:A,ts:Date.now(),by:uname()};ASG[CUR]=doc;
  db.doc('qtyremark/'+CUR+'_asg').set(doc).then(function(){msg(A.length?'Sent: '+A.map(function(a){return a.name+' — '+lineTxt(a);}).join('; '):'Nobody is assigned now — everyone sees the whole list.',true);}).catch(function(x){msg('Could not save: '+(x&&x.message||x));});sendDraw(A);mineCalc();draw();});
 $('qrMapB').addEventListener('click',function(){$('qrMapF').value='';$('qrMapF').click();});
