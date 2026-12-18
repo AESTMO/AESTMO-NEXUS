@@ -24,7 +24,7 @@ console.log('Picker on the phone');
 const p=await sess('ravi',true);const pf=frame(p);const t0=Date.now();
 await pf.evaluate(()=>document.querySelector('#pkl [data-a=match]').click());await p.waitForTimeout(1200);await p.screenshot({path:'/tmp/st/pick-a.png'});
 const vis=await pf.evaluate(()=>['sqo','sphotow','tall','tnone','scam','sund','sfin','scan','pnx'].map(id=>id+':'+(getComputedStyle(document.getElementById(id)).display!=='none'?'shown':'hidden')).join(' '));console.log('   picker controls:',vis);
-ok(/sqo:hidden/.test(vis)&&/sphotow:hidden/.test(vis)&&/tall:hidden/.test(vis)&&/sfin:shown/.test(vis)&&/pnx:shown/.test(vis),'extra options are hidden for the picker');
+ok(/sqo:hidden/.test(vis)&&/sphotow:hidden/.test(vis)&&/tall:shown/.test(vis)&&/sfin:shown/.test(vis)&&/pnx:shown/.test(vis),'picker: Pieces-per-scan and Scan photo hidden; the Tick all line is shown');
 const ow=await pf.evaluate(()=>({w:document.documentElement.scrollWidth,vw:innerWidth}));ok(ow.w<=ow.vw+1,'picker screen fits the phone width',ow);
 const scan=async c=>{await pf.evaluate(c=>{const i=document.getElementById('scan');i.value=c;i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))},c);await p.waitForTimeout(500)};
 console.log('   next card:',(await pf.textContent('#pnx')).replace(/\s+/g,' '));

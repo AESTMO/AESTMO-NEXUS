@@ -30,7 +30,14 @@ button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,.fl:focus-wi
 .pps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px;font-size:13.5px}
 .pps .chip{min-height:32px;min-width:38px;padding:0 10px;border-radius:99px;justify-content:center}.pps .chip.on{background:var(--or);color:#fff;border-color:var(--or)}
 .pps #sq{width:76px;min-height:34px;font-size:15px;font-weight:700;text-align:center;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
-.camw{display:none;margin-top:10px;position:relative;max-width:520px}.camw video{width:100%;border-radius:12px;background:#000;display:block}.camw button{position:absolute;right:8px;top:8px}
+.camw{display:none;margin-top:10px;position:relative;max-width:520px}
+/* camera light: GREEN = right scan, RED = wrong scan. A coloured frame + a big mark over the picture for a moment, and the small lamp stays in that colour until the next scan */
+#caml{position:absolute;inset:0;border-radius:12px;pointer-events:none;border:0 solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+#caml b{font-size:84px;line-height:1;color:#fff;opacity:0;text-shadow:0 2px 12px rgba(0,0,0,.6)}#caml span{max-width:92%;padding:4px 10px;border-radius:8px;font-weight:800;font-size:15px;color:#fff;opacity:0;word-break:break-word}
+#caml::after{content:"";position:absolute;left:10px;top:10px;width:22px;height:22px;border-radius:50%;background:#9ca3af;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+#caml.ok::after{background:#16a34a;box-shadow:0 0 14px 4px rgba(22,163,74,.9)}#caml.bad::after{background:#dc2626;box-shadow:0 0 14px 4px rgba(220,38,38,.9)}
+#caml.ok.fl{border:10px solid #16a34a;background:rgba(22,163,74,.38)}#caml.bad.fl{border:10px solid #dc2626;background:rgba(220,38,38,.45)}
+#caml.fl b,#caml.fl span{opacity:1}#caml.ok.fl span{background:#15803d}#caml.bad.fl span{background:#b91c1c}.camw video{width:100%;border-radius:12px;background:#000;display:block}.camw button{position:absolute;right:8px;top:8px}
 .ap{margin-top:16px;padding:16px;display:none}.ap.on{display:block}.ap h2{margin:0 0 4px;font-size:18px}
 .ap select,.ap input[type=text],.ap input[type=number],#pby{min-height:40px;font-size:15px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .pk{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}.pk:last-child{border-bottom:0}.pk b{font-size:16px}
@@ -118,7 +125,7 @@ body.picker #psum{margin-top:8px;font-size:14px;font-weight:600;color:var(--mut)
 <div class="pps" id="sqo"><span><b>Pieces per scan</b> <span class="sm">(optional)</span></span><span id="chips"></span><span>Custom</span><input id="sq" type="number" min="1" value="1" inputmode="numeric"><span class="sm" id="sqh">Each scan counts 1 piece.</span><input type="checkbox" id="skeep" checked hidden><label style="display:flex;gap:5px;align-items:center;margin-left:auto"><input type="checkbox" id="sfull" style="width:18px;height:18px;accent-color:var(--or)"> Full qty on scan</label></div>
 <div class="acts" style="margin-top:10px"><button class="pri mgr" id="smx">⬇ Minus Excel</button><button id="sfin">✔ Finish &amp; check missing</button></div><div id="psum" class="pkonly"></div>
 <div class="ck"><span class="prog" id="tp">0 / 0 ticked</span><input type="hidden" id="ts"><button id="tall">Tick all</button><button id="tnone">Untick all</button><label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="thide" style="width:18px;height:18px"> Hide ticked</label></div>
-<div class="camw" id="camw"><video id="camv" playsinline muted></video><button id="camx">✕ Close camera</button></div>
+<div class="camw" id="camw"><video id="camv" playsinline muted></video><div id="caml"><b></b><span></span></div><button id="camx">✕ Close camera</button></div>
 <div class="scanrow"><input id="scan" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Click here, then scan — Enter is sent by the scanner"><button class="pri" id="sadd">Add</button><button id="scam">📷 Camera</button><label class="fl" id="sphotow"><span class="btn">📷 Scan photo</span><input type="file" id="sphoto" accept="image/*" capture="environment"></label><button id="sund">↩ Undo last</button></div></div>
 <div id="miss" style="display:none;margin:0 0 10px;padding:12px 14px;border-radius:8px;border:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)"></div><div id="sfb" style="font-weight:700;font-size:18px;margin:0 0 8px;min-height:27px"></div>
 <div class="tl"><table><thead><tr><th style="width:44px">✓</th><th class="n">Bin</th><th>Master SKU</th><th class="n">Qty</th><th class="n" id="sch">Scanned</th><th>Picked By</th></tr></thead><tbody id="tbl"></tbody></table></div>
@@ -584,7 +591,8 @@ $('tbody').addEventListener('change',e=>{const i=e.target.closest('input.pbi');i
 /* ---------- scan to minus ---------- */
 let lastScan=[];
 function beep(ok){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.frequency.value=ok?1200:300;o.connect(g);g.connect(c.destination);g.gain.value=.15;o.start();o.stop(c.currentTime+(ok?.08:.35));setTimeout(()=>{try{c.close()}catch(e){}},600)}catch(e){}}
-function fb(t,ok){$('sfb').textContent=t;$('sfb').style.color=ok?'var(--ok)':'var(--bad)';beep(ok)}
+let camlT=0;function camLight(t,ok){const l=$('caml');if(!l)return;l.className=(ok?'ok':'bad')+' fl';l.firstChild.textContent=ok?'✓':'✗';l.lastChild.textContent=String(t||'').slice(0,90);clearTimeout(camlT);camlT=setTimeout(()=>{l.classList.remove('fl')},ok?900:1800);if(!ok)try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch(e){}}
+function fb(t,ok){$('sfb').textContent=t;$('sfb').style.color=ok?'var(--ok)':'var(--bad)';beep(ok);camLight(t,ok)}
 function take(u,j,n){const m=myProg(u),t=Date.now();m.s[j]=(+m.s[j]||0)+n;if(!m.a)m.a=t;m.z=t;(m.rt||(m.rt={}))[j]=t;derive(u)}
 let wrongT=0;function wrong(u){try{const m=myProg(u);m.x=(+m.x||0)+1;clearTimeout(wrongT);wrongT=setTimeout(()=>putProg(u),1500)}catch(e){}}
 function scanOne(code){const u=MU;if(!u||u.mode!=='scan'||u.rev)return;
