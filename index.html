@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=104;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=105;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10509,6 +10509,11 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-mine{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(37,99,235,.10);color:#1d4ed8;font-weight:800}
 #qr .qr-sr{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
 #qr .qr-sr label{display:block;font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:3px}#qr .qr-sr select,#qr .qr-sr input{min-height:38px}
+#qr .qr-sr details.sa{position:relative;min-width:200px;max-width:320px}
+#qr .qr-sr details.sa summary{min-height:38px;display:flex;align-items:center;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-weight:700;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qr .qr-sr details.sa summary::after{content:"▾";margin-left:auto;padding-left:8px}
+#qr .qr-sr .sal{position:absolute;z-index:30;top:42px;left:0;min-width:240px;max-height:300px;overflow:auto;padding:8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card,#fff);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#qr .qr-sr .sal label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:inherit;margin:0;padding:6px 4px;cursor:pointer}#qr .qr-sr .sal input{min-height:0;width:18px;height:18px}
 #qr .qr-sr .cnt{font-size:12px;font-weight:700;color:var(--ink-2);align-self:center}
 #qr .qr-pps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 #qr .qr-pps button{min-width:44px;min-height:38px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:inherit;font-weight:800;cursor:pointer}
@@ -10600,19 +10605,21 @@ function artOf(sku){var t=String(sku).replace(/_/g,' ').toLowerCase();for(var i=
 var ASG={},USERS={},MYA=null,MYP=null,ALLV=false,AR=[];
 function myRole(){var u=USERS[uid()];return u?String(u.role||''):'';}
 function canSend(){var L=LISTS[CUR];return isAdm()||(!!L&&L.uid===uid())||/^(owner|manager|developer|invplan)$/.test(myRole());}
-function inLine(a,i){if(a.art&&a.art!=='*'&&AR[i]!==a.art)return false;var f=parseInt(a.from,10),t=parseInt(a.to,10);if(isFinite(f)||isFinite(t)){var n=shNum(SH[i]);if(!isFinite(n))return false;if(isFinite(f)&&n<f)return false;if(isFinite(t)&&n>t)return false;}return true;}
+function artsOf(a){return (a.arts&&a.arts.length)?a.arts:((a.art&&a.art!=='*')?[a.art]:[]);}   /* old lines kept one article in a.art */
+function inLine(a,i){var as=artsOf(a);if(as.length&&as.indexOf(AR[i])<0)return false;var f=parseInt(a.from,10),t=parseInt(a.to,10);if(isFinite(f)||isFinite(t)){var n=shNum(SH[i]);if(!isFinite(n))return false;if(isFinite(f)&&n<f)return false;if(isFinite(t)&&n>t)return false;}return true;}
 function mineCalc(){var L=LISTS[CUR];AR=L?L.rows.map(function(r){return artOf(r[0]);}):[];var A=(ASG[CUR]&&ASG[CUR].a)||[],me=uid(),mine=A.filter(function(a){return a.uid===me;});MYP=mine.length?mine:null;MYA=(MYP&&!(ALLV&&canSend()))?MYP:null;   /* a person with lines sees only his part - a manager too, but he gets a button to see the whole list */
  $('qrSendB').style.display=L&&canSend()?'':'none';var box=$('qrMine');if(MYP){box.style.display='block';box.innerHTML=(MYA?'Your part: '+e(MYP.map(lineTxt).join('  +  ')):'Showing the whole list (your part: '+e(MYP.map(lineTxt).join('  +  '))+')')+(canSend()?' <button class="btn ghost" id="qrAllV" type="button" style="margin-left:8px">'+(MYA?'Show whole list':'Show only my part')+'</button>':'');}else box.style.display='none';}
-function lineTxt(a){var f=String(a.from||'').trim(),t=String(a.to||'').trim();return (a.art&&a.art!=='*'?a.art:'All articles')+(f||t?' · Shelf '+(f||'start')+' to '+(t||'end'):' · all shelves');}
+function lineTxt(a){var f=String(a.from||'').trim(),t=String(a.to||'').trim();return (artsOf(a).length?artsOf(a).join(', '):'All articles')+(f||t?' · Shelf '+(f||'start')+' to '+(t||'end'):' · all shelves');}
 function mineRow(i){if(!MYA)return true;for(var k=0;k<MYA.length;k++)if(inLine(MYA[k],i))return true;return false;}
 function sendDraw(A){var L=LISTS[CUR];if(!L)return;var arts={};AR.forEach(function(a){arts[a]=(arts[a]||0)+1;});var an=Object.keys(arts).sort(function(a,b){return arts[b]-arts[a];});
  var us=Object.keys(USERS).map(function(k){return USERS[k];}).filter(function(u){return u&&!u.blocked;}).sort(function(a,b){return String(a.label||a.loginId||'').localeCompare(String(b.label||b.loginId||''));});
- $('qrSendRows').innerHTML=A.map(function(a,k){var cnt=0,done=0;L.rows.forEach(function(r,i){if(inLine(a,i)){cnt++;if(M[i]&&M[i].f!=null)done++;}});
+ $('qrSendRows').innerHTML=A.map(function(a,k){var cnt=0,done=0,taken={};A.forEach(function(o,j){if(j!==k)artsOf(o).forEach(function(x){taken[x]=1;});});L.rows.forEach(function(r,i){if(inLine(a,i)){cnt++;if(M[i]&&M[i].f!=null)done++;}});
   return '<div class="qr-sr" data-k="'+k+'"><div><label>Person</label><select class="su"><option value="">Choose…</option>'+us.map(function(u){return '<option value="'+e(u.id)+'"'+(u.id===a.uid?' selected':'')+'>'+e(u.label||u.loginId||u.id)+'</option>';}).join('')+'</select></div>'+
-   '<div><label>Article</label><select class="sa"><option value="*">All articles</option>'+an.map(function(x){return '<option value="'+e(x)+'"'+(x===a.art?' selected':'')+'>'+e(x)+' ('+arts[x]+')</option>';}).join('')+'</select></div>'+
+   '<div><label>Article (tick one or more)</label><details class="sa"'+(OPENK===k?' open':'')+'><summary>'+e(artsOf(a).length?artsOf(a).join(', '):'All articles')+'</summary><div class="sal">'+
+     (an.filter(function(x){return !taken[x]||artsOf(a).indexOf(x)>=0;}).map(function(x){return '<label><input type="checkbox" value="'+e(x)+'"'+(artsOf(a).indexOf(x)>=0?' checked':'')+'> '+e(x)+' <small>('+arts[x]+')</small></label>';}).join('')||'<span class="note" style="margin:0">Every article is already given to someone.</span>')+'</div></details></div>'+
    '<div><label>Shelf from</label><input class="sf" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 1" value="'+e(a.from||'')+'"></div><div><label>Shelf to</label><input class="st" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 500" value="'+e(a.to||'')+'"></div>'+
    '<span class="cnt">'+cnt+' SKUs'+(cnt?' · '+done+' filled':'')+'</span><button class="btn ghost sx" type="button">Remove</button></div>';}).join('')||'<p class="note" style="margin:8px 0 0">Nobody yet — press “+ Add person”.</p>';}
-var SENDA=[];function sendRead(){SENDA=[].map.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r){var u=r.querySelector('.su').value,U=USERS[u];return {uid:u,name:U?(U.label||U.loginId||u):'',art:r.querySelector('.sa').value,from:r.querySelector('.sf').value.replace(/[^0-9]/g,''),to:r.querySelector('.st').value.replace(/[^0-9]/g,'')};});return SENDA;}
+var SENDA=[],OPENK=-1;function sendRead(){OPENK=-1;[].forEach.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r,k){var d=r.querySelector('details.sa');if(d&&d.open)OPENK=k;});SENDA=[].map.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r){var u=r.querySelector('.su').value,U=USERS[u];return {uid:u,name:U?(U.label||U.loginId||u):'',arts:[].map.call(r.querySelectorAll('.sa input:checked'),function(c){return c.value;}),from:r.querySelector('.sf').value.replace(/[^0-9]/g,''),to:r.querySelector('.st').value.replace(/[^0-9]/g,'')};});return SENDA;}
 function cls(q,m){return !m||m.f==null?'':(m.f>=q?' full':' short');}
 function state(i){var L=LISTS[CUR],m=M[i],q=L.rows[i][1];return {m:m,q:q,filled:!!m&&m.f!=null,short:!!m&&m.f!=null&&m.f<q};}
 function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0,tn=0,tp=0;L.rows.forEach(function(r,i){if(!mineRow(i))return;tn++;tp+=r[1];var m=M[i];if(!m)return;if(m.r)rm++;if(m.f!=null){fl++;fp+=m.f;if(m.f<r[1]){ss++;sp+=r[1]-m.f;}}});
@@ -10672,7 +10679,7 @@ document.addEventListener('click',function(ev){if(ev.target&&ev.target.id==='qim
 $('qrSendB').addEventListener('click',function(){if(!canSend())return;SENDA=JSON.parse(JSON.stringify((ASG[CUR]&&ASG[CUR].a)||[]));$('qrSend').style.display='block';sendDraw(SENDA);});
 $('qrMine').addEventListener('click',function(ev){if(ev.target.id!=='qrAllV')return;ALLV=!ALLV;mineCalc();more=0;draw();});
 $('qrSendX').addEventListener('click',function(){$('qrSend').style.display='none';});
-$('qrSendAdd').addEventListener('click',function(){sendRead();SENDA.push({uid:'',name:'',art:'*',from:'',to:''});sendDraw(SENDA);});
+$('qrSendAdd').addEventListener('click',function(){sendRead();SENDA.push({uid:'',name:'',arts:[],from:'',to:''});sendDraw(SENDA);});
 $('qrSendRows').addEventListener('click',function(ev){var b=ev.target.closest('.sx');if(!b)return;sendRead();SENDA.splice(+b.closest('.qr-sr').dataset.k,1);sendDraw(SENDA);});
 $('qrSendRows').addEventListener('change',function(){sendRead();sendDraw(SENDA);});
 $('qrSendSave').addEventListener('click',function(){if(!db||!CUR||!canSend())return;var A=sendRead().filter(function(a){return a.uid;});var doc={kind:'asg',list:CUR,a:A,ts:Date.now(),by:uname()};ASG[CUR]=doc;
