@@ -1,0 +1,18 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+(async()=>{const now=Date.now();const U=(id,role)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id,role,allow:['inv','scan'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
+const plan=[];for(let b=146;b<=300;b+=5)plan.push({sku:'SKU '+b,q:10,bin:String(b),by:'',i:plan.length,s:0});
+const seed=[U('boss','manager'),U('gagan','picker'),{p:'meta/appsettings',d:{otp:false}},{p:'qim/meta',d:{name:'inv.csv',h:['Sku','Shelf','Available Stock'],sku:0,sh:1,av:2,tt:-1,n:plan.length,ver:'v1',fold:{}}},{p:'qim/inv_v1_0',d:{ver:'v1',n:0,rows:plan.map(p=>[p.sku,p.bin,'500'])}},
+ {p:'qim/up_1_a',d:{id:'1_a',file:'list.csv',by:'Boss',at:now,asked:310,picked:0,planQ:310,plan,errs:[],deltas:[],rev:false,lock:false,mode:'scan',cf:1,v:2,asg:[{uid:'u_gagan',name:'gagan',from:'',to:''}]}}];
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+for(const [id,phone] of [['boss',false],['gagan',true]]){const cx=await br.newContext(phone?{viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,permissions:['camera'],userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'}:{viewport:{width:1280,height:1000},permissions:['camera']});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message.slice(0,150)));
+ await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId',id);await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+ if(!phone){await p.evaluate(()=>document.querySelector('button[data-tab="qim"]').click());await p.waitForTimeout(3500)}
+ const f=p.frames().find(x=>x!==p.mainFrame()&&x.url().startsWith('about:srcdoc'));await f.evaluate(()=>document.querySelector('[data-a=match]').click());await p.waitForTimeout(1200);if(!phone){await f.evaluate(()=>document.getElementById('scam').click());await p.waitForTimeout(1500)}
+ const o=await f.evaluate(()=>['sqo','smx','tp','camw','scan','sund','sfb','tbl'].map(i=>{const e=document.getElementById(i),r=e.getBoundingClientRect();return [i,e.offsetParent!==null&&r.height>0?Math.round(r.top+scrollY):null]}));
+ const vis=o.filter(x=>x[1]!==null);console.log(id,'order top→bottom:',vis.slice().sort((a,b)=>a[1]-b[1]).map(x=>x[0]).join(' → '),'| errs',JSON.stringify(errs));
+ await f.evaluate(()=>{document.getElementById('scan').value='146';document.getElementById('sadd').click()});await p.waitForTimeout(500);console.log(id,'scan still works:',await f.textContent('#sfb'));
+ await f.evaluate(()=>document.getElementById('shelfTop')||0);const el=await f.$('#mp');await (phone?p:el).screenshot({path:'/tmp/st/ord-'+id+'.png'});await cx.close()}
+await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,400));process.exit(1)});
