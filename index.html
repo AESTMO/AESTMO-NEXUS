@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=120;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=121;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1085,6 +1085,7 @@ body.boot nav>button:nth-of-type(1){animation-delay:.55s;} body.boot nav>button:
     </div>
     <div class="qr-pps" id="qrPps"><b>Pieces per scan / per tap</b> <span class="note" style="margin:0">(optional)</span> <button type="button" data-n="1">1</button><button type="button" data-n="5">5</button><button type="button" data-n="10">10</button><button type="button" data-n="12">12</button><button type="button" data-n="24">24</button></div>
     <div class="qr-fb" id="qrFb"></div>
+    <div class="qr-done" id="qrDone"></div>
     <div class="qr-head"><span class="n">Serial no</span><span>Master Sku</span><span class="n">Order</span><span class="n">Remove &#9998;</span><span class="n">Shelf</span><span>Check by</span></div>
     <div id="qrList"></div>
   </div>
@@ -10505,6 +10506,10 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-r.short input.fq{border-color:#d97706;color:#b45309}#qr .qr-r.short{background:rgba(217,119,6,.07)}
 #qr .qr-r.hit{outline:2px solid #2563eb;outline-offset:-2px}
 #qr .qr-more{padding:12px;text-align:center}
+#qr .qr-done{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:12px;border:1.5px dashed var(--line)}
+#qr .qr-done.ok{border:1.5px solid #16a34a;background:rgba(22,163,74,.10)}#qr .qr-done b.st{color:#16a34a;font-size:16px}
+#qr .qr-done .btn.go{background:#16a34a;border-color:#16a34a;color:#fff}#qr .qr-done .btn[disabled]{opacity:.5;cursor:not-allowed}
+#qr .qr-r.lock input.fq,#qr .qr-r.lock button.pp{opacity:.55;pointer-events:none}
 #qr .qr-r .by{font-size:12px;font-weight:700;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #qr .qr-mine{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(37,99,235,.10);color:#1d4ed8;font-weight:800}
 #qr .qr-sr{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
@@ -10589,7 +10594,7 @@ function clean(){Object.keys(LISTS).forEach(function(id){if(Date.now()-(LISTS[id
 function remove(id){if(!db)return;db.doc('qtyremark/'+id).delete();if(ASG[id]){db.doc('qtyremark/'+id+'_asg').delete();delete ASG[id];}Object.keys(EDITS).forEach(function(k){if(k.indexOf(id+'__')===0){db.doc('qtyremark/'+k).delete();delete EDITS[k];}});delete LISTS[id];}
 function fmtD(t){var d=new Date(t);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
 function drawSaved(){var s=$('qrSaved'),ids=Object.keys(LISTS).sort(function(a,b){return (LISTS[b].ts||0)-(LISTS[a].ts||0);});
- s.innerHTML=ids.length?ids.map(function(id){var L=LISTS[id];return '<option value="'+e(id)+'"'+(id===CUR?' selected':'')+'>'+e(L.name)+' — '+L.n+' SKUs · '+e(fmtD(L.ts))+(L.by?' · '+e(L.by):'')+'</option>';}).join(''):'<option value="">No list yet — upload one</option>';
+ s.innerHTML=ids.length?ids.map(function(id){var L=LISTS[id];return '<option value="'+e(id)+'"'+(id===CUR?' selected':'')+'>'+(L.done&&L.done.at?'\u2713 DONE \u00b7 ':'')+e(L.name)+' — '+L.n+' SKUs · '+e(fmtD(L.ts))+(L.by?' · '+e(L.by):'')+'</option>';}).join(''):'<option value="">No list yet — upload one</option>';
  if(CUR&&!LISTS[CUR]){CUR='';}
  if(!CUR&&ids.length){var last='';try{last=localStorage.getItem('aestmo_qr_cur')||'';}catch(x){}open(LISTS[last]?last:ids[0]);s.value=CUR;}
  if(!ids.length){$('qrOut').style.display='none';$('qrXls').disabled=$('qrDel').disabled=true;}}
@@ -10618,15 +10623,32 @@ function sendDraw(A){var L=LISTS[CUR];if(!L)return;var arts={},first={};AR.forEa
    '<div><label>Article (tick one or more)</label><details class="sa"'+(OPENK===k?' open':'')+'><summary>'+e(artsOf(a).length?artsOf(a).join(', '):'All articles')+'</summary><div class="sal">'+
      (an.filter(function(x){return !taken[x]||artsOf(a).indexOf(x)>=0;}).map(function(x){return '<label><input type="checkbox" value="'+e(x)+'"'+(artsOf(a).indexOf(x)>=0?' checked':'')+'> '+e(x)+' <small>('+arts[x]+')</small></label>';}).join('')||'<span class="note" style="margin:0">Every article is already given to someone.</span>')+'<button class="btn sad" type="button" style="width:100%;margin-top:6px;position:sticky;bottom:0">Done</button></div></details></div>'+
    '<div><label>Shelf from</label><input class="sf" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 1" value="'+e(a.from||'')+'"></div><div><label>Shelf to</label><input class="st" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 500" value="'+e(a.to||'')+'"></div>'+
-   '<span class="cnt">'+cnt+' SKUs'+(cnt?' · '+done+' filled':'')+'</span><button class="btn ghost sx" type="button">Remove</button></div>';}).join('')||'<p class="note" style="margin:8px 0 0">Nobody yet — press “+ Add person”.</p>';}
+   '<span class="cnt">'+cnt+' SKUs'+(cnt?' · '+done+' filled':'')+((EDITS[CUR+'__'+a.uid]||{}).fin?' · <b style="color:#16a34a">\u2713 Done</b>':'')+'</span><button class="btn ghost sx" type="button">Remove</button></div>';}).join('')||'<p class="note" style="margin:8px 0 0">Nobody yet — press “+ Add person”.</p>';}
 var SENDA=[],OPENK=-1;function sendRead(){OPENK=-1;[].forEach.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r,k){var d=r.querySelector('details.sa');if(d&&d.open)OPENK=k;});SENDA=[].map.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r){var u=r.querySelector('.su').value,U=USERS[u];return {uid:u,name:U?(U.label||U.loginId||u):'',arts:[].map.call(r.querySelectorAll('.sa input:checked'),function(c){return c.value;}),from:r.querySelector('.sf').value.replace(/[^0-9]/g,''),to:r.querySelector('.st').value.replace(/[^0-9]/g,'')};});return SENDA;}
 function cls(q,m){return !m||m.f==null?'':(m.f>=q?' full':' short');}
 function state(i){var L=LISTS[CUR],m=M[i],q=L.rows[i][1];return {m:m,q:q,filled:!!m&&m.f!=null,short:!!m&&m.f!=null&&m.f<q};}
+/* DONE: when every qty is checked the list (or, for a person who was sent a part, his part) is marked Done.
+   Whole list: qtyremark/<list>.done={at,by,uid} - locked for everybody. A part: that person's own record gets fin=<time> - his rows are locked for him. */
+var DONEC=0;function myDoc(){return EDITS[CUR+'__'+uid()]||null;}
+function listDone(){var L=LISTS[CUR];return L&&L.done&&L.done.at?L.done:null;}
+function partDone(){var d=myDoc();return MYA&&d&&d.fin?d.fin:0;}
+function locked(){return !!listDone()||!!partDone();}
+function doneDraw(tn,fl){var L=LISTS[CUR],b=$('qrDone');if(!L||!b)return;var ld=listDone(),pd=partDone(),left=tn-fl,h='';b.className='qr-done'+(ld||pd?' ok':'');
+ if(ld)h='<b class="st">\u2713 DONE</b><span>This list was marked Done by <b>'+e(ld.by||'')+'</b> \u00b7 '+e(fmtD(ld.at))+'. It is locked.</span>'+(canSend()?'<button class="btn ghost" id="qrUndone" type="button">\u21A9 Open again</button>':'');
+ else if(pd)h='<b class="st">\u2713 YOUR PART IS DONE</b><span>'+e(fmtD(pd))+' \u2014 your rows are locked.</span><button class="btn ghost" id="qrUndone" type="button">\u21A9 Open again</button>';
+ else h='<button class="btn'+(left?'':' go')+'" id="qrDoneB" type="button"'+(left||!tn?' disabled':'')+'>'+(DONEC&&Date.now()-DONEC<4500&&!left?'Press again to confirm Done':'\u2713 Done'+(MYA?' \u2014 my part':''))+'</button><span class="note" style="margin:0">'+(!tn?'':left?'<b>'+left+'</b> of '+tn+' SKUs are not checked yet. Done opens when every Remove box is filled (type 0 if nothing was removed).':'Every qty is checked. Press Done to close '+(MYA?'your part.':'this list.'))+'</span>';
+ if(b.innerHTML!==h)b.innerHTML=h;[].forEach.call($('qrList').querySelectorAll('.qr-r'),function(r){r.classList.toggle('lock',!!(ld||pd));var q=r.querySelector('.fq');if(q)q.disabled=!!(ld||pd);});}
+function setDone(on){var L=LISTS[CUR];if(!L||!db)return;
+ if(MYA){var k=CUR+'__'+uid(),d=EDITS[k]||(EDITS[k]={kind:'edits',list:CUR,name:uname(),e:{}});d.name=uname();if(on)d.fin=Date.now();else delete d.fin;d.ts=Date.now();db.doc('qtyremark/'+k).set(d).catch(function(){msg('Not saved \u2014 check the internet.');});msg(on?'Your part is marked Done.':'Your part is open again.',true);}
+ else{if(!on&&!canSend()){msg('Only the owner, a manager or the person who uploaded the list can open it again.');return;}var doc=JSON.parse(JSON.stringify(L));if(on)doc.done={at:Date.now(),by:uname(),uid:uid()};else delete doc.done;LISTS[CUR]=doc;db.doc('qtyremark/'+CUR).set(doc).catch(function(){msg('Not saved \u2014 check the internet.');});msg(on?'List marked Done.':'List is open again.',true);drawSaved();}
+ patch();}
+$('qrDone').addEventListener('click',function(ev){var t=ev.target;if(t.id==='qrUndone'){setDone(false);return;}if(t.id!=='qrDoneB'||t.disabled)return;
+ if(!(DONEC&&Date.now()-DONEC<4500)){DONEC=Date.now();patch();setTimeout(function(){if(DONEC&&Date.now()-DONEC>=4400){DONEC=0;patch();}},4500);return;}DONEC=0;setDone(true);});
 function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0,tn=0,tp=0;L.rows.forEach(function(r,i){if(!mineRow(i))return;tn++;tp+=r[1];var m=M[i];if(!m)return;if(m.r)rm++;if(m.f!=null){fl++;fp+=m.f;if(m.f<r[1]){ss++;sp+=r[1]-m.f;}}});
  var n=function(x){return Number(x).toLocaleString('en-IN');};
- $('qrTiles').innerHTML='<div><b>'+n(tn)+'</b><span>SKUs</span></div><div><b>'+n(tp)+'</b><span>Order pcs</span></div><div><b>'+n(fl)+' / '+n(tn)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Order ('+n(ss)+' SKUs)</span></div>';}
+ $('qrTiles').innerHTML='<div><b>'+n(tn)+'</b><span>SKUs</span></div><div><b>'+n(tp)+'</b><span>Order pcs</span></div><div><b>'+n(fl)+' / '+n(tn)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Order ('+n(ss)+' SKUs)</span></div>';doneDraw(tn,fl);}
 function rowHtml(i){var L=LISTS[CUR],r=L.rows[i],m=M[i],q=r[1],f=m&&m.f!=null?m.f:'';
- return '<div class="qr-r'+cls(q,m)+'" data-i="'+i+'"><span class="i">'+(SN[i]||'')+'</span><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
+ return '<div class="qr-r'+cls(q,m)+(locked()?' lock':'')+'" data-i="'+i+'"><span class="i">'+(SN[i]||'')+'</span><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
   '<span class="f"><button class="pp mn" type="button" tabindex="-1" aria-label="remove pieces">−'+(PPS||1)+'</button><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button></span>'+
   '<span class="sh'+(SH[i]?'':' no')+'">'+e(SH[i]||'no shelf')+'</span><span class="by">'+e(m&&m.f!=null?m.by:'')+'</span></div>';}
 function draw(){var L=LISTS[CUR];if(!L)return;tiles();var q=$('qrQ').value.trim().toLowerCase(),v=$('qrView').value;shown=[];
@@ -10638,7 +10660,7 @@ function draw(){var L=LISTS[CUR];if(!L)return;tiles();var q=$('qrQ').value.trim(
 /* somebody else typed: refresh the rows on screen without touching the box this person is typing in */
 function patch(){tiles();var a=document.activeElement;[].forEach.call($('qrList').querySelectorAll('.qr-r'),function(row){var i=+row.dataset.i,L=LISTS[CUR];if(!L||!L.rows[i])return;var m=M[i],q=L.rows[i][1],fq=row.querySelector('.fq');
   if(fq!==a){var f=m&&m.f!=null?String(m.f):'';if(fq.value!==f)fq.value=f;}row.className='qr-r'+cls(q,m)+(row.classList.contains('hit')?' hit':'');var by=row.querySelector('.by');if(by)by.textContent=m&&m.f!=null?m.by:'';});}
-function put(i,f,r){if(!CUR)return;var k=CUR+'__'+uid(),d=EDITS[k]||(EDITS[k]={kind:'edits',list:CUR,name:uname(),e:{}});d.name=uname();d.e[i]=[f,r,Date.now()];d.ts=Date.now();merge();patch();
+function put(i,f,r){if(!CUR)return;if(locked()){fb(listDone()?'This list is marked Done \u2014 it is locked.':'Your part is marked Done \u2014 press \u201COpen again\u201D to change it.',false);try{document.activeElement&&document.activeElement.blur();}catch(x){}draw();return;}var k=CUR+'__'+uid(),d=EDITS[k]||(EDITS[k]={kind:'edits',list:CUR,name:uname(),e:{}});d.name=uname();d.e[i]=[f,r,Date.now()];d.ts=Date.now();merge();patch();
  $('qrSave').textContent='Saving…';clearTimeout(saveT);var id=k;saveT=setTimeout(function(){if(!db){$('qrSave').textContent='Not saved — cloud not ready';return;}db.doc('qtyremark/'+id).set(EDITS[id]).then(function(){$('qrSave').textContent='Saved ✓';}).catch(function(){$('qrSave').textContent='Not saved — check the internet';});},500);}
 function cur(i){var m=M[i];return {f:m&&m.f!=null?m.f:null,r:m?m.r:''};}
 $('qrList').addEventListener('change',function(ev){var row=ev.target.closest('.qr-r');if(!row)return;var i=+row.dataset.i,c=cur(i);
