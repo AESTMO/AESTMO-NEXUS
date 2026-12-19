@@ -347,10 +347,11 @@ $('up').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs
 function errWhy(u){const g={};u.errs.forEach(e=>{(g[e.why]=g[e.why]||[]).push(e.sku)});
   return Object.keys(g).map(w=>`${g[w].length} × ${w} (e.g. “${String(g[w][0]).slice(0,45)}”)`).join('; ')+(g['SKU not found in inventory']&&INV?`. The inventory’s SKU column is “${INV.h[INV.sku]}” and looks like “${String((INV.rows[0]||[])[INV.sku]||'').slice(0,45)}” — the names in your list must be written exactly like that.`:'')}
 /* ---------- "who will pick this list?" - asked for every new list; several pickers = the bins are split between them ---------- */
-let PQ=[],PU=null,PSEL=[],PRNG={};
+let PQ=[],PU=null,PSEL=[],LN=[];   /* LN = the lines of the dialog: {uid,from,to}. One account may have several lines (his bins need not be in one run) */
+const lnUids=()=>{const o=[];LN.forEach(l=>{if(!o.includes(l.uid))o.push(l.uid)});return o};
 function nextPick(keep){PU=PQ.shift()||null;if(!PU){$('pd').classList.remove('on');return}
   if(!Object.keys(USERS).length){PU=null;PQ=[];if(keep===true)msg('No staff accounts found — create them in the admin panel first.');return}
-  PSEL=[];PRNG={};if(keep===true)(PU.asg||[]).forEach(a=>{if(USERS[a.uid]&&!PSEL.includes(a.uid)){PSEL.push(a.uid);PRNG[a.uid]={from:a.from,to:a.to}}});if(PSEL.length>1&&PSEL.some(id=>PRNG[id].from===''))autoSplit();$('pdm').textContent='';$('pd').classList.add('on');drawPickDlg()}
+  PSEL=[];LN=[];if(keep===true)(PU.asg||[]).forEach(a=>{if(USERS[a.uid]){LN.push({uid:a.uid,from:String(a.from==null?'':a.from),to:String(a.to==null?'':a.to)});if(!PSEL.includes(a.uid))PSEL.push(a.uid)}});if(PSEL.length>1&&LN.some(l=>l.from===''||l.to===''))autoSplit();$('pdm').textContent='';$('pd').classList.add('on');drawPickDlg()}
 function binStats(u){const B={};u.plan.forEach(p=>{const n=binNum(p.bin);if(isNaN(n))return;const b=B[n]||(B[n]={n,q:0,k:0});b.q+=p.q;b.k++});return Object.values(B).sort((a,b)=>a.n-b.n)}
 /* cut the bins (in walking order) into one run per picker with about the same number of pieces */
 function splitBins(u,k){const B=binStats(u),out=[];if(!B.length||k<1)return out;k=Math.min(k,B.length);const tot=B.reduce((a,b)=>a+b.q,0);let i=0,acc=0;
@@ -362,38 +363,35 @@ function drawPickDlg(){const u=PU;if(!u)return;const B=binStats(u);
   $('pdi').textContent=`${u.plan.length} SKUs · ${fmt(u.planQ)} pcs · ${B.length} bins (Bin ${B.length?B[0].n:'—'} to ${B.length?B[B.length-1].n:'—'}). Tick one account, or several — with several the bins are shared out between them.`;
   const L=Object.keys(USERS).map(k=>USERS[k]).filter(x=>!x.blocked).sort((a,b)=>((a.role==='picker'?0:1)-(b.role==='picker'?0:1))||uName(a.id).localeCompare(uName(b.id)));const np=L.filter(x=>x.role==='picker').length;
   $('pdu').innerHTML=(np?'<div class="sm" style="grid-column:1/-1;font-weight:700">Pickers</div>':'')+L.map((x,k)=>(np&&k===np?'<div class="sm" style="grid-column:1/-1;font-weight:700;margin-top:6px">Other accounts</div>':'')+`<label class="${PSEL.includes(x.id)?'on':''}"><input type="checkbox" value="${esc(x.id)}"${PSEL.includes(x.id)?' checked':''}> <span>${esc(uName(x.id))}${x.job?`<div class="sm" style="font-weight:500">${esc(x.job)}</div>`:''}</span></label>`).join('')||'<div class="sm">No staff accounts yet — create them in the admin panel.</div>';
-  if(PSEL.length<2){$('pds').innerHTML=PSEL.length?`<div class="sm"><b>${esc(uName(PSEL[0]))}</b> gets the whole list. &nbsp; Transfer to: <select data-tr="${esc(PSEL[0])}" style="min-height:34px;max-width:200px"><option value="">— choose —</option>${L.filter(x=>x.id!==PSEL[0]).map(x=>`<option value="${esc(x.id)}">${esc(uName(x.id))}</option>`).join('')}</select></div>`:'';return}
-  $('pds').innerHTML=`<div class="tl" style="max-height:none"><table class="sp"><thead><tr><th>Account</th><th class="n">From bin</th><th class="n">To bin</th><th class="n">SKUs</th><th class="n">Pcs</th><th>Transfer bins (from – to) to</th></tr></thead><tbody>${PSEL.map(id=>{const r=PRNG[id]||{from:'',to:''},R=u.plan.filter(p=>r.from!==''&&r.to!==''&&inAsg(r,p.bin));return `<tr><td><b>${esc(uName(id))}</b></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="from" value="${esc(r.from)}"></td><td class="n"><input type="number" inputmode="numeric" data-u="${esc(id)}" data-f="to" value="${esc(r.to)}"></td><td class="n">${R.length}</td><td class="n">${fmt(R.reduce((a,p)=>a+p.q,0))}</td><td style="white-space:nowrap"><input type="number" inputmode="numeric" data-tf="${esc(id)}" placeholder="${esc(r.from)}" title="first bin to give" style="width:76px;min-height:34px"> – <input type="number" inputmode="numeric" data-tt="${esc(id)}" placeholder="${esc(r.to)}" title="last bin to give" style="width:76px;min-height:34px"> <select data-tr="${esc(id)}" style="min-height:34px;max-width:170px"><option value="">— give to —</option>${L.filter(x=>x.id!==id).map(x=>`<option value="${esc(x.id)}">${esc(uName(x.id))}${PSEL.includes(x.id)?' (add to his bins)':''}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div><div class="sm" style="margin-top:6px">Shared out by pieces, in bin order. To give a part of one account’s bins to somebody else: type the first and last bin of that part, then choose the person — the rest stays with him. Leave the two boxes empty to give all his bins. Change a number if you want a different cut. <button id="pdre" style="min-height:30px;padding:0 10px;margin-left:6px">Share equally again</button></div>`;
-  $('pdre').onclick=()=>{autoSplit();$('pdm').textContent='';drawPickDlg()}}
-function autoSplit(){const sp=splitBins(PU,PSEL.length);PRNG={};PSEL.forEach((id,j)=>{PRNG[id]=sp[j]||{from:'',to:''}})}
+  if(!LN.length){$('pds').innerHTML='';return}
+  const one=lnUids().length<2,opt=(k)=>L.filter(x=>x.id!==LN[k].uid).map(x=>`<option value="${esc(x.id)}">${esc(uName(x.id))}${PSEL.includes(x.id)?' (already in this list)':''}</option>`).join('');
+  $('pds').innerHTML=`<div class="tl" style="max-height:none"><table class="sp"><thead><tr><th>Account</th><th class="n">From bin</th><th class="n">To bin</th><th class="n">SKUs</th><th class="n">Pcs</th><th>Give bins (from – to) to</th></tr></thead><tbody>${LN.map((r,k)=>{const all=r.from===''&&r.to==='',R=u.plan.filter(p=>all?one:(r.from!==''&&r.to!==''&&inAsg(r,p.bin))),ph=all&&B.length?[B[0].n,B[B.length-1].n]:[r.from,r.to];
+    return `<tr><td><b>${esc(uName(r.uid))}</b></td>${all&&one?'<td class="n" colspan="2" style="font-weight:700">whole list</td>':`<td class="n"><input type="number" inputmode="numeric" data-k="${k}" data-f="from" value="${esc(r.from)}"></td><td class="n"><input type="number" inputmode="numeric" data-k="${k}" data-f="to" value="${esc(r.to)}"></td>`}<td class="n">${R.length}</td><td class="n">${fmt(R.reduce((a,p)=>a+p.q,0))}</td><td style="white-space:nowrap"><input type="number" inputmode="numeric" data-tf="${k}" placeholder="${esc(ph[0])}" title="first bin to give" style="width:76px;min-height:34px"> – <input type="number" inputmode="numeric" data-tt="${k}" placeholder="${esc(ph[1])}" title="last bin to give" style="width:76px;min-height:34px"> <select data-tr="${k}" style="min-height:34px;max-width:170px"><option value="">— give to —</option>${opt(k)}</select> <button type="button" data-tg="${k}" class="pri" style="min-height:34px;padding:0 12px">Give</button></td></tr>`}).join('')}</tbody></table></div><div class="sm" style="margin-top:6px">To give bins to somebody else: type the first and last bin of the part (leave both empty for all his bins), choose the person, press <b>Give</b>. Any part can be given — from the start, the end or the middle — and to anyone; nobody else’s bins change. ${one?'':'<button id="pdre" style="min-height:30px;padding:0 10px;margin-left:6px">Share equally again</button>'}</div>`;
+  if($('pdre'))$('pdre').onclick=()=>{autoSplit();$('pdm').textContent='';drawPickDlg()}}
+function autoSplit(){const sp=splitBins(PU,PSEL.length);LN=PSEL.map((id,j)=>Object.assign({uid:id},sp[j]||{from:'',to:''}));if(PSEL.length===1)LN=[{uid:PSEL[0],from:'',to:''}]}
 $('pdu').onchange=e=>{const c=e.target.closest('input[type=checkbox]');if(!c)return;if(c.checked){if(!PSEL.includes(c.value))PSEL.push(c.value)}else PSEL=PSEL.filter(x=>x!==c.value);autoSplit();$('pdm').textContent='';drawPickDlg()};
-/* TRANSFER: one account's bins go to another account, nobody else's bins change. To an account already in the list = his bins are added to that account's run. */
-function transferBins(from,to,pf,pt){if(!PU||!to||from===to||!PSEL.includes(from))return;const r=PRNG[from]||{from:'',to:''},m=$('pdm'),bad=t=>{m.className='msg';m.textContent=t;drawPickDlg()};m.className='msg ok';m.dataset.w='';
-  let part={from:r.from,to:r.to},rest=null;pf=String(pf||'').trim();pt=String(pt||'').trim();
-  if(pf!==''||pt!==''){   /* only a PART of his bins */
-    if(r.from===''||r.to==='')return bad(`${uName(from)} has no bin numbers yet — fill his From / To first.`);
-    const a=pf===''?+r.from:+pf,b=pt===''?+r.to:+pt;if(!(a<=b))return bad('Type the first and the last bin of the part (first ≤ last).');
-    if(a<+r.from||b>+r.to)return bad(`${uName(from)} has Bin ${r.from} – ${r.to}. The part must be inside that.`);
-    if(!PU.plan.some(p=>inAsg({from:String(a),to:String(b)},p.bin)))return bad(`No SKU of this list is in Bin ${a} – ${b}.`);
-    if(a>+r.from&&b<+r.to)return bad(`Bin ${a} – ${b} is in the middle of ${uName(from)}’s bins. Give a part from the start (${r.from} – …) or up to the end (… – ${r.to}), so his bins stay in one run.`);
-    part={from:String(a),to:String(b)};if(!(a<=+r.from&&b>=+r.to))rest=a<=+r.from?{from:String(b+1),to:r.to}:{from:r.from,to:String(a-1)}}
-  const pTxt=part.from!==''?' (Bin '+part.from+' – '+part.to+')':'';
-  if(PSEL.includes(to)){const t=PRNG[to]||(PRNG[to]={from:'',to:''});let nf=part.from,nt=part.to;if(part.from!==''&&t.from!==''&&t.to!==''){nf=String(Math.min(+t.from,+part.from));nt=String(Math.max(+t.to,+part.to))}
-    /* his new run must not run over a third account */
-    const clash=PSEL.find(x=>x!==to&&x!==from&&PRNG[x]&&PRNG[x].from!==''&&nf!==''&&+nf<=+PRNG[x].to&&+nt>=+PRNG[x].from)||(rest&&nf!==''&&+nf<=+rest.to&&+nt>=+rest.from?from:null);
-    if(clash)return bad(`Bin ${part.from} – ${part.to} is not next to ${uName(to)}’s bins (${t.from} – ${t.to}) — ${uName(clash)} is in between. Give it to a person who is not in this list yet, or change the numbers by hand.`);
-    if(part.from!==''){t.from=nf;t.to=nt}
-    if(rest)PRNG[from]=rest;else{PSEL=PSEL.filter(x=>x!==from);delete PRNG[from]}
-    m.textContent=`${uName(from)}’s bins${pTxt} are added to ${uName(to)}${PSEL.length>1?' — he now has Bin '+t.from+' – '+t.to:' — he has the whole list'}${rest?'. '+uName(from)+' keeps Bin '+rest.from+' – '+rest.to:''}. Press “Save accounts”.`}
-  else{const k=PSEL.indexOf(from);if(rest){PRNG[from]=rest;PSEL.splice(+part.from<+rest.from?k:k+1,0,to)}else{PSEL[k]=to;delete PRNG[from]}PRNG[to]=part;
-    m.textContent=`${uName(from)}’s bins${pTxt} now go to ${uName(to)}${rest?'. '+uName(from)+' keeps Bin '+rest.from+' – '+rest.to:''}. Press “Save accounts”.`}
-  drawPickDlg()}
-$('pds').addEventListener('change',e=>{const tr=e.target.closest('select[data-tr]');if(tr){const g=n=>{const x=$('pds').querySelector('input['+n+'="'+tr.dataset.tr+'"]');return x?x.value:''};transferBins(tr.dataset.tr,tr.value,g('data-tf'),g('data-tt'));return}if(e.target.closest('input[data-tf],input[data-tt]'))return;const i=e.target.closest('input[data-u]');if(!i)return;(PRNG[i.dataset.u]||(PRNG[i.dataset.u]={from:'',to:''}))[i.dataset.f]=i.value.trim();drawPickDlg()});
+/* GIVE: a part of one line (or all of it) goes to another account. The part may be at the start, the end or in the middle, and the other account may already be in the list or not - nothing is refused except wrong numbers. Nobody else's bins change. */
+function transferBins(k,to,pf,pt){const ln=LN[k],m=$('pdm');if(!PU||!ln)return;const bad=t=>{m.className='msg';m.textContent=t};m.dataset.w='';
+  if(!to)return bad('Choose the person to give the bins to (the “— give to —” box), then press Give.');if(to===ln.uid)return bad('That is the same account.');
+  const B=binStats(PU);let lf=ln.from,lt=ln.to;if(lf===''||lt===''){if(!B.length)return bad('This list has no bin numbers.');lf=String(B[0].n);lt=String(B[B.length-1].n)}
+  pf=String(pf||'').trim();pt=String(pt||'').trim();const a=pf===''?+lf:+pf,b=pt===''?+lt:+pt;
+  if(!(a<=b))return bad('Type the first and the last bin of the part (first ≤ last).');
+  if(a<+lf||b>+lt)return bad(`${uName(ln.uid)} has Bin ${lf} – ${lt} on this line. The part must be inside that.`);
+  if(!PU.plan.some(p=>inAsg({from:String(a),to:String(b)},p.bin)))return bad(`No SKU of this list is in Bin ${a} – ${b}.`);
+  const out=[];if(a>+lf)out.push({uid:ln.uid,from:lf,to:String(a-1)});out.push({uid:to,from:String(a),to:String(b)});if(b<+lt)out.push({uid:ln.uid,from:String(b+1),to:lt});
+  LN.splice(k,1,...out);
+  /* tidy: bin order, and two lines of the same account that touch become one */
+  LN.sort((x,y)=>(+x.from||0)-(+y.from||0));for(let i=1;i<LN.length;i++)if(LN[i].uid===LN[i-1].uid&&LN[i].from!==''&&LN[i-1].to!==''){LN[i-1].to=String(Math.max(+LN[i-1].to,+LN[i].to));LN.splice(i,1);i--}
+  PSEL=lnUids();if(PSEL.length===1)LN=[{uid:PSEL[0],from:'',to:''}];
+  const keep=LN.filter(l=>l.uid===ln.uid).map(l=>l.from===''?'the whole list':'Bin '+l.from+' – '+l.to),got=LN.filter(l=>l.uid===to).map(l=>l.from===''?'the whole list':'Bin '+l.from+' – '+l.to);
+  m.className='msg ok';m.textContent=`Bin ${a} – ${b} given to ${uName(to)} (he now has ${got.join(' and ')}). ${keep.length?uName(ln.uid)+' keeps '+keep.join(' and '):uName(ln.uid)+' has no bins in this list now'}. Press “Save accounts”.`;drawPickDlg()}
+$('pds').addEventListener('click',e=>{const b=e.target.closest('button[data-tg]');if(!b)return;const k=b.dataset.tg,g=s=>{const x=$('pds').querySelector(s+'="'+k+'"]');return x?x.value:''};transferBins(+k,g('select[data-tr'),g('input[data-tf'),g('input[data-tt'))});
+$('pds').addEventListener('change',e=>{if(e.target.closest('select[data-tr],input[data-tf],input[data-tt]'))return;const i=e.target.closest('input[data-k]');if(!i||!LN[+i.dataset.k])return;LN[+i.dataset.k][i.dataset.f]=i.value.trim();drawPickDlg()});
 $('pdskip').onclick=()=>nextPick();
 $('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
-  if(!PSEL.length){m.textContent='Tick at least one account, or press Skip.';return}
-  let asg;if(PSEL.length===1)asg=[{uid:PSEL[0],name:uName(PSEL[0]),from:'',to:''}];
-  else{asg=PSEL.map(id=>({uid:id,name:uName(id),from:(PRNG[id]||{}).from||'',to:(PRNG[id]||{}).to||''}));
+  if(!PSEL.length||!LN.length){m.textContent='Tick at least one account, or press Skip.';return}
+  let asg;const ids=lnUids();if(ids.length<=1)asg=[{uid:PSEL[0],name:uName(PSEL[0]),from:'',to:''}];
+  else{asg=LN.map(l=>({uid:l.uid,name:uName(l.uid),from:l.from||'',to:l.to||''}));
     for(const a of asg){if(a.from===''||a.to===''||+a.from>+a.to){m.textContent=`${a.name}: enter the first and the last bin (from ≤ to).`;return}}
     const S=asg.slice().sort((a,b)=>+a.from-+b.from);for(let i=1;i<S.length;i++)if(+S[i].from<=+S[i-1].to){m.textContent=`${S[i-1].name} and ${S[i].name} have the same bins (${S[i].from} – ${S[i-1].to}). Each bin can have one account.`;return}
     const left=[...new Set(u.plan.filter(p=>!asg.some(a=>inAsg(a,p.bin))).map(p=>String(p.bin)))];
