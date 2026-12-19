@@ -29,6 +29,8 @@ r=await give(2,'u_yash','','');ok(r[0].join('|')==='Govind 146 199|Vikas 200 300
 r=await give(1,'u_yash','100','250');ok(/must be inside/.test(r[1])&&r[0].length===4,'a part outside his bins is refused with a message');
 await m.screenshot({path:'/tmp/st/tr.png'});
 ok(await f.evaluate(()=>{const c=v=>document.querySelector('#pdu input[value="'+v+'"]').checked;return !c('u_gagan')&&c('u_vikas')&&c('u_govind')&&c('u_yash')}),'ticks follow the lines (Gagan has none now)');
+/* a picker scans while the manager has the box open: the cloud sends the list again */
+await admin('seed',{docs:[{p:'qim/pr_1_a__u_govind',d:{s:{95:10},t:{},a:Date.now()-5000,z:Date.now()},t:Date.now()}]});await m.waitForTimeout(3500);
 await f.evaluate(()=>document.getElementById('pdok').click());await m.waitForTimeout(2500);
 const ph=async id=>{const v=await sess(id,true),vf=frame(v);const t=await vf.evaluate(()=>document.body.innerText.replace(/\s+/g,' ').slice(0,300));await v.context().close();return t};
 const tg=await ph('govind'),tv=await ph('vikas'),tga=await ph('gagan');console.log('   govind phone:',tg.slice(0,150),'\n   vikas phone:',tv.slice(0,120),'\n   gagan phone:',tga.slice(0,120));

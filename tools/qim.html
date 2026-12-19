@@ -272,8 +272,10 @@ function fromCloud(docs){const D={};docs.forEach(d=>{const v=d.data();if(v)D[d.i
     if(rows.length>=m.n){BASE=rows;VER=m.ver;FOLD=m.fold||{};INV={h:m.h,rows:[],name:m.name,sku:m.sku,sh:m.sh,av:m.av,tt:m.tt};INVWAIT=null}
     else if(VER!==m.ver){INV=null;BASE=null;VER='';INVWAIT={name:m.name,n:m.n,got:rows.length}}   // its rows are still on their way from the cloud
   }else if(m&&m.none){INV=null;BASE=null;VER='';FOLD={};INVWAIT=null}
-  const mid=MU?upId(MU):null,aid=AU?upId(AU):null;
+  const mid=MU?upId(MU):null,aid=AU?upId(AU):null,pid=PU?upId(PU):null;
   UP=Object.keys(D).filter(k=>k.startsWith('up_')).map(k=>D[k]).sort((a,b)=>b.at-a.at);
+  /* the "Select account" box may be open while pickers scan: every scan brings the lists again as NEW objects, so the box must point at the new one - otherwise Save accounts changed an object that is no longer in the list and nothing was saved */
+  if(pid){const np=UP.find(x=>upId(x)===pid);if(np)PU=np}PQ=PQ.map(x=>UP.find(y=>upId(y)===upId(x))||x);
   for(const k in PROG)delete PROG[k];
   HIST=Object.keys(D).filter(k=>k.startsWith('hs_')).map(k=>D[k]).filter(h=>h&&h.plan).sort((a,b)=>b.finAt-a.finAt);
   NG={};Object.keys(D).filter(k=>k.startsWith('ng_')).forEach(k=>{NG[k.slice(3)]=D[k]});setTimeout(checkNudge,300);
@@ -388,7 +390,7 @@ function transferBins(k,to,pf,pt){const ln=LN[k],m=$('pdm');if(!PU||!ln)return;c
 $('pds').addEventListener('click',e=>{const b=e.target.closest('button[data-tg]');if(!b)return;const k=b.dataset.tg,g=s=>{const x=$('pds').querySelector(s+'="'+k+'"]');return x?x.value:''};transferBins(+k,g('select[data-tr'),g('input[data-tf'),g('input[data-tt'))});
 $('pds').addEventListener('change',e=>{if(e.target.closest('select[data-tr],input[data-tf],input[data-tt]'))return;const i=e.target.closest('input[data-k]');if(!i||!LN[+i.dataset.k])return;LN[+i.dataset.k][i.dataset.f]=i.value.trim();drawPickDlg()});
 $('pdskip').onclick=()=>nextPick();
-$('pdok').onclick=()=>{const u=PU,m=$('pdm');if(!u)return;m.className='msg';
+$('pdok').onclick=()=>{const u=PU&&(UP.find(x=>upId(x)===upId(PU))||PU),m=$('pdm');if(!u)return;m.className='msg';
   if(!PSEL.length||!LN.length){m.textContent='Tick at least one account, or press Skip.';return}
   let asg;const ids=lnUids();if(ids.length<=1)asg=[{uid:PSEL[0],name:uName(PSEL[0]),from:'',to:''}];
   else{asg=LN.map(l=>({uid:l.uid,name:uName(l.uid),from:l.from||'',to:l.to||''}));
