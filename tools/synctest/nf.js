@@ -1,0 +1,38 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');const XLSX=require('/tmp/qt/node_modules/xlsx');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
+(async()=>{const now=Date.now();const U=(id,role)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id[0].toUpperCase()+id.slice(1),role,allow:['inv','scan'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
+const plan=[{sku:'SKU A',q:10,bin:'146'},{sku:'SKU B',q:5,bin:'146'},{sku:'SKU C',q:8,bin:'146'},{sku:'SKU D',q:10,bin:'150'}].map((p,i)=>Object.assign({by:'',i,s:0},p));
+const seed=[U('boss','manager'),U('gagan','picker'),{p:'meta/appsettings',d:{otp:false}},{p:'qim/meta',d:{name:'inv.csv',h:['Sku','Shelf','Available Stock'],sku:0,sh:1,av:2,tt:-1,n:plan.length,ver:'v1',fold:{}}},{p:'qim/inv_v1_0',d:{ver:'v1',n:0,rows:plan.map(p=>[p.sku,p.bin,'500'])}},
+ {p:'qim/up_1_a',d:{id:'1_a',file:'list.csv',by:'Boss',at:now,asked:33,picked:0,planQ:33,plan,errs:[],deltas:[],rev:false,lock:false,mode:'scan',cf:1,v:2,asg:[{uid:'u_gagan',name:'Gagan',from:'',to:''}]}}];
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const sess=async(id,phone)=>{const cx=await br.newContext(phone?{viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'}:{viewport:{width:1280,height:900},acceptDownloads:true});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();p.errs=[];p.dl=[];p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));p.on('download',async d=>{const f='/tmp/st/dl-'+d.suggestedFilename();await d.saveAs(f);p.dl.push(f)});
+ await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId',id);await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}return p};
+const frame=p=>p.frames().find(x=>x!==p.mainFrame()&&x.url().startsWith('about:srcdoc'));
+const g=await sess('gagan',true),f=frame(g);await f.evaluate(()=>document.querySelector('[data-a=match]').click());await g.waitForTimeout(1000);
+const scan=async v=>{await f.evaluate(v=>{document.getElementById('scan').value=v;document.getElementById('sadd').click()},v);await g.waitForTimeout(350)};
+const pnx=()=>f.evaluate(()=>document.getElementById('pnx').innerText.replace(/\s+/g,' '));const tb=()=>f.evaluate(()=>[...document.querySelectorAll('#tbl tr[data-i]')].map(r=>r.cells[2].textContent+' ['+r.cells[4].innerText.replace(/\s+/g,' ')+']'+(r.classList.contains('nf')?' NF':'')+(r.classList.contains('on')?' ON':'')));
+await scan('146');console.log('   card:',await pnx());ok(/SKU A 10 left ✗ Not found ✓ Done SKU B 5 left ✗ Not found ✓ Done/.test(await pnx()),'picker: every SKU of the bin has "✗ Not found" and "✓ Done" buttons');
+const mark=async(i,w)=>{await f.evaluate(([i,w])=>document.querySelector('#pnx [data-i="'+i+'"] button[data-rm="'+w+'"]').click(),[i,w]);await g.waitForTimeout(400)};
+await mark(0,'nf');console.log('   after NF:',await f.textContent('#sfb'),'|',await pnx());ok(/NOT FOUND marked: SKU A/.test(await f.textContent('#sfb'))&&!/SKU A/.test(await pnx())&&/SKU B 5 left/.test(await pnx()),'Not found on SKU A → message, and SKU A is no longer asked for in the bin');
+await mark(1,'done');console.log('   after Done:',await f.textContent('#sfb'),'|',await f.textContent('#mh'));ok(/DONE: SKU B · Bin 146 · 5 pcs/.test(await f.textContent('#sfb'))&&/5 \/ 33 pcs/.test(await f.textContent('#mh')),'Done on SKU B → its 5 pcs counted without scanning');
+await scan('SKU C');await scan('SKU C');let T=await tb();console.log('   table:',JSON.stringify(T));
+ok(T.some(r=>/^SKU A \[0 ✗ Not found ↩ Undo\] NF$/.test(r))&&T.some(r=>/^SKU B \[5 ✓ Done by hand ↩ Undo\] ON$/.test(r))&&T.some(r=>/^SKU C \[2 ✗ Not found ✓ Done\]$/.test(r)),'list rows: A red "Not found" + Undo, B "Done by hand" + Undo, open rows have both buttons');await g.screenshot({path:'/tmp/st/nf.png'});
+// partial then not found
+const c=T.find(r=>/^SKU C/.test(r));await f.evaluate(()=>{const r=[...document.querySelectorAll('#tbl tr[data-i]')].find(r=>r.cells[2].textContent==='SKU C');r.querySelector('button[data-rm="nf"]').click()});await g.waitForTimeout(400);console.log('   C:',c,'→',await f.textContent('#sfb'));
+ok(/SKU C · Bin 146 \(\d+ of 8 were picked\)/.test(await f.textContent('#sfb')),'a half-picked SKU can be closed as Not found for the rest');
+ok(/This bin is complete|GO TO/.test(await pnx()),'bin 146 is finished with → moves on',await pnx());
+// finish: box lists what was marked
+await f.evaluate(()=>document.getElementById('sfin').click());await g.waitForTimeout(600);const miss=await f.evaluate(()=>document.getElementById('miss').innerText.replace(/\s+/g,' '));console.log('   finish box:',miss.slice(0,260));
+ok(/SKU D/.test(miss)&&/Marked NOT FOUND — 2 SKUs/.test(miss)&&/SKU A · 10 not found/.test(miss),'Finish check: still-open SKU D listed as not scanned, and A + C under "Marked NOT FOUND"');
+// undo + scanning a not-found SKU
+await f.evaluate(()=>{const r=[...document.querySelectorAll('#tbl tr[data-i]')].find(r=>r.cells[2].textContent==='SKU B');r.querySelector('button[data-rm="undo"]').click()});await g.waitForTimeout(400);ok((await tb()).some(r=>/^SKU B \[0 ✗ Not found ✓ Done\]$/.test(r)),'Undo on "Done by hand" → SKU B open again, 0 scanned');
+await scan('146');await scan('SKU A');T=await tb();ok(T.some(r=>/^SKU A \[10\] ON$/.test(r)||/^SKU A \[\d+ ✗ Not found ✓ Done\]$/.test(r)),'scanning a SKU that was marked Not found takes the mark away',T.find(r=>/^SKU A/.test(r)));
+// manager: sees it live + report
+const m=await sess('boss');await m.evaluate(()=>document.querySelector('button[data-tab="qim"]').click());await m.waitForTimeout(3500);const mf=frame(m);await mf.evaluate(()=>document.querySelector('#tbody [data-a=match]').click());await m.waitForTimeout(800);
+const MT=await mf.evaluate(()=>[...document.querySelectorAll('#tbl tr[data-i]')].map(r=>r.cells[2].textContent+' ['+r.cells[4].innerText.replace(/\s+/g,' ')+']'+(r.classList.contains('nf')?' NF':'')));console.log('   manager table:',JSON.stringify(MT));ok(MT.some(r=>/^SKU C .*Not found.* NF$/.test(r)),'manager PC sees the Not found mark live');
+await mf.evaluate(()=>document.querySelector('#tbody [data-a=rp]').click());await m.waitForTimeout(2500);const rf=m.dl.find(x=>/picking-report/.test(x));const R=XLSX.utils.sheet_to_json(XLSX.readFile(rf).Sheets.SKUs,{header:1});R.forEach(r=>console.log('      ',r.slice(1,6).join(' | ')));
+ok(/rest marked NOT FOUND/.test(R.find(r=>r[1]==='SKU C')[5]),'Picking report: SKU C = "Short — rest marked NOT FOUND"');
+console.log('errs',JSON.stringify(g.errs.concat(m.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
