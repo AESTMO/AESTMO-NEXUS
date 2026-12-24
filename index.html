@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=127;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=128;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10714,7 +10714,10 @@ $('qrMine').addEventListener('click',function(ev){if(ev.target.id!=='qrAllV')ret
 $('qrSendX').addEventListener('click',function(){$('qrSend').style.display='none';});
 $('qrSendAdd').addEventListener('click',function(){sendRead();SENDA.push({uid:'',name:'',arts:[],from:'',to:''});sendDraw(SENDA);});
 $('qrSendRows').addEventListener('click',function(ev){var b=ev.target.closest('.sx');if(!b)return;sendRead();SENDA.splice(+b.closest('.qr-sr').dataset.k,1);sendDraw(SENDA);});
-$('qrSendRows').addEventListener('change',function(){sendRead();sendDraw(SENDA);});
+$('qrSendRows').addEventListener('change',function(){
+ /* ticking an article draws the panel again: keep the open article list where it was scrolled to (it used to jump back to the top), and keep the page where it was */
+ var o=$('qrSendRows').querySelector('details.sa[open] .sal'),st=o?o.scrollTop:0,py=window.scrollY;sendRead();sendDraw(SENDA);
+ var n=$('qrSendRows').querySelector('details.sa[open] .sal');if(n&&st)n.scrollTop=st;if(Math.abs(window.scrollY-py)>2){try{window.scrollTo({top:py,behavior:'instant'});}catch(x){window.scrollTo(0,py);}}});
 /* the article list closes with its Done button, with Esc, or by a click anywhere outside it */
 function artClose(){[].forEach.call($('qrSendRows').querySelectorAll('details.sa[open]'),function(d){d.open=false;});}
 $('qrSendRows').addEventListener('click',function(ev){if(ev.target.closest('.sad')){ev.preventDefault();artClose();}});
