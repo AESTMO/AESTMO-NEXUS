@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=128;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=129;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10519,6 +10519,7 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-sr details.sa summary::after{content:"▾";margin-left:auto;padding-left:8px}
 #qr .qr-sr .sal{position:absolute;z-index:30;top:42px;left:0;min-width:240px;max-height:300px;overflow:auto;padding:8px;border:1.5px solid var(--line);border-radius:10px;background:var(--card,#fff);box-shadow:0 10px 30px rgba(0,0,0,.18)}
 #qr .qr-sr .sal label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:inherit;margin:0;padding:6px 4px;cursor:pointer}#qr .qr-sr .sal input{min-height:0;width:18px;height:18px}#qr .qr-sr .salh{margin:8px 0 2px;padding-top:8px;border-top:1px dashed var(--line);font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}#qr .qr-sr .sal{min-width:290px}
+#qr .qr-warn{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:14px}#qr .qr-okl{margin-top:10px;padding:8px 12px;border-radius:10px;background:#dcfce7;color:#166534;font-weight:800;font-size:14px}
 #qr .qr-sr .cnt{font-size:12px;font-weight:700;color:var(--ink-2);align-self:center}
 #qr .qr-pps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 #qr .qr-pps button{min-width:44px;min-height:38px;border-radius:99px;border:1.5px solid var(--line);background:transparent;color:inherit;font-weight:800;cursor:pointer}
@@ -10631,7 +10632,15 @@ function sendDraw(A){var L=LISTS[CUR];if(!L)return;var arts={},first={};AR.forEa
       /* an article already given to somebody is kept apart at the bottom: tick it there to give the SAME article to this person too (use Shelf from - to on each line to split it) */
       return (free.map(box).join('')||'<span class="note" style="margin:0">Every article is already given to someone.</span>')+(shared.length?'<div class="salh">Already given \u2014 tick to give it to this person too</div>'+shared.map(box).join(''):'');})()+'<button class="btn sad" type="button" style="width:100%;margin-top:6px;position:sticky;bottom:0">Done</button></div></details></div>'+
    '<div><label>Shelf from</label><input class="sf" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 1" value="'+e(a.from||'')+'"></div><div><label>Shelf to</label><input class="st" type="text" inputmode="numeric" style="width:90px" placeholder="e.g. 500" value="'+e(a.to||'')+'"></div>'+
-   '<span class="cnt">'+cnt+' SKUs'+(cnt?' · '+done+' filled':'')+((EDITS[CUR+'__'+a.uid]||{}).fin?' · <b style="color:#16a34a">\u2713 Done</b>':'')+'</span><button class="btn ghost sx" type="button">Remove</button></div>';}).join('')||'<p class="note" style="margin:8px 0 0">Nobody yet — press “+ Add person”.</p>';}
+   '<span class="cnt">'+cnt+' SKUs'+(cnt?' · '+done+' filled':'')+((EDITS[CUR+'__'+a.uid]||{}).fin?' · <b style="color:#16a34a">\u2713 Done</b>':'')+'</span><button class="btn ghost sx" type="button">Remove</button></div>';}).join('')||'<p class="note" style="margin:8px 0 0">Nobody yet — press “+ Add person”.</p>';
+ $('qrSendRows').insertAdjacentHTML('beforeend',sendCheck(A));}
+/* what the lines leave out: SKUs that go to NOBODY (e.g. an article lying on a shelf outside the Shelf from - to of its line) and SKUs that two people get */
+function sendCheck(A){var L=LISTS[CUR];A=(A||[]).filter(function(a){return a.uid;});if(!L||!A.length)return '';var none={},two=0,nn=0;
+ L.rows.forEach(function(r,i){var c=0;for(var k=0;k<A.length;k++)if(inLine(A[k],i))c++;if(c>1)two++;if(!c){nn++;var a=AR[i],o=none[a]||(none[a]={n:0,lo:Infinity,hi:-Infinity,x:0});o.n++;var s=shNum(SH[i]);if(isFinite(s)){if(s<o.lo)o.lo=s;if(s>o.hi)o.hi=s;}else o.x++;}});
+ var h='';if(nn)h+='<div class="qr-warn"><b>\u26A0 '+nn+' of '+L.rows.length+' SKUs go to nobody:</b> '+Object.keys(none).sort(function(a,b){return none[b].n-none[a].n;}).map(function(a){var o=none[a];return e(a)+' <b>'+o.n+'</b>'+(isFinite(o.lo)?' (Shelf '+o.lo+(o.hi>o.lo?' \u2013 '+o.hi:'')+(o.x?', '+o.x+' without a shelf number':'')+')':' (no shelf number)');}).join(' \u00b7 ')+'.<div class="note" style="margin:4px 0 0">The Shelf from \u2013 to of a line counts for <b>every</b> article on that line. To give one person an article by shelf and other articles on all shelves, give him <b>two lines</b> (+ Add person, same name): one with the shelf numbers, one with the shelves empty.</div></div>';
+ else h+='<div class="qr-okl">\u2713 Every SKU of the list is given to somebody.</div>';
+ if(two)h+='<div class="qr-warn" style="background:#fef3c7;color:#92400e"><b>'+two+' SKUs are with two people</b> \u2014 both will see them. Fine if that is what you want; otherwise change the shelf numbers.</div>';
+ return h;}
 var SENDA=[],OPENK=-1;function sendRead(){OPENK=-1;[].forEach.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r,k){var d=r.querySelector('details.sa');if(d&&d.open)OPENK=k;});SENDA=[].map.call($('qrSendRows').querySelectorAll('.qr-sr'),function(r){var u=r.querySelector('.su').value,U=USERS[u];return {uid:u,name:U?(U.label||U.loginId||u):'',arts:[].map.call(r.querySelectorAll('.sa input:checked'),function(c){return c.value;}),from:r.querySelector('.sf').value.replace(/[^0-9]/g,''),to:r.querySelector('.st').value.replace(/[^0-9]/g,'')};});return SENDA;}
 function cls(q,m){return !m||m.f==null?'':(m.f>=q?' full':' short');}
 function state(i){var L=LISTS[CUR],m=M[i],q=L.rows[i][1];return {m:m,q:q,filled:!!m&&m.f!=null,short:!!m&&m.f!=null&&m.f<q};}
