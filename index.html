@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=125;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=126;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10594,7 +10594,7 @@ function clean(){Object.keys(LISTS).forEach(function(id){if(Date.now()-(LISTS[id
 function remove(id){if(!db)return;db.doc('qtyremark/'+id).delete();if(ASG[id]){db.doc('qtyremark/'+id+'_asg').delete();delete ASG[id];}Object.keys(EDITS).forEach(function(k){if(k.indexOf(id+'__')===0){db.doc('qtyremark/'+k).delete();delete EDITS[k];}});delete LISTS[id];}
 function fmtD(t){var d=new Date(t);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
 function hiddenForMe(id){var L=LISTS[id];if(!L||!(L.done&&L.done.at))return false;var me=uid(),A=(ASG[id]&&ASG[id].a)||[];if(!A.some(function(a){return a.uid===me;}))return false;
- return !(isAdm()||L.uid===me||/^(owner|manager|developer|invplan)$/.test(myRole()));}   /* a list marked All Done is taken away from the people it was sent to; the uploader, owner and managers keep it */
+ return !(isBoss()||L.uid===me);}   /* a list marked All Done is taken away from the people it was sent to; the uploader, owner and managers keep it */
 function drawSaved(){var s=$('qrSaved'),ids=Object.keys(LISTS).filter(function(id){return !hiddenForMe(id);}).sort(function(a,b){return (LISTS[b].ts||0)-(LISTS[a].ts||0);});
  s.innerHTML=ids.length?ids.map(function(id){var L=LISTS[id];return '<option value="'+e(id)+'"'+(id===CUR?' selected':'')+'>'+(L.done&&L.done.at?'\u2713 DONE \u00b7 ':'')+e(L.name)+' — '+L.n+' SKUs · '+e(fmtD(L.ts))+(L.by?' · '+e(L.by):'')+'</option>';}).join(''):'<option value="">No list yet — upload one</option>';
  if(CUR&&LISTS[CUR]&&hiddenForMe(CUR)){CUR='';$('qrOut').style.display='none';msg('This list was marked All Done \u2014 it is closed.',true);}
@@ -10612,7 +10612,9 @@ function artOf(sku){var t=String(sku).replace(/_/g,' ').toLowerCase();for(var i=
 /* SEND TO STAFF: qtyremark/<listId>_asg = {a:[{uid,name,art,from,to}]}. A person with lines sees only the rows of his lines; managers and people without a line see everything. */
 var ASG={},USERS={},MYA=null,MYP=null,ALLV=false,AR=[];
 function myRole(){var u=USERS[uid()];return u?String(u.role||''):'';}
-function canSend(){var L=LISTS[CUR];return isAdm()||(!!L&&L.uid===uid())||/^(owner|manager|developer|invplan)$/.test(myRole());}
+/* owner / manager: the app role, the admin tick, or a JOB role whose name says manager (e.g. "Warehouse Manager") */
+function isBoss(){var u=USERS[uid()];return isAdm()||/^(owner|manager|developer|invplan)$/.test(myRole())||!!(u&&u.adm)||!!(u&&/manager|owner|admin/i.test(String(u.job||'')));}
+function canSend(){var L=LISTS[CUR];return isBoss()||(!!L&&L.uid===uid());}
 function artsOf(a){return (a.arts&&a.arts.length)?a.arts:((a.art&&a.art!=='*')?[a.art]:[]);}   /* old lines kept one article in a.art */
 function inLine(a,i){var as=artsOf(a);if(as.length&&as.indexOf(AR[i])<0)return false;var f=parseInt(a.from,10),t=parseInt(a.to,10);if(isFinite(f)||isFinite(t)){var n=shNum(SH[i]);if(!isFinite(n))return false;if(isFinite(f)&&n<f)return false;if(isFinite(t)&&n>t)return false;}return true;}
 function mineCalc(){var L=LISTS[CUR];AR=L?L.rows.map(function(r){return artOf(r[0]);}):[];var A=(ASG[CUR]&&ASG[CUR].a)||[],me=uid(),mine=A.filter(function(a){return a.uid===me;});MYP=mine.length?mine:null;MYA=(MYP&&!(ALLV&&canSend()))?MYP:null;   /* a person with lines sees only his part - a manager too, but he gets a button to see the whole list */
@@ -10719,7 +10721,7 @@ $('qrSendSave').addEventListener('click',function(){if(!db||!CUR||!canSend())ret
  db.doc('qtyremark/'+CUR+'_asg').set(doc).then(function(){msg(A.length?'Sent: '+A.map(function(a){return a.name+' — '+lineTxt(a);}).join('; '):'Nobody is assigned now — everyone sees the whole list.',true);}).catch(function(x){msg('Could not save: '+(x&&x.message||x));});sendDraw(A);mineCalc();draw();});
 $('qrMapB').addEventListener('click',function(){$('qrMapF').value='';$('qrMapF').click();});
 $('qrMapF').addEventListener('change',function(){uploadMap(this.files&&this.files[0]);});
-$('qrDel').addEventListener('click',function(){var b=this,L=LISTS[CUR];if(!L)return;if(!(isAdm()||L.uid===uid())){msg('Only the person who uploaded this list, or the owner, can delete it.');return;}
+$('qrDel').addEventListener('click',function(){var b=this,L=LISTS[CUR];if(!L)return;if(!(isBoss()||L.uid===uid())){msg('Only the person who uploaded this list, the owner or a manager can delete it.');return;}
  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Press again to delete';setTimeout(function(){b.dataset.c='';b.textContent='Delete';},4000);return;}
  b.dataset.c='';b.textContent='Delete';var id=CUR;CUR='';remove(id);drawSaved();msg('List deleted.',true);});
 $('qrXls').addEventListener('click',function(){var L=LISTS[CUR];if(!L||!window.XLSX)return;
