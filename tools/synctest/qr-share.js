@@ -1,0 +1,25 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
+(async()=>{const now=Date.now();const U=(id,role)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id[0].toUpperCase()+id.slice(1),role,allow:['inv','scan'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
+const rows=[['MR_Vivo_V29_V29Pro5G_D10_Black',1],['MR_Vivo_V29_V29Pro5G_D10_Blue',8],['MR_Vivo_V29E_5G_D10_Blue',7],['MS_Vivo_V30_V30Pro5G_D10_Black',8],['Vivo V80 5G Bracket (Black)',83]];
+const seed=[U('boss','manager'),U('yash','staff'),U('govind','staff'),{p:'meta/appsettings',d:{otp:false}},{p:'qtyremark/L1',d:{kind:'list',name:'Orders',ts:now,by:'Boss',uid:'u_boss',n:5,pcs:107,rows}}];
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const sess=async(id,w)=>{const cx=await br.newContext(w?{viewport:{width:w,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'}:{viewport:{width:1280,height:900}});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));
+ await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId',id);await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+ await p.evaluate(()=>document.querySelector('nav button[data-tab="qr"]').click());await p.waitForTimeout(1500);return p};
+const m=await sess('boss');await m.evaluate(()=>{document.getElementById('qrSendB').click();document.getElementById('qrSendAdd').click()});await m.waitForTimeout(300);
+const line=(k,fn,arg)=>m.evaluate(([k,fn,arg])=>{const r=document.querySelectorAll('#qrSendRows .qr-sr')[k];return (new Function('r','a',fn))(r,arg)},[k,fn,arg]);
+await line(0,"r.querySelector('.su').value=a;r.querySelector('.sa input[value=\"D10\"]').checked=true;r.querySelector('.sf').value='1';r.querySelector('.st').value='5';r.querySelector('.st').dispatchEvent(new Event('change',{bubbles:true}))",'u_yash');await m.waitForTimeout(300);
+await m.evaluate(()=>document.getElementById('qrSendAdd').click());await m.waitForTimeout(300);
+const off=await line(1,"return r.querySelector('.sal').textContent.replace(/\\s+/g,' ')");console.log('   second person list:',off);
+ok(/^Bracket \(1\) Done Already given — tick to give it to this person too D10 \(4\) · also with Yash/i.test(off.replace('DONE','Done'))||/Already given.*D10 \(4\) · also with Yash/i.test(off),'for the 2nd person: free articles first, then "Already given — tick to give it to this person too": D10 · also with Yash');
+await line(1,"r.querySelector('.su').value=a;r.querySelector('.sa input[value=\"D10\"]').checked=true;r.querySelector('.sf').value='6';r.querySelector('.st').value='99';r.querySelector('.st').dispatchEvent(new Event('change',{bubbles:true}))",'u_govind');await m.waitForTimeout(300);
+const sm=await m.evaluate(()=>[...document.querySelectorAll('#qrSendRows .qr-sr')].map(r=>r.querySelector('summary').textContent+' '+r.querySelector('.sf').value+'-'+r.querySelector('.st').value+' '+r.querySelector('.cnt').textContent));console.log('   lines:',JSON.stringify(sm));await m.screenshot({path:'/tmp/st/sh.png'});
+await m.evaluate(()=>document.getElementById('qrSendSave').click());await m.waitForTimeout(2500);
+const y=await sess('yash',360),g=await sess('govind',360);const R=p=>p.evaluate(()=>[...document.querySelectorAll('#qrList .qr-r')].map(r=>r.querySelector('.sh').textContent));
+const ry=await R(y),rg=await R(g);console.log('   yash shelves:',ry.join(','),'| govind shelves:',rg.join(','),'|',await y.textContent('#qrMine'),'|',await g.textContent('#qrMine'));
+ok(ry.length>0&&rg.length>0&&ry.length+rg.length===4&&!ry.some(x=>rg.includes(x)),'same article D10 split by shelf: Yash gets shelf 1–5, Govind 6–99, no SKU with both');
+console.log('errs',JSON.stringify(m.errs.concat(y.errs,g.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
