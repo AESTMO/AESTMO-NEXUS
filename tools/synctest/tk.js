@@ -14,9 +14,9 @@ const R=p=>p.evaluate(()=>[...document.querySelectorAll('#qrList .qr-r')].map(r=
 const y=await sess('yash',360),m=await sess('boss');
 let a=await R(y);console.log('   phone rows:',JSON.stringify(a));ok(a.every(r=>/btns:−1\+1✓$/.test(r)),'every row has a ✓ tick button beside − [box] +');
 const tick=async(p,i)=>{await p.evaluate(i=>document.querySelectorAll('#qrList .qr-r')[i].querySelector('button.ok').click(),i);await p.waitForTimeout(500)};
-await tick(y,3);await tick(y,1);await y.waitForTimeout(2000);a=await R(y);const b=await R(m);console.log('   after ticks:',JSON.stringify(a.filter(r=>/GREEN/.test(r))),'| PC:',JSON.stringify(b.filter(r=>/GREEN/.test(r))));
-ok(a.filter(r=>/GREEN/.test(r)).length===2&&a.some(r=>/o83 r83 GREEN by:Yash/.test(r))&&a.some(r=>/o8 r8 GREEN by:Yash/.test(r)),'✓ = Remove becomes the Order qty (83 → 83, 8 → 8), row green, Check by filled');
-ok(b.some(r=>/o83 r83 GREEN by:Yash/.test(r)),'the PC sees the tick live');
+await tick(y,3);await tick(y,1);await y.waitForTimeout(2000);a=await R(y);const b=await R(m);console.log('   after ticks:',JSON.stringify(a.filter(r=>/by:Yash/.test(r))),'| PC:',JSON.stringify(b.filter(r=>/by:Yash/.test(r))));
+ok(a.filter(r=>/ r0 /.test(r)).length===2&&a.some(r=>/o83 r0 ORANGE by:Yash/.test(r))&&a.some(r=>/o8 r0 ORANGE by:Yash/.test(r)),'✓ = Remove becomes 0, Check by filled (like the owner\'s photo)');
+ok(b.some(r=>/o83 r0 ORANGE by:Yash/.test(r)),'the PC sees the tick live');
 ok(/2 \/ 4/.test(await y.evaluate(()=>document.getElementById('qrTiles').innerText.replace(/\s+/g,' '))),'Filled count goes up (2 / 4)');
 for(const w of [360,320]){const p=w===360?y:await sess('yash',320);const fit=await p.evaluate(()=>{const f=document.querySelector('#qrList .qr-r .f').getBoundingClientRect();return [document.documentElement.scrollWidth<=innerWidth+1,Math.round(f.right)<=innerWidth]});ok(fit[0]&&fit[1],'phone '+w+'px: the four controls fit, no sideways scroll',fit);if(w===360)await p.screenshot({path:'/tmp/st/tk.png'})}
 console.log('errs',JSON.stringify(y.errs.concat(m.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
