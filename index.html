@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=124;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=125;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10593,10 +10593,13 @@ function upload(f){if(!f)return;if(!db){msg('Cloud is not ready yet — try agai
 function clean(){Object.keys(LISTS).forEach(function(id){if(Date.now()-(LISTS[id].ts||0)>KEEP)remove(id);});}   /* lists older than 30 days are cleared */
 function remove(id){if(!db)return;db.doc('qtyremark/'+id).delete();if(ASG[id]){db.doc('qtyremark/'+id+'_asg').delete();delete ASG[id];}Object.keys(EDITS).forEach(function(k){if(k.indexOf(id+'__')===0){db.doc('qtyremark/'+k).delete();delete EDITS[k];}});delete LISTS[id];}
 function fmtD(t){var d=new Date(t);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
-function drawSaved(){var s=$('qrSaved'),ids=Object.keys(LISTS).sort(function(a,b){return (LISTS[b].ts||0)-(LISTS[a].ts||0);});
+function hiddenForMe(id){var L=LISTS[id];if(!L||!(L.done&&L.done.at))return false;var me=uid(),A=(ASG[id]&&ASG[id].a)||[];if(!A.some(function(a){return a.uid===me;}))return false;
+ return !(isAdm()||L.uid===me||/^(owner|manager|developer|invplan)$/.test(myRole()));}   /* a list marked All Done is taken away from the people it was sent to; the uploader, owner and managers keep it */
+function drawSaved(){var s=$('qrSaved'),ids=Object.keys(LISTS).filter(function(id){return !hiddenForMe(id);}).sort(function(a,b){return (LISTS[b].ts||0)-(LISTS[a].ts||0);});
  s.innerHTML=ids.length?ids.map(function(id){var L=LISTS[id];return '<option value="'+e(id)+'"'+(id===CUR?' selected':'')+'>'+(L.done&&L.done.at?'\u2713 DONE \u00b7 ':'')+e(L.name)+' — '+L.n+' SKUs · '+e(fmtD(L.ts))+(L.by?' · '+e(L.by):'')+'</option>';}).join(''):'<option value="">No list yet — upload one</option>';
+ if(CUR&&LISTS[CUR]&&hiddenForMe(CUR)){CUR='';$('qrOut').style.display='none';msg('This list was marked All Done \u2014 it is closed.',true);}
  if(CUR&&!LISTS[CUR]){CUR='';}
- if(!CUR&&ids.length){var last='';try{last=localStorage.getItem('aestmo_qr_cur')||'';}catch(x){}open(LISTS[last]?last:ids[0]);s.value=CUR;}
+ if(!CUR&&ids.length){var last='';try{last=localStorage.getItem('aestmo_qr_cur')||'';}catch(x){}open(ids.indexOf(last)>=0?last:ids[0]);s.value=CUR;}
  if(!ids.length){$('qrOut').style.display='none';$('qrXls').disabled=$('qrDel').disabled=true;}}
 /* what everybody typed, newest entry per row wins */
 function merge(){M={};MINE={};if(!CUR)return;var me=CUR+'__'+uid();Object.keys(EDITS).forEach(function(k){if(k.indexOf(CUR+'__')!==0)return;var v=EDITS[k],E=v.e||{};if(k===me)MINE=E;
@@ -10636,13 +10639,16 @@ function locked(){return !!listDone()||!!partDone();}
 function doneDraw(tn,fl){var L=LISTS[CUR],b=$('qrDone');if(!L||!b)return;var ld=listDone(),pd=partDone(),left=tn-fl,h='';b.className='qr-done'+(ld||pd?' ok':'');
  if(ld)h='<b class="st">\u2713 DONE</b><span>This list was marked Done by <b>'+e(ld.by||'')+'</b> \u00b7 '+e(fmtD(ld.at))+'. It is locked.</span>'+(canSend()?'<button class="btn ghost" id="qrUndone" type="button">\u21A9 Open again</button>':'');
  else if(pd)h='<b class="st">\u2713 YOUR PART IS DONE</b><span>'+e(fmtD(pd))+' \u2014 your rows are locked.</span><button class="btn ghost" id="qrUndone" type="button">\u21A9 Open again</button>';
- else h='<button class="btn'+(left?'':' go')+'" id="qrDoneB" type="button"'+(left||!tn?' disabled':'')+'>'+(DONEC&&Date.now()-DONEC<4500&&!left?'Press again to confirm Done':'\u2713 Done'+(MYA?' \u2014 my part':''))+'</button><span class="note" style="margin:0">'+(!tn?'':left?'<b>'+left+'</b> of '+tn+' SKUs are not checked yet. Done opens when every Remove box is filled (type 0 if nothing was removed).':'Every qty is checked. Press Done to close '+(MYA?'your part.':'this list.'))+'</span>';
+ else h='<button class="btn'+(left?'':' go')+'" id="qrDoneB" type="button"'+(left||!tn?' disabled':'')+'>'+(DONEC&&Date.now()-DONEC<4500&&!left?'Press again to confirm Done':'\u2713 Done'+(MYA?' \u2014 my part':''))+'</button><span class="note" style="margin:0">'+(!tn?'':left?'<b>'+left+'</b> of '+tn+' SKUs are not checked yet. Done opens when every Remove box is filled (type 0 if nothing was removed).':'Every qty is checked. Press Done to close '+(MYA?'your part.':'this list.'))+'</span>'+
+  (canSend()?'<button class="btn go" id="qrAllDone" type="button" style="margin-left:auto">'+(ALLC&&Date.now()-ALLC<4500?'Press again \u2014 closes the list for everyone':'\u2713 All Done')+'</button>':'');
  if(b.innerHTML!==h)b.innerHTML=h;[].forEach.call($('qrList').querySelectorAll('.qr-r'),function(r){r.classList.toggle('lock',!!(ld||pd));var q=r.querySelector('.fq');if(q)q.disabled=!!(ld||pd);});}
-function setDone(on){var L=LISTS[CUR];if(!L||!db)return;
- if(MYA){var k=CUR+'__'+uid(),d=EDITS[k]||(EDITS[k]={kind:'edits',list:CUR,name:uname(),e:{}});d.name=uname();if(on)d.fin=Date.now();else delete d.fin;d.ts=Date.now();db.doc('qtyremark/'+k).set(d).catch(function(){msg('Not saved \u2014 check the internet.');});msg(on?'Your part is marked Done.':'Your part is open again.',true);}
+var ALLC=0;function setDone(on,all){var L=LISTS[CUR];if(!L||!db)return;
+ if(MYA&&!all&&!listDone()){var k=CUR+'__'+uid(),d=EDITS[k]||(EDITS[k]={kind:'edits',list:CUR,name:uname(),e:{}});d.name=uname();if(on)d.fin=Date.now();else delete d.fin;d.ts=Date.now();db.doc('qtyremark/'+k).set(d).catch(function(){msg('Not saved \u2014 check the internet.');});msg(on?'Your part is marked Done.':'Your part is open again.',true);}
  else{if(!on&&!canSend()){msg('Only the owner, a manager or the person who uploaded the list can open it again.');return;}var doc=JSON.parse(JSON.stringify(L));if(on)doc.done={at:Date.now(),by:uname(),uid:uid()};else delete doc.done;LISTS[CUR]=doc;db.doc('qtyremark/'+CUR).set(doc).catch(function(){msg('Not saved \u2014 check the internet.');});msg(on?'List marked Done.':'List is open again.',true);drawSaved();}
  patch();}
-$('qrDone').addEventListener('click',function(ev){var t=ev.target;if(t.id==='qrUndone'){setDone(false);return;}if(t.id!=='qrDoneB'||t.disabled)return;
+$('qrDone').addEventListener('click',function(ev){var t=ev.target;if(t.id==='qrUndone'){setDone(false);return;}
+ /* ALL DONE: the person who uploaded the list (or the owner / a manager) closes the whole list at any time - it is locked and goes away from the people it was sent to */
+ if(t.id==='qrAllDone'){if(!canSend())return;if(!(ALLC&&Date.now()-ALLC<4500)){ALLC=Date.now();patch();setTimeout(function(){if(ALLC&&Date.now()-ALLC>=4400){ALLC=0;patch();}},4500);return;}ALLC=0;setDone(true,true);return;}if(t.id!=='qrDoneB'||t.disabled)return;
  if(!(DONEC&&Date.now()-DONEC<4500)){DONEC=Date.now();patch();setTimeout(function(){if(DONEC&&Date.now()-DONEC>=4400){DONEC=0;patch();}},4500);return;}DONEC=0;setDone(true);});
 function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0,tn=0,tp=0;L.rows.forEach(function(r,i){if(!mineRow(i))return;tn++;tp+=r[1];var m=M[i];if(!m)return;if(m.r)rm++;if(m.f!=null){fl++;fp+=m.f;if(m.f<r[1]){ss++;sp+=r[1]-m.f;}}});
  var n=function(x){return Number(x).toLocaleString('en-IN');};
@@ -10696,7 +10702,7 @@ $('qrSaved').addEventListener('change',function(){if(this.value)open(this.value)
 $('qrUpB').addEventListener('click',function(){$('qrFile').value='';$('qrFile').click();});
 $('qrFile').addEventListener('change',function(){upload(this.files&&this.files[0]);});
 /* who is signed in is only known after the login, and the list is drawn before it: work out "my part" again every time the tab is opened */
-try{new MutationObserver(function(){if($('qr').classList.contains('on')&&CUR){var was=JSON.stringify(MYA),wb=$('qrSendB').style.display;mineCalc();if(JSON.stringify(MYA)!==was)draw();}}).observe($('qr'),{attributes:true,attributeFilter:['class']});}catch(x){}
+try{new MutationObserver(function(){if($('qr').classList.contains('on')){drawSaved();if(CUR){var was=JSON.stringify(MYA),wb=$('qrSendB').style.display;mineCalc();if(JSON.stringify(MYA)!==was)draw();else patch();}}}).observe($('qr'),{attributes:true,attributeFilter:['class']});}catch(x){}
 document.addEventListener('click',function(ev){if(ev.target&&ev.target.id==='qimPkQr'&&CUR){mineCalc();draw();}});
 $('qrSendB').addEventListener('click',function(){if(!canSend())return;SENDA=JSON.parse(JSON.stringify((ASG[CUR]&&ASG[CUR].a)||[]));$('qrSend').style.display='block';sendDraw(SENDA);});
 $('qrMine').addEventListener('click',function(ev){if(ev.target.id!=='qrAllV')return;ALLV=!ALLV;mineCalc();more=0;draw();});
@@ -10718,15 +10724,16 @@ $('qrDel').addEventListener('click',function(){var b=this,L=LISTS[CUR];if(!L)ret
  b.dataset.c='';b.textContent='Delete';var id=CUR;CUR='';remove(id);drawSaved();msg('List deleted.',true);});
 $('qrXls').addEventListener('click',function(){var L=LISTS[CUR];if(!L||!window.XLSX)return;
  var H=['Serial no','Master Sku','Order','Remove','Shelf','Check by'],all=[H],ord=L.rows.map(function(r,i){return i;}).sort(shCmp);
- /* owner's rule: a SKU whose Remove is 0 (nothing to take off the shelf) is left out of the Excel; the serial no. runs 1,2,3 over the rows that are written */
- var sn=0,zero=0;ord.forEach(function(i){var r=L.rows[i],m=M[i];if(m&&m.f===0){zero++;return;}all.push([++sn,r[0],r[1],m&&m.f!=null?m.f:'',SH[i]||'',m&&m.f!=null?m.by:'']);});
+ /* owner's rule: a SKU whose Remove is 0 (nothing to take off the shelf) or still empty (not checked) is left out of the Excel; the serial no. runs 1,2,3 over the rows that are written */
+ var sn=0,zero=0,blank=0;ord.forEach(function(i){var r=L.rows[i],m=M[i];if(!m||m.f==null){blank++;return;}if(m.f===0){zero++;return;}all.push([++sn,r[0],r[1],m.f,SH[i]||'',m.by||'']);});
+ if(!sn){msg('Nothing to download yet \u2014 no SKU has a Remove qty above 0'+(blank?' ('+blank+' not checked'+(zero?', '+zero+' with 0':'')+').':'.'));return;}
  var wb=XLSX.utils.book_new(),a=XLSX.utils.aoa_to_sheet(all);a['!cols']=[{wch:10},{wch:50},{wch:8},{wch:9},{wch:12},{wch:18}];XLSX.utils.book_append_sheet(wb,a,'Qty Remark');
  var fn='Qty_Remark_'+L.name.replace(/[^A-Za-z0-9 _.-]+/g,'_').slice(0,50)+'.xlsx';
- claude.use('downloads').then(function(dl){if(!dl){msg('Saving files is not available in this view.');return;}return dl.save({filename:fn,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){msg('Excel saved: '+fn+' \u2014 '+sn+' SKUs'+(zero?' ('+zero+' SKUs with Remove 0 left out)':''),true);});}).catch(function(x){msg('Could not save the Excel: '+(x&&x.message||x));});});
+ claude.use('downloads').then(function(dl){if(!dl){msg('Saving files is not available in this view.');return;}return dl.save({filename:fn,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){msg('Excel saved: '+fn+' \u2014 '+sn+' SKUs with a Remove qty'+(zero||blank?' (left out: '+(zero?zero+' with 0':'')+(zero&&blank?', ':'')+(blank?blank+' not checked':'')+')':''),true);});}).catch(function(x){msg('Could not save the Excel: '+(x&&x.message||x));});});
 /* picker accounts have no menu: a button in their top bar swaps picking list <-> Qty Remark */
 document.addEventListener('click',function(ev){if(!ev.target||ev.target.id!=='qimPkQr')return;var on=document.documentElement.classList.toggle('nxqr');ev.target.textContent=on?'Picking list':'Qty Remark';});
 mapInfo();
-claude.use('db').then(function(d){if(!d)return;db=d;d.collection('users').onSnapshot(function(sn){var U={};sn.forEach(function(x){var v=x.data();if(v&&v.id)U[v.id]=v;});USERS=U;if(CUR){var was=JSON.stringify(MYA);mineCalc();if(JSON.stringify(MYA)!==was)draw();}});
+claude.use('db').then(function(d){if(!d)return;db=d;d.collection('users').onSnapshot(function(sn){var U={};sn.forEach(function(x){var v=x.data();if(v&&v.id)U[v.id]=v;});USERS=U;drawSaved();if(CUR){var was=JSON.stringify(MYA);mineCalc();if(JSON.stringify(MYA)!==was)draw();}});
  d.collection('qtyremark').onSnapshot(function(sn){var Ls={},Es={},As={},mine=CUR?CUR+'__'+uid():'';sn.forEach(function(x){var v=x.data();if(!v)return;if(v.kind==='list')Ls[x.id]=v;else if(v.kind==='edits')Es[x.id]=v;else if(v.kind==='asg'&&v.list)As[v.list]=v;else if(v.kind==='map'&&x.id==='shelfmap'){var ch=JSON.stringify(v.m||{})!==JSON.stringify(MAP);if(ch){MAP=v.m||{};mapInfo();if(CUR){shelves();draw();}}}});
   /* my own unsaved typing must not be lost when the cloud answers with an older copy */
   var my=uid();Object.keys(EDITS).forEach(function(k){if(k.slice(-my.length-2)==='__'+my){var c=Es[k];if(!c||(c.ts||0)<(EDITS[k].ts||0))Es[k]=EDITS[k];}});

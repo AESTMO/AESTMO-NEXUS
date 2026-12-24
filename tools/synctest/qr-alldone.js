@@ -1,0 +1,30 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');const XL=require('/tmp/qt/node_modules/xlsx');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
+(async()=>{const now=Date.now();const U=(id,role)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id[0].toUpperCase()+id.slice(1),role,allow:['inv','scan'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
+const rows=[['MR_Vivo_V29_V29Pro5G_D10_Black',1],['MR_Vivo_V29_V29Pro5G_D10_Blue',8],['MR_Vivo_V29E_5G_D10_Blue',7],['Vivo V80 5G Bracket (Black)',83]];
+const seed=[U('pushkar','staff'),U('yash','staff'),U('pinku','staff'),{p:'meta/appsettings',d:{otp:false}},{p:'qtyremark/L1',d:{kind:'list',name:'Orders',ts:now,by:'Pushkar',uid:'u_pushkar',n:4,pcs:99,rows}},{p:'qtyremark/L1_asg',d:{kind:'asg',list:'L1',a:[{uid:'u_yash',name:'Yash',arts:['D10'],from:'',to:''}],ts:now,by:'Pushkar'}}];
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const sess=async(id,w)=>{const cx=await br.newContext(w?{viewport:{width:w,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'}:{viewport:{width:1280,height:900},acceptDownloads:true});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();p.errs=[];p.dl=[];p.on('download',async d=>{const f='/tmp/st/dl-'+d.suggestedFilename();await d.saveAs(f);p.dl.push(f)});p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));
+ await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId',id);await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);for(let k=0;k<3;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^Skip$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}
+ await p.evaluate(()=>document.querySelector('nav button[data-tab="qr"]').click());await p.waitForTimeout(1500);return p};
+const st=p=>p.evaluate(()=>({opts:[...document.querySelectorAll('#qrSaved option')].map(o=>o.textContent.slice(0,22)),rows:getComputedStyle(document.getElementById('qrOut')).display==='none'?0:document.querySelectorAll('#qrList .qr-r').length,done:document.getElementById('qrDone').innerText.replace(/\s+/g,' ').slice(0,120),all:!!document.getElementById('qrAllDone'),locked:[...document.querySelectorAll('#qrList .fq')].every(x=>x.disabled)}));
+const u=await sess('pushkar'),y=await sess('yash',360),k=await sess('pinku',360);
+let a=await st(u),b=await st(y),c=await st(k);console.log('   uploader:',JSON.stringify(a),'\n   yash:',JSON.stringify(b),'\n   pinku:',JSON.stringify(c));
+ok(a.all&&!b.all&&!c.all&&b.rows===3&&a.rows===4,'"✓ All Done" button: only on the uploader\'s ID; Yash (sent D10) sees his 3 rows');
+const setF=async(p,i,v)=>{await p.evaluate(([i,v])=>{const el=document.querySelectorAll('#qrList .qr-r')[i].querySelector('.fq');el.focus();el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));el.blur()},[i,v]);await p.waitForTimeout(400)};
+await setF(y,0,'10');await y.evaluate(()=>document.querySelectorAll('#qrList .qr-r')[1].querySelector('button.ok').click());await y.waitForTimeout(2500);
+// Excel: only Remove > 0
+await u.click('#qrXls');await u.waitForTimeout(2500);const A=XL.utils.sheet_to_json(XL.readFile(u.dl[0]).Sheets['Qty Remark'],{header:1});A.forEach(r=>console.log('      ',r.join(' | ')));console.log('   msg:',await u.textContent('#qrMsg'));
+ok(A.length===2&&A[1][3]===10&&A[1][0]===1,'Excel: only the SKU with a Remove qty (10) — the 0 one and the 2 empty ones are left out');
+// All Done with rows still empty
+await u.evaluate(()=>document.getElementById('qrAllDone').click());await u.waitForTimeout(300);ok(/Press again/.test(await u.textContent('#qrAllDone'))&&!(await st(u)).locked,'first press only asks to press again');
+await u.evaluate(()=>document.getElementById('qrAllDone').click());await u.waitForTimeout(3000);a=await st(u);b=await st(y);c=await st(k);console.log('   after All Done → uploader:',JSON.stringify(a),'\n   yash:',JSON.stringify(b),'| msg:',await y.textContent('#qrMsg'),'\n   pinku:',JSON.stringify(c));
+ok(/DONE/.test(a.done)&&a.locked&&/✓ DONE/.test(a.opts[0])&&a.rows===4,'uploader: list is DONE and locked, still in his list (even though 2 SKUs were not checked)');
+ok(b.rows===0&&/No list yet/.test(b.opts[0]),'Yash (the list was sent to him): the list is gone from his phone');
+ok(c.rows===4&&c.locked,'Pinku (nothing was sent to him): still sees it, locked');
+await y.reload();await y.waitForSelector('#lgId,nav',{timeout:40000});await y.waitForTimeout(4000);if(await y.isVisible('#lgId').catch(()=>false)){await y.fill('#lgId','yash');await y.fill('#lgPw','pw');await y.click('#lgGo');await y.waitForTimeout(5000)}await y.evaluate(()=>document.querySelector('nav button[data-tab="qr"]').click());await y.waitForTimeout(2000);b=await st(y);ok(b.rows===0&&/No list yet/.test(b.opts[0]),'still gone for Yash after reopening the app',b.opts);
+await u.evaluate(()=>document.getElementById('qrUndone').click());await u.waitForTimeout(3000);b=await st(y);ok(b.rows===3&&!b.locked,'uploader presses "Open again" → Yash gets his part back');
+console.log('errs',JSON.stringify(u.errs.concat(y.errs,k.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
