@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=121;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=122;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -10492,14 +10492,14 @@ syncAll(); ['lbOpen'].forEach(function(){}); document.addEventListener('click',f
 #qr .qr-msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-weight:700;display:none}
 #qr .qr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 #qr .qr-tiles div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}#qr .qr-tiles b{display:block;font-size:20px}#qr .qr-tiles span{font-size:12px;color:var(--ink-2);font-weight:700}
-#qr .qr-head,#qr .qr-r{display:grid;grid-template-columns:70px minmax(200px,4fr) 80px 230px 100px 120px;gap:8px;align-items:center;padding:8px 10px}
+#qr .qr-head,#qr .qr-r{display:grid;grid-template-columns:70px minmax(200px,4fr) 80px 285px 100px 120px;gap:8px;align-items:center;padding:8px 10px}
 #qr .qr-head{margin-top:12px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);border-bottom:1.5px solid var(--line)}
 #qr .qr-r{border-bottom:1px solid var(--line)}#qr .n{text-align:center}
 #qr .qr-r .i{color:var(--ink-2);font-size:13px;text-align:center}#qr .qr-r .sk{font-weight:700;word-break:break-word}#qr .qr-r .sk small{display:block;font-weight:600;color:var(--ink-2)}
 #qr .qr-r .o{font-weight:800;font-size:16px;text-align:center}
 #qr .qr-r .f{display:flex;gap:6px;align-items:center;justify-content:center}
 #qr .qr-r input.fq{width:70px;min-height:38px;text-align:center;font-weight:800;font-size:16px;border:1.5px solid var(--line);border-radius:8px;padding:0 4px;background:transparent;color:inherit}
-#qr .qr-r button.ok{min-width:38px;min-height:38px;border:1.5px solid var(--line);border-radius:8px;background:transparent;color:#16a34a;font-weight:900;font-size:16px;cursor:pointer}
+#qr .qr-r button.ok{min-width:44px;min-height:38px;border:1.5px solid #16a34a;border-radius:8px;background:rgba(22,163,74,.10);color:#16a34a;font-weight:900;font-size:16px;cursor:pointer}
 #qr .qr-r input.rm{width:100%;min-height:38px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:transparent;color:inherit}
 #qr .qr-r .sh{text-align:center;font-weight:800;font-size:15px}#qr .qr-r .sh.no{color:#dc2626;font-weight:600;font-size:12px}#qr .qr-r .by{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #qr .qr-r.full input.fq{border-color:#16a34a;color:#16a34a}#qr .qr-r.full{background:rgba(22,163,74,.06)}
@@ -10649,7 +10649,7 @@ function tiles(){var L=LISTS[CUR];if(!L)return;var fl=0,fp=0,sp=0,ss=0,rm=0,tn=0
  $('qrTiles').innerHTML='<div><b>'+n(tn)+'</b><span>SKUs</span></div><div><b>'+n(tp)+'</b><span>Order pcs</span></div><div><b>'+n(fl)+' / '+n(tn)+'</b><span>Filled</span></div><div><b>'+n(fp)+'</b><span>Remove pcs</span></div><div><b style="color:'+(sp?'#dc2626':'inherit')+'">'+n(sp)+'</b><span>Less than Order ('+n(ss)+' SKUs)</span></div>';doneDraw(tn,fl);}
 function rowHtml(i){var L=LISTS[CUR],r=L.rows[i],m=M[i],q=r[1],f=m&&m.f!=null?m.f:'';
  return '<div class="qr-r'+cls(q,m)+(locked()?' lock':'')+'" data-i="'+i+'"><span class="i">'+(SN[i]||'')+'</span><span class="sk">'+e(r[0])+'</span><span class="o">'+q+'</span>'+
-  '<span class="f"><button class="pp mn" type="button" tabindex="-1" aria-label="remove pieces">−'+(PPS||1)+'</button><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button></span>'+
+  '<span class="f"><button class="pp mn" type="button" tabindex="-1" aria-label="remove pieces">−'+(PPS||1)+'</button><input class="fq" type="number" inputmode="numeric" min="0" value="'+f+'" placeholder="—" enterkeyhint="next" aria-label="remove qty"><button class="pp" type="button" tabindex="-1" aria-label="add pieces">+'+(PPS||1)+'</button><button class="ok" type="button" tabindex="-1" title="Order qty ('+q+') is on the shelf" aria-label="tick: order qty is on the shelf">✓</button></span>'+
   '<span class="sh'+(SH[i]?'':' no')+'">'+e(SH[i]||'no shelf')+'</span><span class="by">'+e(m&&m.f!=null?m.by:'')+'</span></div>';}
 function draw(){var L=LISTS[CUR];if(!L)return;tiles();var q=$('qrQ').value.trim().toLowerCase(),v=$('qrView').value;shown=[];
  L.rows.forEach(function(r,i){if(!mineRow(i))return;if(q&&r[0].toLowerCase().indexOf(q)<0&&String(SH[i]||'').toLowerCase()!==q)return;var s=state(i);if(v==='nosh'&&SH[i])return;
