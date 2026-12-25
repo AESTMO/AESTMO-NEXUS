@@ -1,0 +1,25 @@
+const {chromium}=require('/opt/npm-tools/node_modules/playwright');const http=require('http'),crypto=require('crypto');
+const PORT=+process.env.PORT,B='http://127.0.0.1:'+PORT;const sha=(s,p)=>crypto.createHash('sha256').update(s+':'+p).digest('hex');
+const admin=(op,x)=>new Promise(res=>{const q=http.request(B+'/fs/admin',{method:'POST'},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>res(JSON.parse(s)))});q.end(JSON.stringify(Object.assign({op},x||{})))});
+let fails=0;const ok=(c,m,x)=>{if(!c)fails++;console.log((c?'  ok  ':'  FAIL')+' '+m+(x!==undefined?'  → '+JSON.stringify(x):''))};
+(async()=>{const now=Date.now();const U=(id,role)=>({p:'users/u_'+id,d:{id:'u_'+id,loginId:id,label:id[0].toUpperCase()+id.slice(1),role,allow:['inv','scan'],deny:[],noGuide:true,salt:'s',hash:sha('s','pw')}});
+const plan=[{sku:'SKU A',q:2,bin:'146'},{sku:'SKU B',q:1,bin:'146'},{sku:'SKU C',q:3,bin:'150'},{sku:'SKU D',q:1,bin:'155'}].map((p,i)=>Object.assign({by:'',i,s:0},p));
+const seed=[U('boss','manager'),U('yash','picker'),{p:'meta/appsettings',d:{otp:false}},{p:'qim/meta',d:{name:'inv.csv',h:['Sku','Shelf','Available Stock'],sku:0,sh:1,av:2,tt:-1,n:plan.length,ver:'v1',fold:{}}},{p:'qim/inv_v1_0',d:{ver:'v1',n:0,rows:plan.map(p=>[p.sku,p.bin,'500'])}},
+ {p:'qim/up_1_a',d:{id:'1_a',file:'list.csv',by:'Boss',at:now,asked:7,picked:0,planQ:7,plan,errs:[],deltas:[],rev:false,lock:false,mode:'scan',cf:1,v:2,asg:[{uid:'u_yash',name:'Yash',from:'',to:''}]}}];
+seed.forEach(x=>x.t=now-9e5);await admin('reset');await admin('seed',{docs:seed});
+const br=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const sess=async(id,phone)=>{const cx=await br.newContext(phone?{viewport:{width:360,height:740},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 AestmoNexusApp/2.3'}:{viewport:{width:1280,height:900}});await cx.addInitScript('window.__cid="'+id+'"');const p=await cx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message.slice(0,200)));
+ await p.goto(B+'/');await p.waitForSelector('#lgId',{timeout:40000});await p.waitForTimeout(1200);await p.fill('#lgId',id);await p.fill('#lgPw','pw');await p.click('#lgGo');await p.waitForTimeout(6000);for(let k=0;k<4;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&/^(Skip|Thank you)$/.test(x.textContent.trim()));b&&b.click()});await p.waitForTimeout(250)}return p};
+const frame=p=>p.frames().find(x=>x!==p.mainFrame()&&x.url().startsWith('about:srcdoc'));
+const y=await sess('yash',true),f=frame(y);await f.evaluate(()=>document.querySelector('[data-a=match]').click());await y.waitForTimeout(1200);
+const tb=()=>f.evaluate(()=>[...document.querySelectorAll('#tbl tr')].map(r=>r.innerText.replace(/\s+/g,' ').trim()));const scan=async v=>{await f.evaluate(v=>{document.getElementById('scan').value=v;document.getElementById('sadd').click()},v);await y.waitForTimeout(500);return f.textContent('#sfb')};
+let T=await tb();console.log('   start:',JSON.stringify(T));ok(T.length===3&&/^146 2 SKUs to pick 3 0/.test(T[0])&&/^150 1 SKU to pick 3 0/.test(T[1])&&!T.join(' ').includes('SKU A'),'start: only the BINS are listed (146, 150, 155) — no SKU names');await y.screenshot({path:'/tmp/st/bf1.png'});
+let m=await scan('SKU A');console.log('   sku before bin:',m);ok(/Scan the BIN first — go to Bin 146/.test(m)&&(await tb()).length===3,'scanning a SKU before any bin is refused: "Scan the BIN first"');
+m=await scan('146');T=await tb();console.log('   after bin 146:',JSON.stringify(T),'|',m);ok(T.length===2&&T.some(r=>/SKU A/.test(r))&&T.some(r=>/SKU B/.test(r))&&!T.some(r=>/SKU C|SKU D|Scan a BIN/.test(r)),'bin 146 scanned → only its SKUs (A, B) show');await y.screenshot({path:'/tmp/st/bf2.png'});
+m=await scan('SKU C');ok(/Wrong bin/.test(m),'a SKU of another bin is refused while bin 146 is open',m);
+await scan('SKU A');await scan('SKU A');m=await scan('SKU B');await y.waitForTimeout(700);T=await tb();console.log('   bin done:',JSON.stringify(T),'|',await f.textContent('#sfb'));
+ok(/^150 /.test(T[0])&&/^146 ✓ complete 3 3/.test(T[2])&&T.length===3,'bin 146 finished → back to the list of bins; 146 marked ✓ complete, next bins first');
+m=await scan('SKU C');ok(/Scan the BIN first — go to Bin 150/.test(m),'again no SKU without scanning the next bin',m);
+// manager screen unchanged
+const g=await sess('boss');await g.evaluate(()=>document.querySelector('button[data-tab="qim"]').click());await g.waitForTimeout(3500);const gf=frame(g);await gf.evaluate(()=>document.querySelector('#tbody [data-a=match]').click());await g.waitForTimeout(800);const MT=await gf.evaluate(()=>[...document.querySelectorAll('#tbl tr[data-i]')].length);ok(MT===4,'manager PC screen still shows the whole list (4 SKUs)',MT);
+console.log('errs',JSON.stringify(y.errs.concat(g.errs)));console.log(fails?fails+' FAILED':'ALL PASSED');await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,500));process.exit(1)});
