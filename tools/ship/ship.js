@@ -529,6 +529,22 @@ async function catRead(file){
 }
 function catN(){ var n=Object.keys(ST.cat).length; $('spCatN').textContent=n?n+' SKUs saved from the catalog':'No catalog saved yet'; }
 
+/* ---------- templates ---------- */
+var TPL={
+  plan:['Template - Flipkart plan sheet.xlsx',[['FSN','SKU','MSKU','KR','BOX','WB','BOX','MH','BOX'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',60,'A1',30,'A1','',''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',20,'A1',10,'A2',20,'A1']],[20,42,42,7,7,7,7,7,7],'Warehouse columns (KR, WB, MH, HG…) hold the qty; the BOX column right after each one holds that box. Add or remove warehouse + BOX pairs as needed.'],
+  box:['Template - Flipkart box-wise list.xlsx',[['FSN','SKU','MSKU','Qty','Box','Warehouse','CID','Pickup Date'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',60,'A1','KR',205355863,''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',20,'A1','KR',205355863,''],['ACCH75AEGRMAS8HS','AM_Redmi_Note11_D10_Black','MS_Redmi_Note_11_11S_D10_Black',20,'A1','WB',205355888,'23 December 2026']],[20,42,42,7,7,11,13,20],'One row per SKU in a box. This one list makes the SKU labels, box labels, shipment folder, RTD CSV and tracking Excel.'],
+  amz:['Template - Amazon list.xlsx',[['Channel SKU','MSKU','FNSKU','Qty','CTN','Warehouse','Shipment ID'],['AM_Poco_M3_9Power_D10_Black','Poco M3 / RM 9 Power D10 (Black)','X002EHZ2AD',10,'A1','ISK3','FBA15N2S111K'],['AM_Redmi_13_5G_D10_Black','MS_Redmi_13_5G_D10_Black','X00249HLGT',10,'A1','ISK3','FBA15N2S111K'],['AM_OnePlus_Nord_6_5G_Bracket_Blue','OnePlus Nord 6 5G Bracket (Blue)','X002N4DEXJ',10,'A1','BLR4','FBA15N2S6Q4X']],[40,40,14,7,7,11,16],'Qty = number of labels. CTN, Warehouse and Shipment ID can be left empty when only labels are needed.'],
+  fsn:['Template - FSN list.xlsx',[['FSN','SKU','MSKU','Qty'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',30]],[20,42,42,7],'Qty empty = one A4 sheet of labels for that SKU. For Amazon write the FNSKU in the first column.'],
+  cid:['Template - Warehouse Box CID list.xlsx',[['Warehouse','Box','CID','Pickup Date'],['KR','A1',205355863,''],['WB','A1',205355888,'23 December 2026'],['MH','A1',205355906,'']],[12,8,14,20],'Copy the rows (without the heading) into the “Warehouse / Box / CID list” box. Pickup Date is optional.']
+};
+async function tplGo(k){
+  if(k==='sku') k=$('spType').value==='amz'?'amz':'plan';
+  var t=TPL[k]; if(!t||!window.XLSX) return;
+  var X=window.XLSX, wb=X.utils.book_new(), ws=X.utils.aoa_to_sheet(t[1]); ws['!cols']=t[2].map(function(w){return {wch:w};});
+  X.utils.book_append_sheet(wb,ws,'List'); var hs=X.utils.aoa_to_sheet([['How to fill'],[t[3]],['The rows already in the List sheet are examples — replace them with your own.'],['Keep the heading row. Then upload the file in Shipment → 1 · Shipment list, or copy the rows and paste them there, and press Read list.']]); hs['!cols']=[{wch:120}]; X.utils.book_append_sheet(wb,hs,'How to fill');
+  await out(new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),t[0]);
+}
+
 /* ---------- screen ---------- */
 function szDraw(host,key,after){
   var S=sz(key), h='';
@@ -557,13 +573,14 @@ function init(){
   $('spAcct').onchange=function(){ ST.acct=this.value; save(); accDraw(); };
   $('spRead').onclick=function(){ ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); if(ROWS.length||CIDS.length) tst(ROWS.length+' rows read.'); };
   $('spClear').onclick=function(){ $('spPaste').value=''; $('spCid').value=''; ST.paste=''; ST.cid=''; ROWS=[]; CIDS=[]; save(); $('spSum').innerHTML=''; $('spFile').value=''; };
-  $('spFile').onchange=async function(){ var f=this.files[0]; if(!f) return; try{ var wb=window.XLSX.read(await readBuf(f),{type:'array'}), best=null; wb.SheetNames.forEach(function(sn){ var a=window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true}); if(!best||a.length>best.length) best=a; }); $('spPaste').value=best.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\n\r]+/g,' ');}).join('\t');}).join('\n'); ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); tst(ROWS.length+' rows read from '+f.name+'.'); }catch(e){ tst('Could not read the file: '+(e.message||e),'error'); } };
+  $('spFile').onchange=async function(){ var f=this.files[0]; if(!f) return; try{ var wb=window.XLSX.read(await readBuf(f),{type:'array'}), best=null, bn=-1; wb.SheetNames.forEach(function(sn){ var a=window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true}); var n=parse(a.map(function(r){return r.map(function(c){return String(c==null?'':c);});})).filter(function(r){return r.code||r.qty>0;}).length; if(!best||n>bn){ best=a; bn=n; } }); $('spPaste').value=best.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\n\r]+/g,' ');}).join('\t');}).join('\n'); ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); tst(ROWS.length+' rows read from '+f.name+'.'); }catch(e){ tst('Could not read the file: '+(e.message||e),'error'); } };
   $('spCat').onchange=function(){ if(this.files[0]) catRead(this.files[0]); };
   $('spType').onchange=function(){ ST.type=this.value; ST.paper=ST.type==='amz'?'roll':'a4'; save(); syncSku(); };
   $('spPaper').onchange=function(){ ST.paper=this.value; save(); syncSku(); };
   $('spSzReset').onclick=function(){ delete ST.sz[ST.type+'_'+ST.paper]; save(); syncSku(); };
   $('spBoxPaper').onchange=function(){ ST.bp=this.value; save(); boxSync(); };
   $('spSkuZip').onclick=skuZip; $('spSkuPdf').onclick=function(){ skuPdf(false); }; $('spSkuOne').onclick=function(){ skuPdf(true); };
+  $('ship').addEventListener('click',function(e){ var b=e.target.closest('[data-tpl]'); if(b) tplGo(b.getAttribute('data-tpl')); });
   $('spBoxPdf').onclick=boxGo; $('spCropGo').onclick=cropGo; $('spFoldGo').onclick=foldGo;
 }
 init();

@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=131;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=132;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1146,6 +1146,8 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
       <textarea id="spCid" style="min-height:92px" placeholder="KR  A1  205355863&#10;WB  A1  205355888  23 December 2026"></textarea></div>
     </div>
     <div class="hht-actions" style="margin:4px 0 12px;flex-wrap:wrap"><button type="button" class="btn" id="spRead">Read list</button><button type="button" class="btn ghost" id="spClear">Clear</button></div>
+    <div class="sp-box"><h3>Templates</h3><p>Download a ready Excel format, fill it, then upload it above (or copy-paste it). The example rows show how to fill it &mdash; replace them with your own.</p>
+      <div class="hht-actions" style="margin:0;flex-wrap:wrap"><button type="button" class="btn ghost" data-tpl="plan">Flipkart plan sheet</button><button type="button" class="btn ghost" data-tpl="box">Flipkart box-wise list (with CID)</button><button type="button" class="btn ghost" data-tpl="amz">Amazon list</button><button type="button" class="btn ghost" data-tpl="fsn">FSN / SKU list only</button><button type="button" class="btn ghost" data-tpl="cid">Warehouse / Box / CID list</button></div></div>
     <div class="sp-box"><h3>Flipkart catalog</h3><p>Upload the Seller Hub catalog file (.xls, cases_covers sheet) once &mdash; Color and Brand Color for the product label come from it. It stays saved on this computer.</p>
       <div class="sp-row" style="margin:0"><div><input type="file" id="spCat" accept=".xls,.xlsx"></div><div id="spCatN" class="note" style="margin:0"></div></div></div>
     <div id="spSum"></div>
@@ -1161,7 +1163,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
       <button type="button" class="btn ghost" id="spSzReset" style="padding:7px 12px">Back to the usual size</button></div>
     <div class="sp-ck"><label><input type="checkbox" id="spNewPg"> Each SKU starts on a new sheet (A4)</label><label><input type="checkbox" id="spNotice"> &ldquo;NEXT SKU&rdquo; notice label between SKUs (roll)</label><label><input type="checkbox" id="spOutline"> Print label outlines</label></div>
     <details id="spAccD"><summary>Text printed on the Flipkart label (brand, address, MRP&hellip;)</summary><div class="sp-sz" id="spAccF" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"></div></details>
-    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spSkuZip">Download label folder (.zip)</button><button type="button" class="btn ghost" id="spSkuPdf">One PDF &mdash; all labels</button><button type="button" class="btn ghost" id="spSkuOne">One label each (PDF)</button></div>
+    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spSkuZip">Download label folder (.zip)</button><button type="button" class="btn ghost" id="spSkuPdf">One PDF &mdash; all labels</button><button type="button" class="btn ghost" id="spSkuOne">One label each (PDF)</button><button type="button" class="btn ghost" data-tpl="sku">Download template</button></div>
     <div class="sp-msg" id="spSkuMsg"></div>
   </div>
 
@@ -1172,7 +1174,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     <div class="sp-box"><h3>Plain box label</h3><p>Only what is in the list: warehouse | box, the CID and the pickup date if you gave one. Uses the boxes from &ldquo;1 &middot; Shipment list&rdquo;.</p>
       <div class="sp-row"><div><label>Paper</label><select id="spBoxPaper"><option value="roll">Roll 75 &times; 125</option><option value="a4">A4 sheet, 10 per page</option></select></div></div>
       <div class="sp-sz" id="spBoxSz"></div>
-      <div class="hht-actions"><button type="button" class="btn" id="spBoxPdf">Box labels (PDF)</button></div><div class="sp-msg" id="spBoxMsg"></div></div>
+      <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spBoxPdf">Box labels (PDF)</button><button type="button" class="btn ghost" data-tpl="cid">Download template</button></div><div class="sp-msg" id="spBoxMsg"></div></div>
   </div>
 
   <div class="sp-p" data-p="fold">
@@ -1184,7 +1186,7 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
       <div><label>Weight kg</label><input type="number" id="spRW" style="width:80px"></div><div><label>Value INR</label><input type="number" id="spRV" style="width:100px"></div>
       <div><label>Tracking: Pick By</label><input type="text" id="spTP" style="width:110px"></div><div><label>Check By</label><input type="text" id="spTC" style="width:110px"></div>
     </div>
-    <div class="hht-actions"><button type="button" class="btn" id="spFoldGo">Make shipment folder (.zip)</button></div>
+    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spFoldGo">Make shipment folder (.zip)</button><button type="button" class="btn ghost" data-tpl="box">Download template</button></div>
     <div class="sp-msg" id="spFoldMsg"></div>
   </div>
 </div>
@@ -13329,6 +13331,22 @@ async function catRead(file){
 }
 function catN(){ var n=Object.keys(ST.cat).length; $('spCatN').textContent=n?n+' SKUs saved from the catalog':'No catalog saved yet'; }
 
+/* ---------- templates ---------- */
+var TPL={
+  plan:['Template - Flipkart plan sheet.xlsx',[['FSN','SKU','MSKU','KR','BOX','WB','BOX','MH','BOX'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',60,'A1',30,'A1','',''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',20,'A1',10,'A2',20,'A1']],[20,42,42,7,7,7,7,7,7],'Warehouse columns (KR, WB, MH, HG…) hold the qty; the BOX column right after each one holds that box. Add or remove warehouse + BOX pairs as needed.'],
+  box:['Template - Flipkart box-wise list.xlsx',[['FSN','SKU','MSKU','Qty','Box','Warehouse','CID','Pickup Date'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',60,'A1','KR',205355863,''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',20,'A1','KR',205355863,''],['ACCH75AEGRMAS8HS','AM_Redmi_Note11_D10_Black','MS_Redmi_Note_11_11S_D10_Black',20,'A1','WB',205355888,'23 December 2026']],[20,42,42,7,7,11,13,20],'One row per SKU in a box. This one list makes the SKU labels, box labels, shipment folder, RTD CSV and tracking Excel.'],
+  amz:['Template - Amazon list.xlsx',[['Channel SKU','MSKU','FNSKU','Qty','CTN','Warehouse','Shipment ID'],['AM_Poco_M3_9Power_D10_Black','Poco M3 / RM 9 Power D10 (Black)','X002EHZ2AD',10,'A1','ISK3','FBA15N2S111K'],['AM_Redmi_13_5G_D10_Black','MS_Redmi_13_5G_D10_Black','X00249HLGT',10,'A1','ISK3','FBA15N2S111K'],['AM_OnePlus_Nord_6_5G_Bracket_Blue','OnePlus Nord 6 5G Bracket (Blue)','X002N4DEXJ',10,'A1','BLR4','FBA15N2S6Q4X']],[40,40,14,7,7,11,16],'Qty = number of labels. CTN, Warehouse and Shipment ID can be left empty when only labels are needed.'],
+  fsn:['Template - FSN list.xlsx',[['FSN','SKU','MSKU','Qty'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',30]],[20,42,42,7],'Qty empty = one A4 sheet of labels for that SKU. For Amazon write the FNSKU in the first column.'],
+  cid:['Template - Warehouse Box CID list.xlsx',[['Warehouse','Box','CID','Pickup Date'],['KR','A1',205355863,''],['WB','A1',205355888,'23 December 2026'],['MH','A1',205355906,'']],[12,8,14,20],'Copy the rows (without the heading) into the “Warehouse / Box / CID list” box. Pickup Date is optional.']
+};
+async function tplGo(k){
+  if(k==='sku') k=$('spType').value==='amz'?'amz':'plan';
+  var t=TPL[k]; if(!t||!window.XLSX) return;
+  var X=window.XLSX, wb=X.utils.book_new(), ws=X.utils.aoa_to_sheet(t[1]); ws['!cols']=t[2].map(function(w){return {wch:w};});
+  X.utils.book_append_sheet(wb,ws,'List'); var hs=X.utils.aoa_to_sheet([['How to fill'],[t[3]],['The rows already in the List sheet are examples — replace them with your own.'],['Keep the heading row. Then upload the file in Shipment → 1 · Shipment list, or copy the rows and paste them there, and press Read list.']]); hs['!cols']=[{wch:120}]; X.utils.book_append_sheet(wb,hs,'How to fill');
+  await out(new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),t[0]);
+}
+
 /* ---------- screen ---------- */
 function szDraw(host,key,after){
   var S=sz(key), h='';
@@ -13357,13 +13375,14 @@ function init(){
   $('spAcct').onchange=function(){ ST.acct=this.value; save(); accDraw(); };
   $('spRead').onclick=function(){ ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); if(ROWS.length||CIDS.length) tst(ROWS.length+' rows read.'); };
   $('spClear').onclick=function(){ $('spPaste').value=''; $('spCid').value=''; ST.paste=''; ST.cid=''; ROWS=[]; CIDS=[]; save(); $('spSum').innerHTML=''; $('spFile').value=''; };
-  $('spFile').onchange=async function(){ var f=this.files[0]; if(!f) return; try{ var wb=window.XLSX.read(await readBuf(f),{type:'array'}), best=null; wb.SheetNames.forEach(function(sn){ var a=window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true}); if(!best||a.length>best.length) best=a; }); $('spPaste').value=best.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\n\r]+/g,' ');}).join('\t');}).join('\n'); ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); tst(ROWS.length+' rows read from '+f.name+'.'); }catch(e){ tst('Could not read the file: '+(e.message||e),'error'); } };
+  $('spFile').onchange=async function(){ var f=this.files[0]; if(!f) return; try{ var wb=window.XLSX.read(await readBuf(f),{type:'array'}), best=null, bn=-1; wb.SheetNames.forEach(function(sn){ var a=window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true}); var n=parse(a.map(function(r){return r.map(function(c){return String(c==null?'':c);});})).filter(function(r){return r.code||r.qty>0;}).length; if(!best||n>bn){ best=a; bn=n; } }); $('spPaste').value=best.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\n\r]+/g,' ');}).join('\t');}).join('\n'); ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); tst(ROWS.length+' rows read from '+f.name+'.'); }catch(e){ tst('Could not read the file: '+(e.message||e),'error'); } };
   $('spCat').onchange=function(){ if(this.files[0]) catRead(this.files[0]); };
   $('spType').onchange=function(){ ST.type=this.value; ST.paper=ST.type==='amz'?'roll':'a4'; save(); syncSku(); };
   $('spPaper').onchange=function(){ ST.paper=this.value; save(); syncSku(); };
   $('spSzReset').onclick=function(){ delete ST.sz[ST.type+'_'+ST.paper]; save(); syncSku(); };
   $('spBoxPaper').onchange=function(){ ST.bp=this.value; save(); boxSync(); };
   $('spSkuZip').onclick=skuZip; $('spSkuPdf').onclick=function(){ skuPdf(false); }; $('spSkuOne').onclick=function(){ skuPdf(true); };
+  $('ship').addEventListener('click',function(e){ var b=e.target.closest('[data-tpl]'); if(b) tplGo(b.getAttribute('data-tpl')); });
   $('spBoxPdf').onclick=boxGo; $('spCropGo').onclick=cropGo; $('spFoldGo').onclick=foldGo;
 }
 init();

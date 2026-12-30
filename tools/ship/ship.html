@@ -15,6 +15,8 @@
       <textarea id="spCid" style="min-height:92px" placeholder="KR  A1  205355863&#10;WB  A1  205355888  23 December 2026"></textarea></div>
     </div>
     <div class="hht-actions" style="margin:4px 0 12px;flex-wrap:wrap"><button type="button" class="btn" id="spRead">Read list</button><button type="button" class="btn ghost" id="spClear">Clear</button></div>
+    <div class="sp-box"><h3>Templates</h3><p>Download a ready Excel format, fill it, then upload it above (or copy-paste it). The example rows show how to fill it &mdash; replace them with your own.</p>
+      <div class="hht-actions" style="margin:0;flex-wrap:wrap"><button type="button" class="btn ghost" data-tpl="plan">Flipkart plan sheet</button><button type="button" class="btn ghost" data-tpl="box">Flipkart box-wise list (with CID)</button><button type="button" class="btn ghost" data-tpl="amz">Amazon list</button><button type="button" class="btn ghost" data-tpl="fsn">FSN / SKU list only</button><button type="button" class="btn ghost" data-tpl="cid">Warehouse / Box / CID list</button></div></div>
     <div class="sp-box"><h3>Flipkart catalog</h3><p>Upload the Seller Hub catalog file (.xls, cases_covers sheet) once &mdash; Color and Brand Color for the product label come from it. It stays saved on this computer.</p>
       <div class="sp-row" style="margin:0"><div><input type="file" id="spCat" accept=".xls,.xlsx"></div><div id="spCatN" class="note" style="margin:0"></div></div></div>
     <div id="spSum"></div>
@@ -30,7 +32,7 @@
       <button type="button" class="btn ghost" id="spSzReset" style="padding:7px 12px">Back to the usual size</button></div>
     <div class="sp-ck"><label><input type="checkbox" id="spNewPg"> Each SKU starts on a new sheet (A4)</label><label><input type="checkbox" id="spNotice"> &ldquo;NEXT SKU&rdquo; notice label between SKUs (roll)</label><label><input type="checkbox" id="spOutline"> Print label outlines</label></div>
     <details id="spAccD"><summary>Text printed on the Flipkart label (brand, address, MRP&hellip;)</summary><div class="sp-sz" id="spAccF" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"></div></details>
-    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spSkuZip">Download label folder (.zip)</button><button type="button" class="btn ghost" id="spSkuPdf">One PDF &mdash; all labels</button><button type="button" class="btn ghost" id="spSkuOne">One label each (PDF)</button></div>
+    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spSkuZip">Download label folder (.zip)</button><button type="button" class="btn ghost" id="spSkuPdf">One PDF &mdash; all labels</button><button type="button" class="btn ghost" id="spSkuOne">One label each (PDF)</button><button type="button" class="btn ghost" data-tpl="sku">Download template</button></div>
     <div class="sp-msg" id="spSkuMsg"></div>
   </div>
 
@@ -41,7 +43,7 @@
     <div class="sp-box"><h3>Plain box label</h3><p>Only what is in the list: warehouse | box, the CID and the pickup date if you gave one. Uses the boxes from &ldquo;1 &middot; Shipment list&rdquo;.</p>
       <div class="sp-row"><div><label>Paper</label><select id="spBoxPaper"><option value="roll">Roll 75 &times; 125</option><option value="a4">A4 sheet, 10 per page</option></select></div></div>
       <div class="sp-sz" id="spBoxSz"></div>
-      <div class="hht-actions"><button type="button" class="btn" id="spBoxPdf">Box labels (PDF)</button></div><div class="sp-msg" id="spBoxMsg"></div></div>
+      <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spBoxPdf">Box labels (PDF)</button><button type="button" class="btn ghost" data-tpl="cid">Download template</button></div><div class="sp-msg" id="spBoxMsg"></div></div>
   </div>
 
   <div class="sp-p" data-p="fold">
@@ -53,7 +55,7 @@
       <div><label>Weight kg</label><input type="number" id="spRW" style="width:80px"></div><div><label>Value INR</label><input type="number" id="spRV" style="width:100px"></div>
       <div><label>Tracking: Pick By</label><input type="text" id="spTP" style="width:110px"></div><div><label>Check By</label><input type="text" id="spTC" style="width:110px"></div>
     </div>
-    <div class="hht-actions"><button type="button" class="btn" id="spFoldGo">Make shipment folder (.zip)</button></div>
+    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spFoldGo">Make shipment folder (.zip)</button><button type="button" class="btn ghost" data-tpl="box">Download template</button></div>
     <div class="sp-msg" id="spFoldMsg"></div>
   </div>
 </div>
