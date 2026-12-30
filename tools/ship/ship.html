@@ -1,0 +1,59 @@
+<div class="card">
+  <div class="sp-h"><h2>Shipment</h2><span class="note" style="margin:0">Paste the shipment list once &mdash; then make SKU labels, shipment labels and the shipment folder</span></div>
+  <div class="sp-tabs" id="spTabs"><button type="button" data-sp="data" class="on">1 &middot; Shipment list</button><button type="button" data-sp="sku">SKU label</button><button type="button" data-sp="lab">Shipment label</button><button type="button" data-sp="fold">Shipment folder</button></div>
+
+  <div class="sp-p on" data-p="data">
+    <div class="sp-row">
+      <div><label>Account</label><select id="spAcct"><option value="sm">Aestmo (S.M. Enterprises)</option><option value="av">AELVOUX (Aertoxx)</option></select></div>
+      <div><label>Shipment date</label><input type="date" id="spDate"></div>
+      <div><label>Upload Excel / CSV instead</label><input type="file" id="spFile" accept=".xlsx,.xls,.csv,.txt"></div>
+    </div>
+    <label>Shipment list &mdash; paste from Excel (with the heading row)</label>
+    <textarea id="spPaste" placeholder="Any of these work:&#10;&#10;FSN   SKU   MSKU   KR   BOX   WB   BOX   MH   BOX        (plan sheet)&#10;FSN   SKU   Qty   Box   Warehouse   CID                 (box-wise list / tracking sheet)&#10;Channel SKU   MSKU   FNSKU   Qty   CTN   Warehouse      (Amazon)&#10;&#10;FOLDER&#10;ID: 205355863&#10;FSN   SKU   Qty   Box&#10;&#10;or only SKU and qty:  AM_Poco_M3_9Power_D10_Black 5"></textarea>
+    <div class="sp-row" style="margin-top:12px">
+      <div style="flex:1;min-width:240px"><label>Warehouse / Box / CID list (optional &mdash; one box per line, pickup date after it if any)</label>
+      <textarea id="spCid" style="min-height:92px" placeholder="KR  A1  205355863&#10;WB  A1  205355888  23 December 2026"></textarea></div>
+    </div>
+    <div class="hht-actions" style="margin:4px 0 12px;flex-wrap:wrap"><button type="button" class="btn" id="spRead">Read list</button><button type="button" class="btn ghost" id="spClear">Clear</button></div>
+    <div class="sp-box"><h3>Flipkart catalog</h3><p>Upload the Seller Hub catalog file (.xls, cases_covers sheet) once &mdash; Color and Brand Color for the product label come from it. It stays saved on this computer.</p>
+      <div class="sp-row" style="margin:0"><div><input type="file" id="spCat" accept=".xls,.xlsx"></div><div id="spCatN" class="note" style="margin:0"></div></div></div>
+    <div id="spSum"></div>
+  </div>
+
+  <div class="sp-p" data-p="sku">
+    <div class="sp-row">
+      <div><label>Label</label><select id="spType"><option value="fk">Flipkart product label</option><option value="amz">Amazon FNSKU label</option></select></div>
+      <div><label>Paper</label><select id="spPaper"><option value="a4">A4 sheet</option><option value="roll">Roll (one label per page)</option></select></div>
+      <div id="spMonW"><label>Month &amp; year of manufacturing</label><input type="text" id="spMon" style="width:130px"></div>
+    </div>
+    <div class="sp-box"><h3>Label size <span class="note" style="font-weight:400">(mm &mdash; change any number, it is remembered)</span></h3><p id="spSzNote"></p><div class="sp-sz" id="spSz"></div>
+      <button type="button" class="btn ghost" id="spSzReset" style="padding:7px 12px">Back to the usual size</button></div>
+    <div class="sp-ck"><label><input type="checkbox" id="spNewPg"> Each SKU starts on a new sheet (A4)</label><label><input type="checkbox" id="spNotice"> &ldquo;NEXT SKU&rdquo; notice label between SKUs (roll)</label><label><input type="checkbox" id="spOutline"> Print label outlines</label></div>
+    <details id="spAccD"><summary>Text printed on the Flipkart label (brand, address, MRP&hellip;)</summary><div class="sp-sz" id="spAccF" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"></div></details>
+    <div class="hht-actions" style="flex-wrap:wrap"><button type="button" class="btn" id="spSkuZip">Download label folder (.zip)</button><button type="button" class="btn ghost" id="spSkuPdf">One PDF &mdash; all labels</button><button type="button" class="btn ghost" id="spSkuOne">One label each (PDF)</button></div>
+    <div class="sp-msg" id="spSkuMsg"></div>
+  </div>
+
+  <div class="sp-p" data-p="lab">
+    <div class="sp-box"><h3>Cut the label out of the portal PDF</h3><p>Choose the label PDFs downloaded from Flipkart (label_&lt;ID&gt;_&hellip;.pdf) or Amazon (FBA box labels). Each label is cut to its edge and saved as a picture, plus one PDF with all of them.</p>
+      <div class="sp-row" style="margin:0"><div><input type="file" id="spCropF" accept="application/pdf,.pdf" multiple></div><div><button type="button" class="btn" id="spCropGo">Cut labels (.zip)</button></div></div>
+      <div class="sp-msg" id="spCropMsg"></div><div class="sp-prev" id="spCropPrev"></div></div>
+    <div class="sp-box"><h3>Plain box label</h3><p>Only what is in the list: warehouse | box, the CID and the pickup date if you gave one. Uses the boxes from &ldquo;1 &middot; Shipment list&rdquo;.</p>
+      <div class="sp-row"><div><label>Paper</label><select id="spBoxPaper"><option value="roll">Roll 75 &times; 125</option><option value="a4">A4 sheet, 10 per page</option></select></div></div>
+      <div class="sp-sz" id="spBoxSz"></div>
+      <div class="hht-actions"><button type="button" class="btn" id="spBoxPdf">Box labels (PDF)</button></div><div class="sp-msg" id="spBoxMsg"></div></div>
+  </div>
+
+  <div class="sp-p" data-p="fold">
+    <div class="sp-box"><h3>Files from the portal</h3><p>Choose all the eInvoice PDFs and label PDFs together (Flipkart: &lt;ID&gt;_eInvoice.pdf and label_&lt;ID&gt;_&hellip;.pdf; Amazon box label PDFs too). They are matched to the list by the consignment ID inside each file.</p>
+      <input type="file" id="spFoldF" accept="application/pdf,.pdf" multiple></div>
+    <div class="sp-ck"><label><input type="checkbox" id="spFRtd" checked> RTD CSV for every box</label><label><input type="checkbox" id="spFTrk" checked> Tracking Excel</label><label><input type="checkbox" id="spFBox" checked> Plain box labels</label></div>
+    <div class="sp-row">
+      <div><label>RTD: L cm</label><input type="number" id="spRL" style="width:80px"></div><div><label>B cm</label><input type="number" id="spRB" style="width:80px"></div><div><label>H cm</label><input type="number" id="spRH" style="width:80px"></div>
+      <div><label>Weight kg</label><input type="number" id="spRW" style="width:80px"></div><div><label>Value INR</label><input type="number" id="spRV" style="width:100px"></div>
+      <div><label>Tracking: Pick By</label><input type="text" id="spTP" style="width:110px"></div><div><label>Check By</label><input type="text" id="spTC" style="width:110px"></div>
+    </div>
+    <div class="hht-actions"><button type="button" class="btn" id="spFoldGo">Make shipment folder (.zip)</button></div>
+    <div class="sp-msg" id="spFoldMsg"></div>
+  </div>
+</div>
