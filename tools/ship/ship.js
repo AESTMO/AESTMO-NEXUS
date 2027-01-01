@@ -20,7 +20,7 @@ var ACC={
 var ACCL={brand:'Brand',mfr:'Manufactured By & Marketed By',care:'Customer Care Details',addr:'Address',mail:'Customer Care Email',phone:'Customer Care No.',mrp:'MRP line',dim:'Dimensions',gen:'Generic Name',net:'Net Quantity',seller:'Seller name (packing slip)'};
 var PLACE={KR:'Malur',WB:'Kolkata',MH:'Bhiwandi',HG:'Haringhata'};
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
-var ST={acct:'sm',sz:{},acc:{},cat:{},sk:{},rtd:{l:26,b:17,h:11,w:12,v:20000},tp:'Ekart',tc:'Gagan',lid:{},bs:282,bc:100,type:'fk',paper:'a4',bp:'roll',paste:'',cid:''};
+var ST={acct:'sm',sz:{},acc:{},cat:{},sk:{},rtd:{l:26,b:17,h:11,w:12,v:20000},tp:'Ekart',tc:'Gagan',lid:{},ls:{},bs:282,bc:100,type:'fk',paper:'a4',bp:'roll',paste:'',cid:''};
 try{ var o=JSON.parse(localStorage.getItem(LS)||'null'); if(o) for(var k in o) ST[k]=o[k]; }catch(e){}
 function save(){ try{ localStorage.setItem(LS,JSON.stringify(ST)); }catch(e){} }
 function sz(key){ var d=DEF[key],s=ST.sz[key]||{},o={},k; function ok(k){ var v=parseFloat(s[k]); return isFinite(v)&&(v>0||(v>=0&&/^(top|left|cg|rg)$/.test(k))); }
@@ -36,7 +36,12 @@ function tst(m,t){ try{ window.toast(m,t); }catch(e){} }
 function fsafe(s){ return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'_').trim(); }
 function dateStr(){ var v=$('spDate').value, d=v?new Date(v+'T00:00:00'):new Date(); return ('0'+d.getDate()).slice(-2)+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+d.getFullYear(); }
 function dateObj(){ var v=$('spDate').value; return v?new Date(v+'T00:00:00'):new Date(); }
-function isFsn(s){ return /^ACC[A-Z0-9]{13}$/.test(s); }
+function isFsn(s){ return /^[A-Z]{3}[A-Z0-9]{13}$/.test(s)&&!isFn(s); }
+/* listings: built-in file + any the user uploaded (ST.ls) -> FSN: [sku, listing id, price] */
+var LST=null,LSK=null;
+function lst(){ if(!LST){ LST={}; try{ var b=JSON.parse(($('shiplist')||{}).textContent||'{}'); for(var f in b) LST[f]=[b[f][0],b[f][1].length<=8?'LST'+f+b[f][1]:b[f][1],b[f][2]]; }catch(e){} for(var g in ST.ls) LST[g]=ST.ls[g]; LSK={}; for(var k in LST) if(LST[k][0]) LSK[LST[k][0].toLowerCase()]=k; } return LST; }
+function lidOf(c){ return ST.lid[c]||(lst()[c]||[])[1]||''; }
+function priceOf(c){ return (lst()[c]||[])[2]||0; }
 function isFn(s){ return /^(X00[A-Z0-9]{7}|B0[A-Z0-9]{8})$/.test(s); }
 function isAmz(rows){ return rows.some(function(r){return isFn(r.code);}) && !rows.some(function(r){return isFsn(r.code);}); }
 
@@ -135,8 +140,8 @@ function fill(rows){
     var key=r.sku.toLowerCase(), mem=ST.sk[key];
     if(!r.code&&isFsn(r.sku.toUpperCase())){ r.code=r.sku.toUpperCase(); r.sku=''; key=''; mem=null; }
     if(!r.code&&isFn(r.sku.toUpperCase())){ r.code=r.sku.toUpperCase(); r.sku=''; key=''; mem=null; }
-    if(!r.code){ if(mem&&mem[0]) r.code=mem[0]; else if(bySku[key]) r.code=bySku[key]; else { /* an MSKU typed as the name */ for(var q in ST.sk){ if(ST.sk[q][1]&&ST.sk[q][1].toLowerCase()===key&&ST.sk[q][0]){ r.code=ST.sk[q][0]; r.msku=ST.sk[q][1]; r.sku=ST.sk[q][2]||q; break; } } } }
-    if(!r.sku&&r.code){ if(ST.cat[r.code]) r.sku=ST.cat[r.code][0]; else if(byCode[r.code]) r.sku=(ST.sk[byCode[r.code]][2])||byCode[r.code]; }
+    if(!r.code){ lst(); if(mem&&mem[0]) r.code=mem[0]; else if(bySku[key]) r.code=bySku[key]; else if(LSK[key]) r.code=LSK[key]; else { /* an MSKU typed as the name */ for(var q in ST.sk){ if(ST.sk[q][1]&&ST.sk[q][1].toLowerCase()===key&&ST.sk[q][0]){ r.code=ST.sk[q][0]; r.msku=ST.sk[q][1]; r.sku=ST.sk[q][2]||q; break; } } } }
+    if(!r.sku&&r.code){ if(ST.cat[r.code]) r.sku=ST.cat[r.code][0]; else if(lst()[r.code]) r.sku=lst()[r.code][0]; else if(byCode[r.code]) r.sku=(ST.sk[byCode[r.code]][2])||byCode[r.code]; }
     key=r.sku.toLowerCase(); mem=ST.sk[key];
     if(!r.msku&&mem&&mem[1]) r.msku=mem[1];
     if(r.sku&&(r.code||r.msku)){ var old=ST.sk[key]||['','','']; ST.sk[key]=[r.code||old[0],r.msku||old[1],r.sku]; }
@@ -532,20 +537,34 @@ async function catRead(file){
     save(); catN(); tst(n+' SKUs read from the catalog.'); if(ROWS.length){ fill(ROWS); drawSum(ROWS.filter(function(r){return !r.code;}).length); }
   }catch(e){ tst(e.message||String(e),'error'); }
 }
+async function lstRead(file){
+  try{
+    var buf=await readBuf(file), a, n=0;
+    if(/\.(txt|tsv|csv)$/i.test(file.name)) a=toAoa(new TextDecoder('utf-8').decode(new Uint8Array(buf)).replace(/^\ufeff/,'')); else { var wb=window.XLSX.read(buf,{type:'array'}); a=[]; wb.SheetNames.forEach(function(sn){ a=a.concat(window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''})); }); }
+    var H=null;
+    a.forEach(function(r){ var c=r.map(T), l=c.map(function(x){return x.toLowerCase();});
+      if(l.indexOf('listing id')>=0){ H={f:-1,s:-1,l:l.indexOf('listing id'),p:-1}; l.forEach(function(x,i){ if(/^(flipkart serial number|fsn|product id)$/.test(x)) H.f=i; else if(/^(seller sku id|sku|seller sku)$/.test(x)) H.s=i; else if(/selling price/.test(x)) H.p=i; }); return; }
+      if(!H) return; var lid=T(c[H.l]).toUpperCase(), f=H.f>=0?T(c[H.f]).toUpperCase():''; if(!f&&/^LST[A-Z0-9]{22}$/.test(lid)) f=lid.slice(3,19); if(!isFsn(f)||!lid) return;
+      ST.ls[f]=[H.s>=0?T(c[H.s]):'',lid,H.p>=0?num(c[H.p]):0]; n++; });
+    if(!n) throw new Error('No listings found. The file needs the columns Seller SKU Id, Flipkart Serial Number and Listing ID.');
+    LST=null; save(); lstN(); tst(n+' listings read.'); if(ROWS.length){ fill(ROWS); drawSum(ROWS.filter(function(r){return !r.code;}).length); }
+  }catch(e){ tst(e.message||String(e),'error'); }
+}
+function lstN(){ var b=0; try{ b=Object.keys(JSON.parse(($('shiplist')||{}).textContent||'{}')).length; }catch(e){} var u=Object.keys(ST.ls).length; $('spLstN').textContent=b+' listings built in'+(u?' + '+u+' uploaded here':''); }
 function catN(){ var n=Object.keys(ST.cat).length; $('spCatN').textContent=n?n+' SKUs saved from the catalog':'No catalog saved yet'; }
 
 /* ---------- Flipkart bulk shipment CSV ---------- */
 function q(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
 function bulkCsv(rows,sp,cp){
   var m={},ord=[]; rows.forEach(function(r){ if(!m[r.code]){ m[r.code]={code:r.code,sku:r.sku,qty:0}; ord.push(m[r.code]); } m[r.code].qty+=r.qty; });
-  return ['PRODUCT ID,SKU,QUANTITY,LISTING ID,SELLING PRICE,COST PRICE'].concat(ord.map(function(r){ return [r.code,q(r.sku),r.qty,ST.lid[r.code]||'',sp,cp].join(','); })).join('\r\n')+'\r\n';
+  return ['PRODUCT ID,SKU,QUANTITY,LISTING ID,SELLING PRICE,COST PRICE'].concat(ord.map(function(r){ return [r.code,q(r.sku),r.qty,lidOf(r.code),priceOf(r.code)||sp,cp].join(','); })).join('\r\n')+'\r\n';
 }
 async function bulkGo(){
   try{
     var rows=need().filter(function(r){return isFsn(r.code)&&r.qty>0;}); if(!rows.length) throw new Error('The list has no Flipkart rows with a quantity.');
     var sp=+$('spBS').value||282, cp=+$('spBC').value||100; ST.bs=sp; ST.bc=cp; save();
-    var noL={}; rows.forEach(function(r){ if(!ST.lid[r.code]) noL[r.sku||r.code]=1; }); noL=Object.keys(noL);
-    var warn=noL.length?'\n<span style="color:#b42318">'+noL.length+' SKU'+(noL.length>1?'s have':' has')+' no LISTING ID — that column is empty for '+(noL.length>1?'them':'it')+': '+E(noL.slice(0,4).join(', '))+(noL.length>4?' …':'')+'. Upload a list that has the LISTING ID column once; it is remembered after that.</span>':'';
+    var noL={}; rows.forEach(function(r){ if(!lidOf(r.code)) noL[r.sku||r.code]=1; }); noL=Object.keys(noL);
+    var warn=noL.length?'\n<span style="color:#b42318">'+noL.length+' SKU'+(noL.length>1?'s have':' has')+' no LISTING ID — that column is empty for '+(noL.length>1?'them':'it')+': '+E(noL.slice(0,4).join(', '))+(noL.length>4?' …':'')+'. Upload the listing file of that account in the Flipkart listing file box (or a list that has the LISTING ID column); it is remembered after that.</span>':'';
     var bx=boxes().filter(function(b){return b.box&&b.rows.some(function(r){return isFsn(r.code)&&r.qty>0;});}), d=dateStr();
     if(!bx.length){ var nm='Bulk Shipment '+d+'.csv'; if(await out(new Blob([bulkCsv(rows,sp,cp)],{type:'text/csv'}),nm)) say('spBulkMsg','✓ <b>'+E(nm)+'</b> — '+rows.length+' rows.'+warn); else say('spBulkMsg','Save cancelled.'); return; }
     await needLibs(true); var zip=new window.JSZip();
@@ -601,6 +620,7 @@ function init(){
   $('spClear').onclick=function(){ $('spPaste').value=''; $('spCid').value=''; ST.paste=''; ST.cid=''; ROWS=[]; CIDS=[]; save(); $('spSum').innerHTML=''; $('spFile').value=''; };
   $('spFile').onchange=async function(){ var f=this.files[0]; if(!f) return; try{ var wb=window.XLSX.read(await readBuf(f),{type:'array'}), best=null, bn=-1; wb.SheetNames.forEach(function(sn){ var a=window.XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true}); var n=parse(a.map(function(r){return r.map(function(c){return String(c==null?'':c);});})).filter(function(r){return r.code||r.qty>0;}).length; if(!best||n>bn){ best=a; bn=n; } }); $('spPaste').value=best.map(function(r){return r.map(function(c){return String(c==null?'':c).replace(/[\t\n\r]+/g,' ');}).join('\t');}).join('\n'); ST.paste=$('spPaste').value; ST.cid=$('spCid').value; readAll(); tst(ROWS.length+' rows read from '+f.name+'.'); }catch(e){ tst('Could not read the file: '+(e.message||e),'error'); } };
   $('spCat').onchange=function(){ if(this.files[0]) catRead(this.files[0]); };
+  $('spLst').onchange=function(){ if(this.files[0]) lstRead(this.files[0]); }; lstN();
   $('spType').onchange=function(){ ST.type=this.value; ST.paper=ST.type==='amz'?'roll':'a4'; save(); syncSku(); };
   $('spPaper').onchange=function(){ ST.paper=this.value; save(); syncSku(); };
   $('spSzReset').onclick=function(){ delete ST.sz[ST.type+'_'+ST.paper]; save(); syncSku(); };

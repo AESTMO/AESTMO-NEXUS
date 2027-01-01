@@ -21,11 +21,15 @@ if "ship:['Shipment'" not in s:
 if "'tab:ship'" not in s:
     a = s.index("['tools','tab:arr'"); b = s.index('\n', a) + 1
     s = s[:b] + "    ['tools','tab:ship','Shipment tab','SKU labels, shipment labels (cut from the portal PDF) and the shipment folder','nav button[data-tab=\"ship\"]'],\n" + s[b:]
-blk = '<style id="shipcss">' + css + '</style>\n<script id="shipjs">' + js + '</script>\n'
+import json
+rows = [l.rstrip('\r').split('\t') for l in open('tools/ship/listings.tsv', encoding='utf-8').read().split('\n') if l.strip()][1:]
+lst = {r[1]: [r[0], r[2][3 + len(r[1]):] if r[2].startswith('LST' + r[1]) else r[2], int(float(r[3] or 0))] for r in rows if len(r) >= 4 and r[1]}
+lj = json.dumps(lst, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/')
+blk = '<script id="shiplist" type="application/json">' + lj + '</script>\n<style id="shipcss">' + css + '</style>\n<script id="shipjs">' + js + '</script>\n'
 if '<style id="shipcss">' in s:
-    a = s.index('<style id="shipcss">'); b = s.index('</script>', s.index('<script id="shipjs">')) + len('</script>\n')
+    a = s.index('<script id="shiplist"') if '<script id="shiplist"' in s else s.index('<style id="shipcss">'); b = s.index('</script>', s.index('<script id="shipjs">')) + len('</script>\n')
     s = s[:a] + blk + s[b:]
 else:
     a = s.rindex('</body>'); s = s[:a] + blk + s[a:]
 open('index.html', 'w', encoding='utf-8').write(s)
-print('shipment tab embedded:', len(html), len(css), len(js))
+print('shipment tab embedded:', len(html), len(css), len(js), 'listings', len(lst))
