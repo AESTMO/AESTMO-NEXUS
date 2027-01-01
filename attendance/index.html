@@ -200,7 +200,7 @@ select{height:44px;border:1px solid var(--line);border-radius:9px;background:var
 </style>
 <div id="lg"><div><div class="b"><img src="emblem.png" alt="" width="46" height="46">AESTMO</div><h2 id="lt">Opening…</h2><p id="lp"></p><form id="lf" hidden><label>Login ID<input id="lid" autocomplete="username" autocapitalize="none" required></label><label>Password<input id="lpw" type="password" autocomplete="current-password" required></label><label id="l2w" hidden>Password again<input id="lp2" type="password" autocomplete="new-password"></label><p id="le" role="alert" hidden></p><button class="p" id="lb">Sign in</button></form></div></div>
 <div id="net" role="status" hidden>No internet. Scans are kept on this device and sent later.</div><button id="upd" hidden>Update ready. Tap to open it.</button>
-<script src="config.js"></script><script src="vendor/fb.js"></script><script src="cloud.js"></script>
+<script src="config.js"></script><script src="vendor/fb.js"></script><script src="cloud.js?v=2"></script>
 <script>{
 const $=i=>document.getElementById(i),two=n=>String(n).padStart(2,'0'),MN='January February March April May June July August September October November December'.split(' '),WD='Sun Mon Tue Wed Thu Fri Sat'.split(' ');
 const iso=d=>d.getFullYear()+'-'+two(d.getMonth()+1),now=()=>{const d=new Date;return d.getHours()+':'+two(d.getMinutes())},isT=()=>{const t=new Date;return m===iso(t)&&day===t.getDate()};
@@ -339,7 +339,7 @@ $('ego').onclick=async()=>{const me=en,s=me.s,tell=t=>$('es').textContent=t;$('e
    if(!x||!x.big||S.length<3&&Math.abs(x.yaw)>.16||S.length&&dist(S[0],x.d)>.5){if(++miss>60)throw Error('The face was not clear. Move closer, face the light and try again.');continue}S.push(x.d)}
   if(en!==me)return;const w=(staff||[]).find(o=>o.id!==s.id&&faces[o.id]&&S.filter(d=>Math.min(...faces[o.id].map(y=>dist(y,d)))<MATCH).length>3);if(w)throw Error('This face looks like '+w.name+', who is already added. Nothing was saved.');
   await db.doc('faces/'+s.id).set({s:S.map(d=>d.map(n=>+n.toFixed(4))),on:iso(new Date)+'-'+two(new Date().getDate())});if(en!==me)return;toast('Face added for '+s.name+'.');$('enr').close()}
- catch(e){if(en!==me)return;me.off?.();$('ego').hidden=false;$('eok').disabled=false;tell(/camera|clear|looks like/i.test(e?.message||'')?e.message:'The face could not be saved. Check the internet and your access, then try again.')}};
+ catch(e){if(en!==me)return;me.off?.();$('ego').hidden=false;$('eok').disabled=false;tell(/camera|clear|looks like/i.test(e?.message||'')?e.message:'The face could not be saved. Check the internet and try again. ('+(e?.code||e?.name||'error')+')')}};
 /* shell */
 function title(){$('ttl').textContent=view==='day'?WD[wd(day)]+', '+day+' '+label():label();$('tod').textContent=view==='day'?'Today':'This month'}
 function refresh(){title();if(!staff)return;({home,more:()=>window.ATT.more(),scan:idle,day:paintDay,month:paintMonth,report,staff:names})[view]()}
@@ -367,4 +367,4 @@ async function start(p){try{const v=sessionStorage.getItem('v');if(['home','scan
  watch();if(p?.act){let n=0;const f=()=>staff&&doc?open(p.act.s,p.act.d,p.v):n++<50&&setTimeout(f,200);f()}
  window.claude.use('downloads').then(d=>{dl=d;$('csv').hidden=!dl||view==='staff'})}
 const H=window.claude?.hot;H?.ready?H.ready(start):start(H?.data)
-}</script><script src="extra.js"></script></body></html>
+}</script><script src="extra.js?v=2"></script></body></html>

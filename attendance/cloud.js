@@ -13,6 +13,9 @@ const own = () => A.role === 'staff';
 const mq = k => own() ? F.query(C('att'), F.where('sid', '==', A.me.sid || '-'), F.where('m', '==', k)) : F.query(C('att'), F.where('m', '==', k));
 const month = q => { const o = { cells: {}, out: {} }; q.docs.forEach(d => { const v = d.data(); o.cells[v.sid] = v.cells || {}; o.out[v.sid] = v.out || {}; }); return o; };
 const wrap = d => ({ id: d.id, exists: d.exists(), data: () => d.data(), metadata: meta(d) });
+/* the cloud refuses a list inside a list, so the six face readings are stored as a map and turned back into a list here */
+const pack = (p, o) => p.startsWith('faces/') && Array.isArray(o.s) ? { ...o, s: Object.fromEntries(o.s.map((x, i) => ['n' + i, x])) } : o;
+const unpack = d => ({ id: d.id, data: () => { const v = d.data(); return v && v.s && !Array.isArray(v.s) ? { ...v, s: Object.keys(v.s).sort().map(k => v.s[k]) } : v; } });
 const live = { includeMetadataChanges: true };
 function mdoc(k) {
   return {
@@ -26,14 +29,14 @@ function mdoc(k) {
 }
 const db = A.db = {
   doc: p => p.startsWith('months/') ? mdoc(p.slice(7)) : {
-    get: async () => wrap(await F.getDoc(D(p))), set: o => send(F.setDoc(D(p), o)), update: o => send(F.updateDoc(D(p), o)), delete: () => send(F.deleteDoc(D(p))),
+    get: async () => wrap(await F.getDoc(D(p))), set: async o => send(F.setDoc(D(p), pack(p, o))), update: o => send(F.updateDoc(D(p), o)), delete: () => send(F.deleteDoc(D(p))),
     onSnapshot: (f, e) => F.onSnapshot(D(p), live, d => f(wrap(d)), e || (() => {})) },
   collection: c => ({
     add: o => send(F.addDoc(C(c), o)),
     onSnapshot: (f, e) => {
       const out = (L, m) => { if (c === 'staff') A.staff = L.map(d => ({ ...d.data(), id: d.id })); f({ empty: !L.length, docs: L, metadata: m }); };
       if (own()) { if (c !== 'staff' || !A.me.sid) { out([], { fromCache: false }); return () => {}; } return F.onSnapshot(D('staff/' + A.me.sid), live, d => out(d.exists() ? [d] : [], meta(d)), e); }
-      return F.onSnapshot(C(c), live, q => out(q.docs, meta(q)), e); } })
+      return F.onSnapshot(C(c), live, q => out(c === 'faces' ? q.docs.map(unpack) : q.docs, meta(q)), e); } })
 };
 async function saveFile({ filename, data }) {
   const u8 = data instanceof Uint8Array ? data : new TextEncoder().encode(data);
