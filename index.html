@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=136;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=137;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -12077,16 +12077,22 @@ function ahDraw(){ var tb=$('auHTbl'); if(!tb) return; var w=ahWho(), owner=true
   tb.innerHTML=L.length?h+'</tbody>':'<tbody><tr><td style="padding:14px;opacity:.7;">No shelf checks saved yet. Every time you press "Finish this shelf" it is saved here.</td></tr></tbody>'; }
 function ahXls(list,one){ list=list.filter(function(r){ return r.res==='bad'; });
   if(!list.length){ try{ toast('No mismatch in this list.'); }catch(x){} return; }
-  if(!window.XLSX){ try{ toast('The Excel writer did not load.','error'); }catch(x){} return; }
-  function f(t){ var d=new Date(t); function p(n){ return (n<10?'0':'')+n; } return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes()); }
-  var aoa=[['Date & time','Account','Shelf','Master SKU','File qty','Scanned','Difference','Status']];
-  list.slice().sort(function(a,b){ return a.at-b.at; }).forEach(function(r){ var ls=r.lines||[]; if(!ls.length){ aoa.push([f(r.at),r.name,r.bin,'',(r.missing||0)?'missing '+r.missing:'','','','Mismatch (lines not saved)']); return; }
-    ls.forEach(function(l){ var w=+l[1]||0, sc=+l[2]||0; aoa.push([f(r.at),r.name,r.bin,l[0],w,sc,sc-w,l[3]]); }); });
-  var ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:17},{wch:30},{wch:9},{wch:46},{wch:9},{wch:9},{wch:11},{wch:20}];
-  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Mismatch');
+  /* the inventory software's entry format: found extra / on the wrong shelf = ADD, missing or short = REMOVE; remark = who checked */
+  var head=['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)'], rows=[];
+  list.slice().sort(function(a,b){ return a.at-b.at; }).forEach(function(r){ var who=String(r.name||'').split(/[\s·]+/)[0]||''; who=who?who.charAt(0).toUpperCase()+who.slice(1).toLowerCase():''; var sh=/^\d+$/.test(String(r.bin))?+r.bin:r.bin;
+    (r.lines||[]).forEach(function(l){ var w=+l[1]||0, sc=+l[2]||0, st=String(l[3]||''); if(st==='MISSING'||st==='SHORT'){ if(w-sc>0) rows.push([l[0],w-sc,sh,'REMOVE','GOOD','',who]); } else if(sc-w>0) rows.push([l[0],sc-w,sh,'ADD','GOOD','',who]); }); });
+  if(!rows.length){ try{ toast('The SKU lines of this check were not saved.','error'); }catch(x){} return; }
   var name=(one?'Shelf_'+String(list[0].bin).replace(/[^A-Za-z0-9_-]/g,'')+'_mismatch_':'Bin_check_mismatch_')+stamp()+'.xlsx';
-  claude.use('downloads').then(function(d){ if(!d){ try{ toast('Saving files is not available in this view.','error'); }catch(x){} return; }
-    d.save({filename:name,data:XLSX.write(wb,{type:'array',bookType:'xlsx'})}).then(function(){ try{ toast('Saved '+name+' — '+(aoa.length-1)+' line'+(aoa.length===2?'':'s')+'.'); }catch(x){} },function(){}); }); }
+  function give(data){ claude.use('downloads').then(function(d){ if(!d){ try{ toast('Saving files is not available in this view.','error'); }catch(x){} return; }
+    d.save({filename:name,data:data}).then(function(){ try{ toast('Saved '+name+' — '+rows.length+' line'+(rows.length===1?'':'s')+'.'); }catch(x){} },function(){}); }); }
+  function plain(){ if(!window.XLSX){ try{ toast('The Excel writer did not load.','error'); }catch(x){} return; } var ws=XLSX.utils.aoa_to_sheet([head].concat(rows)); ws['!cols']=[{wch:44},{wch:11},{wch:9},{wch:20},{wch:18},{wch:18},{wch:22}]; var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Inventory Entries'); give(XLSX.write(wb,{type:'array',bookType:'xlsx'})); }
+  (window.ExcelJS?Promise.resolve():window.csLoadScript('vendor/exceljs.min.js')).then(function(){
+    var wb=new window.ExcelJS.Workbook(), ws=wb.addWorksheet('Inventory Entries'); ws.columns=[44,11,9,20,18,18,22].map(function(w){ return {width:w}; });
+    ws.addRow(head); rows.forEach(function(r){ ws.addRow(r); });
+    ws.getRow(1).eachCell(function(c){ c.font={name:'Arial',size:11,bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0054D1'}}; c.alignment={horizontal:'center',vertical:'middle'}; });
+    for(var i=2;i<=rows.length+1;i++) ws.getRow(i).eachCell(function(c){ c.font={name:'Arial',size:11}; });
+    return wb.xlsx.writeBuffer().then(function(buf){ give(new Uint8Array(buf)); });
+  }).catch(function(){ plain(); }); }
 $('auHXls').addEventListener('click',function(){ ahXls(AHL,false); });
 $('auHTbl').addEventListener('click',function(ev){ var bx=ev.target.closest&&ev.target.closest('[data-ahx]'); if(bx){ var id0=bx.getAttribute('data-ahx'); ahXls(AH.filter(function(r){ return r.id===id0; }),true); return; } var tr=ev.target.closest&&ev.target.closest('tr[data-ah]'); if(!tr) return; var id=tr.getAttribute('data-ah'); ahOpen[id]=!ahOpen[id]; ahDraw(); });
 ['auHAcc','auHRng','auHRes'].forEach(function(i){ $(i).addEventListener('change',ahDraw); });

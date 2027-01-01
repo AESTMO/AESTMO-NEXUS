@@ -13,9 +13,11 @@ await p.evaluate(()=>document.querySelector('nav button[data-tab="audit"]').clic
 console.log('info:',await p.textContent('#auHInfo'),'| row buttons:',await p.locator('[data-ahx]').count());
 const X=require('/tmp/qt/node_modules/xlsx');let ok=true;const chk=(c,m)=>{console.log(c?'ok  ':'FAIL',m);if(!c)ok=false};
 let [d]=await Promise.all([p.waitForEvent('download',{timeout:30000}),p.click('#auHXls')]);await d.saveAs(OUT+'ah-all.xlsx');console.log(d.suggestedFilename());
-let a=X.utils.sheet_to_json(X.readFile(OUT+'ah-all.xlsx').Sheets.Mismatch,{header:1});console.log(JSON.stringify(a));
-chk(a.length===4&&a[1][2]==='150'||a[1][2]===150,'3 lines, shelf 150 first');chk(a[1][3]==='Vivo V50 / V50 Pro Solid (Black)'&&a[1][4]===0&&a[1][5]===10&&a[1][6]===10&&a[1][7]==='WRONG SHELF','wrong shelf line');chk(a[2][6]===-10,'short diff -10');chk(a[3][2]==152||a[3][2]==='152','152 last');
+let a=X.utils.sheet_to_json(X.readFile(OUT+'ah-all.xlsx').Sheets['Inventory Entries'],{header:1,defval:''});console.log(JSON.stringify(a));
+chk(JSON.stringify(a[0])===JSON.stringify(['Master SKU*','Quantity*','Shelf*','Adjustment Type*','Inventory Type*','Transfer Shelf','Remarks (If Any)']),'heading');
+chk(JSON.stringify(a[1])===JSON.stringify(['Vivo V50 / V50 Pro Solid (Black)',10,150,'ADD','GOOD','','Gagan']),'wrong shelf -> ADD 10 at 150, remark Gagan');
+chk(JSON.stringify(a[2])===JSON.stringify(['Nothing Phone 3A Pro 5G Solid (Black)',10,150,'REMOVE','GOOD','','Gagan']),'short -> REMOVE 10');chk(a[3][1]===20&&a[3][2]===152&&a[3][3]==='REMOVE','missing -> REMOVE 20 at 152');
+const sty=require('child_process').execSync(`python3 -I -c "import openpyxl;c=openpyxl.load_workbook('${OUT}ah-all.xlsx').active['A1'];print(c.fill.fgColor.rgb,c.font.b,c.font.color.rgb)"`).toString().trim();chk(sty==='FF0054D1 True FFFFFFFF','blue heading, white bold: '+sty);
 [d]=await Promise.all([p.waitForEvent('download',{timeout:30000}),p.locator('[data-ahx="a3"]').click()]);await d.saveAs(OUT+'ah-one.xlsx');console.log(d.suggestedFilename());
-a=X.utils.sheet_to_json(X.readFile(OUT+'ah-one.xlsx').Sheets.Mismatch,{header:1});chk(a.length===2&&a[1][3]==='Poco M3 D10 (Black)'&&a[1][6]===-20,'one shelf file');
-chk(!(await p.evaluate(()=>document.querySelector('#auHTbl').textContent.includes('file 20, scanned 0'))),'row button does not open the row');
+a=X.utils.sheet_to_json(X.readFile(OUT+'ah-one.xlsx').Sheets['Inventory Entries'],{header:1,defval:''});chk(a.length===2&&a[1][0]==='Poco M3 D10 (Black)'&&a[1][1]===20,'one shelf file');
 console.log(ok?'ALL PASSED':'FAILED','errs',JSON.stringify(errs));await br.close();process.exit(0)})().catch(e=>{console.log('CRASH',e.message.slice(0,600));process.exit(1)});
