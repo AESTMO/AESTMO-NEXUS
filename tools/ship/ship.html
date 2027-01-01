@@ -16,10 +16,13 @@
     </div>
     <div class="hht-actions" style="margin:4px 0 12px;flex-wrap:wrap"><button type="button" class="btn" id="spRead">Read list</button><button type="button" class="btn ghost" id="spClear">Clear</button></div>
     <div class="sp-box"><h3>Templates</h3><p>Download a ready Excel format, fill it, then upload it above (or copy-paste it). The example rows show how to fill it &mdash; replace them with your own.</p>
-      <div class="hht-actions" style="margin:0;flex-wrap:wrap"><button type="button" class="btn ghost" data-tpl="plan">Flipkart plan sheet</button><button type="button" class="btn ghost" data-tpl="box">Flipkart box-wise list (with CID)</button><button type="button" class="btn ghost" data-tpl="amz">Amazon list</button><button type="button" class="btn ghost" data-tpl="fsn">FSN / SKU list only</button><button type="button" class="btn ghost" data-tpl="cid">Warehouse / Box / CID list</button></div></div>
+      <div class="hht-actions" style="margin:0;flex-wrap:wrap"><button type="button" class="btn ghost" data-tpl="plan">Flipkart plan sheet</button><button type="button" class="btn ghost" data-tpl="box">Flipkart box-wise list (with CID)</button><button type="button" class="btn ghost" data-tpl="amz">Amazon list</button><button type="button" class="btn ghost" data-tpl="bulk">Flipkart bulk shipment format</button><button type="button" class="btn ghost" data-tpl="fsn">FSN / SKU list only</button><button type="button" class="btn ghost" data-tpl="cid">Warehouse / Box / CID list</button></div></div>
     <div class="sp-box"><h3>Flipkart catalog</h3><p>Upload the Seller Hub catalog file (.xls, cases_covers sheet) once &mdash; Color and Brand Color for the product label come from it. It stays saved on this computer.</p>
       <div class="sp-row" style="margin:0"><div><input type="file" id="spCat" accept=".xls,.xlsx"></div><div id="spCatN" class="note" style="margin:0"></div></div></div>
     <div id="spSum"></div>
+    <div class="sp-box" style="margin-top:14px"><h3>Flipkart bulk shipment file</h3><p>The CSV that Flipkart takes to create a consignment: PRODUCT ID, SKU, QUANTITY, LISTING ID, SELLING PRICE, COST PRICE. One file per box when the list has boxes, otherwise one file for the whole list.</p>
+      <div class="sp-row" style="margin:0"><div><label>Selling price</label><input type="number" id="spBS" style="width:100px"></div><div><label>Cost price</label><input type="number" id="spBC" style="width:100px"></div><div><button type="button" class="btn" id="spBulkGo">Download bulk shipment CSV</button></div></div>
+      <div class="sp-msg" id="spBulkMsg"></div></div>
   </div>
 
   <div class="sp-p" data-p="sku">

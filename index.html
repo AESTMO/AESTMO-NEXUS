@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=132;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=133;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1147,10 +1147,13 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     </div>
     <div class="hht-actions" style="margin:4px 0 12px;flex-wrap:wrap"><button type="button" class="btn" id="spRead">Read list</button><button type="button" class="btn ghost" id="spClear">Clear</button></div>
     <div class="sp-box"><h3>Templates</h3><p>Download a ready Excel format, fill it, then upload it above (or copy-paste it). The example rows show how to fill it &mdash; replace them with your own.</p>
-      <div class="hht-actions" style="margin:0;flex-wrap:wrap"><button type="button" class="btn ghost" data-tpl="plan">Flipkart plan sheet</button><button type="button" class="btn ghost" data-tpl="box">Flipkart box-wise list (with CID)</button><button type="button" class="btn ghost" data-tpl="amz">Amazon list</button><button type="button" class="btn ghost" data-tpl="fsn">FSN / SKU list only</button><button type="button" class="btn ghost" data-tpl="cid">Warehouse / Box / CID list</button></div></div>
+      <div class="hht-actions" style="margin:0;flex-wrap:wrap"><button type="button" class="btn ghost" data-tpl="plan">Flipkart plan sheet</button><button type="button" class="btn ghost" data-tpl="box">Flipkart box-wise list (with CID)</button><button type="button" class="btn ghost" data-tpl="amz">Amazon list</button><button type="button" class="btn ghost" data-tpl="bulk">Flipkart bulk shipment format</button><button type="button" class="btn ghost" data-tpl="fsn">FSN / SKU list only</button><button type="button" class="btn ghost" data-tpl="cid">Warehouse / Box / CID list</button></div></div>
     <div class="sp-box"><h3>Flipkart catalog</h3><p>Upload the Seller Hub catalog file (.xls, cases_covers sheet) once &mdash; Color and Brand Color for the product label come from it. It stays saved on this computer.</p>
       <div class="sp-row" style="margin:0"><div><input type="file" id="spCat" accept=".xls,.xlsx"></div><div id="spCatN" class="note" style="margin:0"></div></div></div>
     <div id="spSum"></div>
+    <div class="sp-box" style="margin-top:14px"><h3>Flipkart bulk shipment file</h3><p>The CSV that Flipkart takes to create a consignment: PRODUCT ID, SKU, QUANTITY, LISTING ID, SELLING PRICE, COST PRICE. One file per box when the list has boxes, otherwise one file for the whole list.</p>
+      <div class="sp-row" style="margin:0"><div><label>Selling price</label><input type="number" id="spBS" style="width:100px"></div><div><label>Cost price</label><input type="number" id="spBC" style="width:100px"></div><div><button type="button" class="btn" id="spBulkGo">Download bulk shipment CSV</button></div></div>
+      <div class="sp-msg" id="spBulkMsg"></div></div>
   </div>
 
   <div class="sp-p" data-p="sku">
@@ -12822,7 +12825,7 @@ var ACC={
 var ACCL={brand:'Brand',mfr:'Manufactured By & Marketed By',care:'Customer Care Details',addr:'Address',mail:'Customer Care Email',phone:'Customer Care No.',mrp:'MRP line',dim:'Dimensions',gen:'Generic Name',net:'Net Quantity',seller:'Seller name (packing slip)'};
 var PLACE={KR:'Malur',WB:'Kolkata',MH:'Bhiwandi',HG:'Haringhata'};
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], MONF=['January','February','March','April','May','June','July','August','September','October','November','December'];
-var ST={acct:'sm',sz:{},acc:{},cat:{},sk:{},rtd:{l:26,b:17,h:11,w:12,v:20000},tp:'Ekart',tc:'Gagan',type:'fk',paper:'a4',bp:'roll',paste:'',cid:''};
+var ST={acct:'sm',sz:{},acc:{},cat:{},sk:{},rtd:{l:26,b:17,h:11,w:12,v:20000},tp:'Ekart',tc:'Gagan',lid:{},bs:282,bc:100,type:'fk',paper:'a4',bp:'roll',paste:'',cid:''};
 try{ var o=JSON.parse(localStorage.getItem(LS)||'null'); if(o) for(var k in o) ST[k]=o[k]; }catch(e){}
 function save(){ try{ localStorage.setItem(LS,JSON.stringify(ST)); }catch(e){} }
 function sz(key){ var d=DEF[key],s=ST.sz[key]||{},o={},k; function ok(k){ var v=parseFloat(s[k]); return isFinite(v)&&(v>0||(v>=0&&/^(top|left|cg|rg)$/.test(k))); }
@@ -12855,7 +12858,10 @@ function toAoa(text){
 }
 function headOf(c){
   var s=c.toLowerCase().replace(/[._]/g,' ').replace(/\s+/g,' ').trim();
-  if(/^(fsn|fnsku|flipkart serial number)$/.test(s)) return 'code';
+  if(/^(fsn|fnsku|flipkart serial number|product id)$/.test(s)) return 'code';
+  if(/^(listing id|lid)$/.test(s)) return 'lid';
+  if(/^selling price$/.test(s)) return 'sp';
+  if(/^cost price$/.test(s)) return 'cp';
   if(/msku|master/.test(s)) return 'msku';
   if(/^(sku|seller sku|seller sku id|channel sku|sku id|model number|merchant sku)$/.test(s)) return 'sku';
   if(/^(total qty|total)$/.test(s)) return 'tot';
@@ -12888,6 +12894,8 @@ function parse(aoa){
     if(H){
       code=H.code!=null?T(c[H.code]):''; sku=H.sku!=null?T(c[H.sku]):''; msku=H.msku!=null?T(c[H.msku]):'';
       if(!code&&!sku) return;
+      if(H.lid!=null&&code&&T(c[H.lid])) ST.lid[code]=T(c[H.lid]);
+      if(H.sp!=null&&num(c[H.sp])>0) ST.bs=num(c[H.sp]); if(H.cp!=null&&num(c[H.cp])>0) ST.bc=num(c[H.cp]);
       if(H.wc.length){
         H.wc.forEach(function(w){ var q=num(c[w.q]); if(q>0) rows.push({wh:w.name,box:w.b!=null?T(c[w.b]).toUpperCase():'',cid:'',code:code,sku:sku,msku:msku,qty:q,pick:''}); });
         return;
@@ -12956,7 +12964,7 @@ function readAll(aoa){
   }
   /* a consignment ID with no warehouse typed: one row of the same ID may carry it */
   var whOf={}; ROWS.forEach(function(r){ if(r.cid&&r.wh) whOf[r.cid]=r.wh; }); ROWS.forEach(function(r){ if(r.cid&&!r.wh&&whOf[r.cid]) r.wh=whOf[r.cid]; });
-  var nf=fill(ROWS); save();
+  var nf=fill(ROWS); save(); if($('spBS')){ $('spBS').value=ST.bs; $('spBC').value=ST.bc; }
   if(ROWS.length){ var a=isAmz(ROWS); if(a&&ST.type!=='amz'){ ST.type='amz'; ST.paper='roll'; } if(!a&&ROWS.some(function(r){return isFsn(r.code);})&&ST.type!=='fk'){ ST.type='fk'; ST.paper='a4'; } syncSku(); }
   drawSum(nf);
 }
@@ -13331,11 +13339,32 @@ async function catRead(file){
 }
 function catN(){ var n=Object.keys(ST.cat).length; $('spCatN').textContent=n?n+' SKUs saved from the catalog':'No catalog saved yet'; }
 
+/* ---------- Flipkart bulk shipment CSV ---------- */
+function q(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+function bulkCsv(rows,sp,cp){
+  var m={},ord=[]; rows.forEach(function(r){ if(!m[r.code]){ m[r.code]={code:r.code,sku:r.sku,qty:0}; ord.push(m[r.code]); } m[r.code].qty+=r.qty; });
+  return ['PRODUCT ID,SKU,QUANTITY,LISTING ID,SELLING PRICE,COST PRICE'].concat(ord.map(function(r){ return [r.code,q(r.sku),r.qty,ST.lid[r.code]||'',sp,cp].join(','); })).join('\r\n')+'\r\n';
+}
+async function bulkGo(){
+  try{
+    var rows=need().filter(function(r){return isFsn(r.code)&&r.qty>0;}); if(!rows.length) throw new Error('The list has no Flipkart rows with a quantity.');
+    var sp=+$('spBS').value||282, cp=+$('spBC').value||100; ST.bs=sp; ST.bc=cp; save();
+    var noL={}; rows.forEach(function(r){ if(!ST.lid[r.code]) noL[r.sku||r.code]=1; }); noL=Object.keys(noL);
+    var warn=noL.length?'\n<span style="color:#b42318">'+noL.length+' SKU'+(noL.length>1?'s have':' has')+' no LISTING ID — that column is empty for '+(noL.length>1?'them':'it')+': '+E(noL.slice(0,4).join(', '))+(noL.length>4?' …':'')+'. Upload a list that has the LISTING ID column once; it is remembered after that.</span>':'';
+    var bx=boxes().filter(function(b){return b.box&&b.rows.some(function(r){return isFsn(r.code)&&r.qty>0;});}), d=dateStr();
+    if(!bx.length){ var nm='Bulk Shipment '+d+'.csv'; if(await out(new Blob([bulkCsv(rows,sp,cp)],{type:'text/csv'}),nm)) say('spBulkMsg','✓ <b>'+E(nm)+'</b> — '+rows.length+' rows.'+warn); else say('spBulkMsg','Save cancelled.'); return; }
+    await needLibs(true); var zip=new window.JSZip();
+    bx.forEach(function(b){ zip.file('Bulk Shipment '+d+'/'+fsafe('Bulk Shipment - '+(b.wh?b.wh+' - ':'')+b.box)+'.csv',bulkCsv(b.rows.filter(function(r){return isFsn(r.code)&&r.qty>0;}),sp,cp)); });
+    var zn='Bulk Shipment '+d+'.zip'; if(await out(await zip.generateAsync({type:'blob'}),zn)) say('spBulkMsg','✓ <b>'+E(zn)+'</b> — '+bx.length+' files, one per box.'+warn); else say('spBulkMsg','Save cancelled.');
+  }catch(e){ console.error(e); say('spBulkMsg',E(e.message||e),1); }
+}
+
 /* ---------- templates ---------- */
 var TPL={
   plan:['Template - Flipkart plan sheet.xlsx',[['FSN','SKU','MSKU','KR','BOX','WB','BOX','MH','BOX'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',60,'A1',30,'A1','',''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',20,'A1',10,'A2',20,'A1']],[20,42,42,7,7,7,7,7,7],'Warehouse columns (KR, WB, MH, HG…) hold the qty; the BOX column right after each one holds that box. Add or remove warehouse + BOX pairs as needed.'],
   box:['Template - Flipkart box-wise list.xlsx',[['FSN','SKU','MSKU','Qty','Box','Warehouse','CID','Pickup Date'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',60,'A1','KR',205355863,''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',20,'A1','KR',205355863,''],['ACCH75AEGRMAS8HS','AM_Redmi_Note11_D10_Black','MS_Redmi_Note_11_11S_D10_Black',20,'A1','WB',205355888,'23 December 2026']],[20,42,42,7,7,11,13,20],'One row per SKU in a box. This one list makes the SKU labels, box labels, shipment folder, RTD CSV and tracking Excel.'],
   amz:['Template - Amazon list.xlsx',[['Channel SKU','MSKU','FNSKU','Qty','CTN','Warehouse','Shipment ID'],['AM_Poco_M3_9Power_D10_Black','Poco M3 / RM 9 Power D10 (Black)','X002EHZ2AD',10,'A1','ISK3','FBA15N2S111K'],['AM_Redmi_13_5G_D10_Black','MS_Redmi_13_5G_D10_Black','X00249HLGT',10,'A1','ISK3','FBA15N2S111K'],['AM_OnePlus_Nord_6_5G_Bracket_Blue','OnePlus Nord 6 5G Bracket (Blue)','X002N4DEXJ',10,'A1','BLR4','FBA15N2S6Q4X']],[40,40,14,7,7,11,16],'Qty = number of labels. CTN, Warehouse and Shipment ID can be left empty when only labels are needed.'],
+  bulk:['Bulk Shipment Format.xlsx',[['PRODUCT ID','SKU','QUANTITY','LISTING ID','SELLING PRICE','COST PRICE'],['ACCHM254HNCGW3YG','AM_Moto Edge 70 Fusion 5G D10 (Black)',30,'LSTACCHM254HNCGW3YGDNYUWV',282,100],['ACCHP784Z5V7RVER','AM_Realme_P4R_5G_D10_Black',10,'LSTACCHP784Z5V7RVERD2M71V',282,100]],[20,42,10,30,14,12],'Flipkart\'s own bulk shipment format. PRODUCT ID is the FSN. Add Box, Warehouse, MSKU or CID columns after COST PRICE if you want box-wise files, labels and folders from the same list.'],
   fsn:['Template - FSN list.xlsx',[['FSN','SKU','MSKU','Qty'],['ACCH6S4GUTZAGPYW','AM_OnePlus_NordCE3Lite_5G_D10_Black','MS_OnePlus_NordCE3Lite_5G_D10_Black',''],['ACCH6S4HWAKYYHQV','AM_OnePlus_NordCE3Lite_5G_D10_Blue','MS_OnePlus_NordCE3Lite_5G_D10_Blue',30]],[20,42,42,7],'Qty empty = one A4 sheet of labels for that SKU. For Amazon write the FNSKU in the first column.'],
   cid:['Template - Warehouse Box CID list.xlsx',[['Warehouse','Box','CID','Pickup Date'],['KR','A1',205355863,''],['WB','A1',205355888,'23 December 2026'],['MH','A1',205355906,'']],[12,8,14,20],'Copy the rows (without the heading) into the “Warehouse / Box / CID list” box. Pickup Date is optional.']
 };
@@ -13383,6 +13412,7 @@ function init(){
   $('spBoxPaper').onchange=function(){ ST.bp=this.value; save(); boxSync(); };
   $('spSkuZip').onclick=skuZip; $('spSkuPdf').onclick=function(){ skuPdf(false); }; $('spSkuOne').onclick=function(){ skuPdf(true); };
   $('ship').addEventListener('click',function(e){ var b=e.target.closest('[data-tpl]'); if(b) tplGo(b.getAttribute('data-tpl')); });
+  $('spBS').value=ST.bs; $('spBC').value=ST.bc; $('spBulkGo').onclick=bulkGo;
   $('spBoxPdf').onclick=boxGo; $('spCropGo').onclick=cropGo; $('spFoldGo').onclick=foldGo;
 }
 init();
