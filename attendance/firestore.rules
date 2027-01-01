@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function mePath() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function me() { return get(mePath()).data; }
+    function on() { return signed() && exists(mePath()) && me().active == true; }
+    function admin() { return on() && me().role == 'admin'; }
+    function desk() { return on() && me().role in ['admin', 'kiosk']; }
+    function setup() { return /databases/$(db)/documents/meta/setup; }
+
+    // The first login ever made becomes the owner. After that this door is closed.
+    match /meta/setup {
+      allow get: if true;
+      allow create: if signed() && request.resource.data.by == request.auth.uid
+        && getAfter(mePath()).data.role == 'admin';
+    }
+    match /users/{u} {
+      allow read: if signed() && (request.auth.uid == u || admin());
+      allow create: if admin() || (signed() && request.auth.uid == u && !exists(setup())
+        && getAfter(setup()).data.by == u && request.resource.data.role == 'admin');
+      allow update: if admin() && request.auth.uid != u;
+    }
+    match /staff/{s} {
+      allow get: if desk() || (on() && me().sid == s);
+      allow list: if desk();
+      allow write: if admin();
+    }
+    // face numbers: only the owner and the scanning tablet
+    match /faces/{s} {
+      allow read: if desk();
+      allow write: if admin();
+    }
+    match /att/{id} {
+      allow read: if desk() || (on() && resource.data.sid == me().sid);
+      allow create, update: if desk() && id == request.resource.data.m + '_' + request.resource.data.sid;
+      allow delete: if admin();
+    }
+    match /settings/{s} {
+      allow read: if on();
+      allow write: if admin();
+    }
+  }
+}

@@ -1,0 +1,11 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.aestmo.attendance'
+    compileSdk 34
+    defaultConfig { applicationId 'com.aestmo.attendance'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+    // the signing key is made during the build, never a file in this public repo
+    signingConfigs { release { storeFile file(System.getenv('ATT_KEYSTORE') ?: 'missing.p12'); storeType 'pkcs12'; storePassword System.getenv('ATT_KEY_PASS'); keyAlias 'attendance'; keyPassword System.getenv('ATT_KEY_PASS') } }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
