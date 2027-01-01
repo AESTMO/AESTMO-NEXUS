@@ -34,15 +34,17 @@ const db = A.db = {
   collection: c => ({
     add: o => send(F.addDoc(C(c), o)),
     onSnapshot: (f, e) => {
-      const out = (L, m) => { if (c === 'staff') A.staff = L.map(d => ({ ...d.data(), id: d.id })); f({ empty: !L.length, docs: L, metadata: m }); };
+      const out = (L, m) => { if (c === 'staff') { A.staff = L.map(d => ({ ...d.data(), id: d.id })); setTimeout(() => A.staffCh?.()); } f({ empty: !L.length, docs: L, metadata: m }); };
       if (own()) { if (c !== 'staff' || !A.me.sid) { out([], { fromCache: false }); return () => {}; } return F.onSnapshot(D('staff/' + A.me.sid), live, d => out(d.exists() ? [d] : [], meta(d)), e); }
       return F.onSnapshot(C(c), live, q => out(c === 'faces' ? q.docs.map(unpack) : q.docs, meta(q)), e); } })
 };
+A.send = send; A.auth = () => auth;
 async function saveFile({ filename, data }) {
   const u8 = data instanceof Uint8Array ? data : new TextEncoder().encode(data);
   if (window.AestmoApp?.begin) { if (!AestmoApp.begin(filename, '')) throw Error('save'); for (let i = 0; i < u8.length; i += 98304) { let s = ''; for (const b of u8.subarray(i, i + 98304)) s += String.fromCharCode(b); if (!AestmoApp.chunk(btoa(s))) throw Error('save'); } AestmoApp.end(); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8])); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
+A.saveFile = saveFile;
 window.claude = {
   use: async n => n === 'db' ? db : n === 'user' ? { canEdit: async () => !own() } : n === 'downloads' ? { save: saveFile } : null,
   hot: { snapshot() {}, ready: f => begin.then(() => f()) }
@@ -66,7 +68,7 @@ async function enter(u) {
   const v = d.data();
   if (!v || !v.active) { await F.signOut(auth); await ask(); err(v ? 'This login has been stopped. Ask the owner.' : 'This login has no access yet. Ask the owner.'); return; }
   A.me = { ...v, uid: u.uid }; A.role = v.role; document.body.classList.add('r-' + v.role); $('lg').hidden = true; started = true;
-  try { const ok = { admin: null, kiosk: ['scan'], staff: ['day', 'month', 'report'] }[v.role]; if (ok && !ok.includes(sessionStorage.getItem('v'))) sessionStorage.setItem('v', ok[0]); } catch (e) {}
+  try { const ok = { admin: null, kiosk: ['scan'], staff: ['day', 'month', 'report', 'more'] }[v.role]; if (ok && !ok.includes(sessionStorage.getItem('v'))) sessionStorage.setItem('v', ok[0]); } catch (e) {}
   F.onSnapshot(D('users/' + u.uid), s => { const n = s.data(); if (!s.metadata.fromCache && (!n || !n.active || n.role !== v.role)) A.out(); }, () => {});
   go(); window.dispatchEvent(new Event('att-in'));
 }

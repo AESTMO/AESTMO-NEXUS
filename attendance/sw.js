@@ -1,5 +1,5 @@
 /* Opens the app even when the internet is down. Pages and code: newest first. Big face files: kept. */
-const C = 'att-2';
+const C = 'att-3';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('att-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

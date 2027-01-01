@@ -36,6 +36,26 @@ service cloud.firestore {
       allow create, update: if desk() && id == request.resource.data.m + '_' + request.resource.data.sid;
       allow delete: if admin();
     }
+    // staff may ask for leave and take back a request that is still waiting; only the owner approves
+    match /leaves/{l} {
+      allow read: if admin() || (on() && resource.data.sid == me().sid);
+      allow create: if admin() || (on() && me().role == 'staff' && request.resource.data.sid == me().sid && request.resource.data.st == 'wait');
+      allow update: if admin();
+      allow delete: if admin() || (on() && resource.data.sid == me().sid && resource.data.st == 'wait');
+    }
+    match /allot/{a} {
+      allow read: if admin() || (on() && resource.data.sid == me().sid);
+      allow write: if admin();
+    }
+    match /punch/{p} {
+      allow read, update, delete: if admin();
+      allow create: if desk();
+    }
+    match /devices/{d} {
+      allow read: if desk();
+      allow create, update: if desk();
+      allow delete: if admin();
+    }
     match /settings/{s} {
       allow read: if on();
       allow write: if admin();
