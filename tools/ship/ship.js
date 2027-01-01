@@ -466,6 +466,18 @@ async function slipInvPdf(slipCv,invBuf,keep){
   if(invBuf){ var src=await P.PDFDocument.load(invBuf.slice(0),{ignoreEncryption:true}); for(var k=0;k<3;k++){ var cp=await pdf.copyPages(src,keep); cp.forEach(function(x){pdf.addPage(x);}); } }
   return pdf.save();
 }
+function rtdCsv(b,boxN){ var R=ST.rtd; return ['BOX NUMBER,LENGTH (cm),BREADTH (cm),HEIGHT (cm),WEIGHT (kg),NOMINAL VALUE (INR),FSN,QUANTITY,BOX NAME'].concat(b.rows.filter(function(r){return r.code;}).map(function(r){return [1,R.l,R.b,R.h,R.w,R.v,r.code,r.qty,boxN].join(',');})).join('\r\n')+'\r\n'; }
+function rtdSet(){ ST.rtd={l:+$('spRL').value||26,b:+$('spRB').value||17,h:+$('spRH').value||11,w:+$('spRW').value||12,v:+$('spRV').value||20000}; save(); }
+async function rtdGo(){
+  try{
+    if(!ROWS.length) readAll();
+    var bx=boxes().filter(function(b){return b.box&&b.rows.some(function(r){return r.code;});}); if(!bx.length) throw new Error('The list has no boxes. Paste the box-wise list in “1 · Shipment list” (FSN, SKU, Qty, Box, Warehouse, CID) and press Read list.');
+    rtdSet(); var d=dateStr(), nm=function(b){ return fsafe((b.wh?b.wh+' - ':'')+b.box+(b.cid?' - '+b.cid:''))+'.csv'; }, noCid=bx.filter(function(b){return !b.cid;}).length, tail=noCid?'\n<span style="color:#b42318">'+noCid+' box'+(noCid>1?'es have':' has')+' no CID — the file name has no CID.</span>':'';
+    if(bx.length===1){ if(await out(new Blob([rtdCsv(bx[0],bx[0].box)],{type:'text/csv'}),nm(bx[0]))) say('spFoldMsg','✓ <b>'+E(nm(bx[0]))+'</b>'+tail); else say('spFoldMsg','Save cancelled.'); return; }
+    await needLibs(true); var zip=new window.JSZip(); bx.forEach(function(b){ zip.file('RTD CSV '+d+'/'+nm(b),rtdCsv(b,b.box)); });
+    var zn='RTD CSV '+d+'.zip'; if(await out(await zip.generateAsync({type:'blob'}),zn)) say('spFoldMsg','✓ <b>'+E(zn)+'</b> — '+bx.length+' RTD files, one per box.'+tail); else say('spFoldMsg','Save cancelled.');
+  }catch(e){ console.error(e); say('spFoldMsg',E(e.message||e),1); }
+}
 async function foldGo(){
   var fs=[].slice.call($('spFoldF').files||[]);
   try{
@@ -628,7 +640,7 @@ function init(){
   $('spSkuZip').onclick=skuZip; $('spSkuPdf').onclick=function(){ skuPdf(false); }; $('spSkuOne').onclick=function(){ skuPdf(true); };
   $('ship').addEventListener('click',function(e){ var b=e.target.closest('[data-tpl]'); if(b) tplGo(b.getAttribute('data-tpl')); });
   $('spBS').value=ST.bs; $('spBC').value=ST.bc; $('spBulkGo').onclick=bulkGo;
-  $('spBoxPdf').onclick=boxGo; $('spCropGo').onclick=cropGo; $('spFoldGo').onclick=foldGo;
+  $('spBoxPdf').onclick=boxGo; $('spCropGo').onclick=cropGo; $('spFoldGo').onclick=foldGo; $('spRtdGo').onclick=rtdGo;
 }
 init();
 window.NX_SHIP={parse:parse,toAoa:toAoa,parseCids:parseCids,state:function(){return {rows:ROWS,cids:CIDS,boxes:boxes()};}};
