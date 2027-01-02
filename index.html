@@ -22,7 +22,7 @@
  #wfChip{max-width:calc(100vw - 20px)}
 }
 </style>
-<script id="nxbuild">window.NX_BUILD=140;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
+<script id="nxbuild">window.NX_BUILD=141;window.nxDev=function(){var u=navigator.userAgent||"";return /AestmoNexusHHT/.test(u)?"HHT":/AestmoNexusApp/.test(u)?(/Mobile/i.test(u)?"Phone app":"Tab app"):/Electron/.test(u)?"PC app":(navigator.standalone===true?"iPhone app":(/Android|iPhone|iPad/i.test(u)?"Web (mobile)":"Web"));};</script><script id="nxfresh">
 /* The browser keeps an old copy of this page for up to 10 minutes, so right after an update a person could still get the old version.
    Only at the moment the page is opened (never later, never in the middle of work): if a newer build is published, fetch it fresh and load it. */
 (function(){try{ if(!/^https?:$/.test(location.protocol)||/Electron/.test(navigator.userAgent||'')) return;
@@ -1207,6 +1207,14 @@ html.nxpicker #qimFrame{height:calc(100vh - 84px) !important;height:calc(100dvh 
     <div class="sx-row"><input type="file" id="arInv" accept=".xlsx,.xls,.csv"> <button class="btn ghost" id="arInvQ" type="button" style="margin-left:10px" title="Use the inventory file that is already uploaded in Quick Inventory Manager (with its picking lists taken off)">Use Quick Inventory Manager inventory</button><span id="arInvI" class="note" style="font-weight:700;margin:0;">No inventory loaded.</span></div>
     <div class="sx-step" style="margin-top:14px"><b class="n">2</b><div>Upload the <b>arrival goods Excel</b> in the template format: <b>CTN NO., Model, Total, Qty in CTN, article</b> (press Download template to get it). Each line is one model inside one carton, so the list can tell which carton each shelf's stock comes from.</div></div>
     <div class="sx-row"><input type="file" id="arFile" accept=".xlsx,.xls,.csv"><button class="btn ghost" id="arTpl" type="button">&#11015; Download template</button><span id="arFileI" class="note" style="font-weight:700;margin:0;">No arrival file loaded.</span></div>
+    <div class="sx-row" style="margin-top:8px;align-items:flex-end;flex-wrap:wrap;gap:8px">
+      <div style="flex:2;min-width:220px"><label>Or type a SKU (for one or two SKUs, no Excel needed)</label><input type="text" id="arTS" list="arTSL" placeholder="Master SKU" autocomplete="off" style="width:100%"><datalist id="arTSL"></datalist></div>
+      <div style="width:90px"><label>Qty</label><input type="number" id="arTQ" min="1" inputmode="numeric" style="width:100%"></div>
+      <div style="width:110px"><label>Article (optional)</label><input type="text" id="arTA" placeholder="D10" style="width:100%"></div>
+      <div style="width:100px"><label>CTN (optional)</label><input type="text" id="arTC" style="width:100%"></div>
+      <button class="btn" id="arTAdd" type="button">+ Add SKU</button>
+    </div>
+    <div id="arTList" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0"></div>
     <div class="sx-step" style="margin-top:14px"><b class="n">3</b><div>Check the settings and press <b>Assign shelves</b>. Files are only read in this view; nothing is stored.</div></div>
     <div class="sx-row">
       <div><label>Shelf limit (pcs)</label><input type="number" id="arLim" value="400" min="1"></div>
@@ -10870,7 +10878,7 @@ $('arInvQ').addEventListener('click',function(){var info=$('arInvI');info.style.
   invLoad(rows,'Quick Inventory Manager · '+(m.name||'inventory'),info);
  }).catch(function(x){info.style.color='#dc2626';info.textContent=(x&&x.message)||String(x);});});
 $('arFile').addEventListener('change',function(){var info=$('arFileI');readFile(this,function(rows,fn){
- arrival=[];if(!rows.length)throw new Error('The file is empty.');
+ arrival=arrival.filter(function(x){return x.typed;});if(!rows.length)throw new Error('The file is empty.');
  var H=rows[0],hc=findCol(H,['ctnno','ctn','carton','box']),ht=findCol(H,['total']),hs=findCol(H,['mastersku','sku','model','itemcode','product','item']),hq=findCol(H,['qtyinctn','qty','quantity','pcs','units','count','received','arrival']),ha=findCol(H,['article','design','category']);if(hq<0)hq=ht;
  var start=1;if(hs<0||hq<0||hs===hq){hs=0;hq=1;ha=-1;hc=-1;ht=-1;start=isNaN(Number(rows[0][1]))?1:0;}
  if(ha===hs)ha=-1;
@@ -10878,9 +10886,22 @@ $('arFile').addEventListener('change',function(){var info=$('arFileI');readFile(
  for(var r=start;r<rows.length;r++){var s=String(rows[r][hs]==null?'':rows[r][hs]).trim();if(!s)continue;var q=Math.round(Number(rows[r][hq]));if((!isFinite(q)||q<=0)&&ht>=0)q=Math.round(Number(rows[r][ht]));if(!isFinite(q)||q<=0)continue;
   var a=ha>=0?String(rows[r][ha]==null?'':rows[r][ha]).trim():'',c=hc>=0?String(rows[r][hc]==null?'':rows[r][hc]).trim():'';var k=c.toLowerCase()+'|'+s.toLowerCase();
   if(idx[k]!==undefined)arrival[idx[k]].qty+=q;else{idx[k]=arrival.length;arrival.push({sku:s,qty:q,art:a,ctn:c});}}
- if(!arrival.length)throw new Error('No SKU / Qty rows found in the arrival file.');
- var t=0;arrival.forEach(function(x){t+=x.qty;});
- info.textContent=fn+' — '+arrival.length+' SKUs, '+t+' pcs';limDraw();},info);});
+ if(!arrival.some(function(x){return !x.typed;}))throw new Error('No SKU / Qty rows found in the arrival file.');
+ arFn=fn;arInfo();limDraw();},info);});
+/* typed SKUs: one or two SKUs without an Excel; they are added to whatever file is loaded */
+var arFn='';
+function arInfo(){var f=arrival.filter(function(x){return !x.typed;}),ty=arrival.filter(function(x){return x.typed;}),t=0;arrival.forEach(function(x){t+=x.qty;});var i=$('arFileI');i.style.color='';
+ i.textContent=!arrival.length?'No arrival file loaded.':((f.length?arFn+' — '+f.length+' SKUs':'')+(f.length&&ty.length?' + ':'')+(ty.length?ty.length+' typed SKU'+(ty.length>1?'s':''):'')+', '+t+' pcs');
+ $('arTList').innerHTML=ty.map(function(x){return '<span style="display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600">'+e(x.sku)+' · '+x.qty+' pcs'+(x.art?' · '+e(x.art):'')+(x.ctn?' · CTN '+e(x.ctn):'')+' <button type="button" data-art="'+arrival.indexOf(x)+'" title="Remove" style="border:0;background:none;cursor:pointer;color:#dc2626;font-weight:800;font-size:15px;line-height:1;padding:0">×</button></span>';}).join('');}
+function arTAdd(){var s=$('arTS').value.trim(),q=Math.round(Number($('arTQ').value)),a=$('arTA').value.trim(),c=$('arTC').value.trim();
+ if(!s){toast('Type the Master SKU.','error');$('arTS').focus();return;} if(!isFinite(q)||q<=0){toast('Type the quantity.','error');$('arTQ').focus();return;}
+ var hit=arrival.filter(function(x){return x.typed&&x.sku.toLowerCase()===s.toLowerCase()&&(x.ctn||'').toLowerCase()===c.toLowerCase();})[0];
+ if(hit){hit.qty+=q;if(a)hit.art=a;}else arrival.push({sku:s,qty:q,art:a,ctn:c,typed:true});
+ $('arTS').value='';$('arTQ').value='';$('arTA').value='';$('arTC').value='';res=null;arInfo();limDraw();draw();$('arTS').focus();}
+$('arTAdd').addEventListener('click',arTAdd);
+$('arTQ').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();arTAdd();}});
+$('arTS').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();$('arTQ').focus();}});
+$('arTList').addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-art]');if(!b)return;arrival.splice(+b.getAttribute('data-art'),1);res=null;arInfo();limDraw();draw();});
 /* Aestmo's own shelf capacity per article (given by the owner, 15 Dec 2026). A box on the screen overrides it on that device. */
 var ART_DEF={'D10':400,'BRACKET':400,'COFFEE':400,'SOLID':500,'HARD TP':480,'TOM JERRY':400};
 function anorm(a){return String(a||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
@@ -10995,7 +11016,7 @@ $('arGo').addEventListener('click',function(){
  try{res=assign();}catch(x){msg('Could not assign: '+e(x.message||x));return;}
  done={};res.out.forEach(function(x,i){x.id='r'+i;});$('arQ').value='';saveList();draw();
  msg('Done — '+res.out.length+' put-away lines'+(res.un.length?', but some pcs could not be placed (see red box)':'')+'. Follow the list shelf by shelf; tick each line once it is on the shelf.',!res.un.length);});
-$('arClear').addEventListener('click',function(){setTimeout(limDraw,0);CUR=null;if(tickUn){try{tickUn();}catch(x){}tickUn=null;}$('arSaveI').textContent='';res=null;done={};arrival=[];$('arFile').value='';$('arFileI').textContent='No arrival file loaded.';msg('');draw();});
+$('arClear').addEventListener('click',function(){setTimeout(limDraw,0);CUR=null;if(tickUn){try{tickUn();}catch(x){}tickUn=null;}$('arSaveI').textContent='';res=null;done={};arrival=[];$('arFile').value='';$('arFileI').textContent='No arrival file loaded.';$('arTList').innerHTML='';msg('');draw();});
 function p2(n){return (n<10?'0':'')+n;}
 $('arDl').addEventListener('click',function(){
  if(!res||!res.out.length){msg('Nothing to download yet.');return;}if(!window.XLSX){msg('The Excel writer did not load.');return;}
